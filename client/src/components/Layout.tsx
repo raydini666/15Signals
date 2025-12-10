@@ -43,7 +43,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-primary text-primary-foreground transition-all duration-300">
+    <div className="flex flex-col h-full bg-secondary text-secondary-foreground transition-all duration-300">
       <div className={cn("p-6 pb-2 flex flex-col", isCollapsed && "items-center px-2")}>
         <div className="flex items-center justify-between mb-8 w-full">
           {!isCollapsed && (
@@ -54,7 +54,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             />
           )}
           {isCollapsed && (
-             <div className="w-8 h-8 rounded bg-white text-primary flex items-center justify-center font-bold text-xl">
+             <div className="w-8 h-8 rounded bg-white text-secondary flex items-center justify-center font-bold text-xl">
                15
              </div>
           )}
@@ -62,12 +62,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         
         {!isCollapsed ? (
           <div className="relative mb-6">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-primary-foreground/60" />
-            <Input placeholder="Search..." className="pl-9 bg-primary-foreground/10 border-primary-foreground/20 text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground/30" />
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-secondary-foreground/60" />
+            <Input placeholder="Search..." className="pl-9 bg-secondary-foreground/10 border-secondary-foreground/20 text-secondary-foreground placeholder:text-secondary-foreground/50 focus-visible:ring-secondary-foreground/30" />
           </div>
         ) : (
           <div className="mb-6 flex justify-center">
-             <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10">
+             <Button variant="ghost" size="icon" className="text-secondary-foreground hover:bg-secondary-foreground/10">
                <Search className="h-5 w-5" />
              </Button>
           </div>
@@ -83,37 +83,37 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
               isCollapsed && "justify-center px-2",
               location === item.href || (item.href === "/setup" && location === "/")
-                ? "bg-white text-primary shadow-sm"
-                : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                ? "bg-white text-secondary shadow-sm"
+                : "text-secondary-foreground/80 hover:bg-secondary-foreground/10 hover:text-secondary-foreground"
             )}
             title={isCollapsed ? item.label : undefined}
           >
             <item.icon className={cn(
               "w-4 h-4 transition-colors",
               location === item.href || (item.href === "/setup" && location === "/")
-                ? "text-primary" 
-                : "text-primary-foreground/80 group-hover:text-primary-foreground"
+                ? "text-secondary" 
+                : "text-secondary-foreground/80 group-hover:text-secondary-foreground"
             )} />
             {!isCollapsed && item.label}
           </Link>
         ))}
       </div>
 
-      <div className="p-4 mt-auto border-t border-primary-foreground/20">
+      <div className="p-4 mt-auto border-t border-secondary-foreground/20">
         {!isCollapsed ? (
-          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-primary-foreground/10 cursor-pointer transition-colors mb-2">
-            <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-bold border border-white/20">
+          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-secondary-foreground/10 cursor-pointer transition-colors mb-2">
+            <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-secondary font-bold border border-white/20">
               AR
             </div>
             <div className="flex-1 overflow-hidden">
-              <p className="text-sm font-medium truncate text-primary-foreground">Alex Rivera</p>
-              <p className="text-xs text-primary-foreground/70 truncate">alex@15signals.com</p>
+              <p className="text-sm font-medium truncate text-secondary-foreground">Alex Rivera</p>
+              <p className="text-xs text-secondary-foreground/70 truncate">alex@15signals.com</p>
             </div>
-            <LogOut className="w-4 h-4 text-primary-foreground/70 hover:text-primary-foreground" />
+            <LogOut className="w-4 h-4 text-secondary-foreground/70 hover:text-secondary-foreground" />
           </div>
         ) : (
            <div className="flex flex-col items-center gap-4 mb-2">
-              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-bold text-xs">
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-secondary font-bold text-xs">
                 AR
               </div>
            </div>
@@ -123,7 +123,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
            <Button 
              variant="ghost" 
              size="sm" 
-             className="text-primary-foreground/70 hover:text-primary-foreground hover:bg-primary-foreground/10"
+             className="text-secondary-foreground/70 hover:text-secondary-foreground hover:bg-secondary-foreground/10"
              onClick={() => setIsCollapsed(!isCollapsed)}
            >
              {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -137,7 +137,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-background font-sans text-foreground">
       {/* Desktop Sidebar */}
       <aside className={cn(
-        "hidden md:block border-r border-border/60 bg-primary h-screen sticky top-0 transition-all duration-300 ease-in-out",
+        "hidden md:block border-r border-border/60 bg-secondary h-screen sticky top-0 transition-all duration-300 ease-in-out",
         isCollapsed ? "w-20" : "w-64"
       )}>
         <SidebarContent />
