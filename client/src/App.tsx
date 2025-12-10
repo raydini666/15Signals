@@ -24,7 +24,6 @@ function Router() {
       <Route path="/pod" component={PodPage} />
       <Route path="/training" component={TrainingPage} />
       <Route path="/performance" component={PerformancePage} />
-      <Route path="/analysis" component={SavedAnalysisPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
