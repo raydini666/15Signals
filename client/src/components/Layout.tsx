@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { 
   PiSquaresFour, 
   PiGear, 
-  PiChatCirclePlus, 
+  PiChatCircle, 
   PiChartBar, 
   PiUserCircle, 
   PiList,
@@ -32,7 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const navItems = [
-    { href: "/setup", label: "New Strategy", icon: PiChatCirclePlus },
+    { href: "/setup", label: "New Strategy", icon: PiChatCircle },
     { href: "/monitor", label: "Monitor", icon: PiSquaresFour },
     { href: "/trending", label: "Trending", icon: PiTrendUp },
     { href: "/engage", label: "Engage", icon: PiGlobe },
