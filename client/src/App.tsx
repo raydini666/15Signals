@@ -8,12 +8,14 @@ import MonitorPage from "@/pages/monitor";
 import AnalysisPage from "@/pages/analysis";
 import SavedAnalysisPage from "@/pages/saved-analysis";
 import SettingsPage from "@/pages/settings";
+import TrendingPage from "@/pages/trending";
 
 function Router() {
   return (
     <Switch>
       <Route path="/setup" component={SetupPage} />
       <Route path="/monitor" component={MonitorPage} />
+      <Route path="/trending" component={TrendingPage} />
       <Route path="/analysis" component={SavedAnalysisPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/post/:id" component={AnalysisPage} />

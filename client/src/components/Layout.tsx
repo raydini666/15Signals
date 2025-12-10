@@ -9,7 +9,8 @@ import {
   X,
   Search,
   PenTool,
-  LogOut
+  LogOut,
+  TrendingUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/setup", label: "New Strategy", icon: MessageSquarePlus },
     { href: "/monitor", label: "Monitor", icon: LayoutDashboard },
+    { href: "/trending", label: "Trending", icon: TrendingUp },
     { href: "/analysis", label: "Saved Analysis", icon: BarChart2 },
     { href: "/settings", label: "Settings", icon: Settings },
   ];

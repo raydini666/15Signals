@@ -37,7 +37,7 @@ export default function MonitorPage() {
 
         <div className="grid lg:grid-cols-12 gap-8">
           {/* Main Feed Column */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-12 space-y-6">
             {/* Filter Bar */}
             <div className="flex flex-wrap gap-4 items-center pb-4 border-b">
               <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
@@ -143,65 +143,6 @@ export default function MonitorPage() {
                 </Link>
               ))}
             </div>
-          </div>
-
-          {/* Sidebar: Trending Topics */}
-          <div className="lg:col-span-4 space-y-6">
-            <Card className="sticky top-6 border-t-4 border-t-accent shadow-md">
-              <CardHeader className="bg-accent/5 pb-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <TrendingUp className="w-5 h-5 text-accent" />
-                  <CardTitle className="text-lg">Trending Intelligence</CardTitle>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Based on your expertise in <span className="font-medium text-foreground">B2B Sales</span> & <span className="font-medium text-foreground">SaaS</span>.
-                </p>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y">
-                  {TRENDING_TOPICS.map((topic, i) => (
-                    <div key={topic.id} className="p-4 hover:bg-muted/30 transition-colors cursor-pointer group">
-                      <div className="flex justify-between items-start mb-1">
-                        <h4 className="font-semibold text-sm group-hover:text-primary transition-colors">{topic.name}</h4>
-                        <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 hover:bg-green-100">
-                          {topic.growth}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
-                        {topic.description}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal border-border/60 text-muted-foreground">
-                           Relevance: {topic.relevance}
-                        </Badge>
-                        <span className="text-[10px] text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
-                          View Posts <ArrowUpRight className="w-3 h-3" />
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-              <CardFooter className="bg-muted/10 p-3 border-t">
-                <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground hover:text-primary">
-                  Customize Authority Profile
-                </Button>
-              </CardFooter>
-            </Card>
-
-            <Card className="bg-primary/5 border-primary/20">
-              <CardContent className="p-4 flex gap-4 items-start">
-                <div className="p-2 bg-primary/10 rounded-lg text-primary">
-                   <Zap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-primary mb-1">Weekly Insight</h4>
-                  <p className="text-xs text-muted-foreground">
-                    "Privacy-First Attribution" has seen a <strong>82% spike</strong> in engagement among VP Sales this week.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </div>
