@@ -50,31 +50,27 @@ export default function PodPage() {
           {/* Main Feed */}
           <div className="lg:col-span-8 space-y-6">
             {/* New Request Input */}
-            <Card className="border-l-4 border-l-primary shadow-sm bg-accent/5 max-w-2xl">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <ArrowUpRight className="w-4 h-4 text-primary" />
-                  Request Support
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                 <div className="grid md:grid-cols-[1fr_200px] gap-4">
-                   <Input placeholder="Paste your LinkedIn post URL here..." className="bg-background" />
+            <Card className="border-l-4 border-l-primary shadow-sm bg-accent/5">
+              <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-center">
+                 <div className="flex items-center gap-2 text-sm font-semibold whitespace-nowrap text-primary mr-2">
+                    <ArrowUpRight className="w-4 h-4" />
+                    Request Support
+                 </div>
+                 <Input placeholder="Paste your LinkedIn post URL..." className="bg-background h-9" />
+                 <div className="w-full md:w-[180px]">
                    <Select>
-                     <SelectTrigger className="bg-background">
-                       <SelectValue placeholder="Engagement Goal" />
+                     <SelectTrigger className="bg-background h-9">
+                       <SelectValue placeholder="Goal" />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="comments">Thoughtful Comments</SelectItem>
-                       <SelectItem value="likes">Likes & Reactions</SelectItem>
+                       <SelectItem value="comments">Comments</SelectItem>
+                       <SelectItem value="likes">Likes</SelectItem>
                        <SelectItem value="reposts">Reposts</SelectItem>
                        <SelectItem value="shares">Shares</SelectItem>
                      </SelectContent>
                    </Select>
                  </div>
-                 <div className="flex justify-end">
-                   <Button size="sm">Submit Request</Button>
-                 </div>
+                 <Button size="sm" className="h-9 whitespace-nowrap">Submit</Button>
               </CardContent>
             </Card>
 
