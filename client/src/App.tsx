@@ -6,12 +6,16 @@ import NotFound from "@/pages/not-found";
 import SetupPage from "@/pages/setup";
 import MonitorPage from "@/pages/monitor";
 import AnalysisPage from "@/pages/analysis";
+import SavedAnalysisPage from "@/pages/saved-analysis";
+import SettingsPage from "@/pages/settings";
 
 function Router() {
   return (
     <Switch>
       <Route path="/setup" component={SetupPage} />
       <Route path="/monitor" component={MonitorPage} />
+      <Route path="/analysis" component={SavedAnalysisPage} />
+      <Route path="/settings" component={SettingsPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
       {/* Default redirect to setup for the prototype flow */}
