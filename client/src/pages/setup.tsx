@@ -41,11 +41,11 @@ export default function SetupPage() {
             <span>AI-Powered Authority Engine</span>
           </div>
           <h1 className="text-4xl md:text-5xl font-heading font-bold text-foreground tracking-tight">
-            Ready to drive breakthrough <br className="hidden md:block"/>
-            <span className="text-primary">LinkedIn Sales?</span>
+            Ready to build your <br className="hidden md:block"/>
+            <span className="text-primary">Personal Brand?</span>
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Don't wait any longer to take your LinkedIn outreach to the next level.
+            Don't wait any longer to become a recognized thought leader.
             Ask 15signals to analyze, monitor, or draft for you.
           </p>
         </div>
