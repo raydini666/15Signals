@@ -1,0 +1,96 @@
+Step 1: Authenticate to LinkedIn
+You have two options to initiate LinkedIn authentication
+
+With Username / Password
+For this method, you'll need to provide the LinkedIn username and password for authentication. Make a POST request to this Unipile API endpoint or use the appropriate SDK Method.
+
+cURL
+JavaScript
+
+curl --request POST \
+     --url https://{YOUR_DSN}/api/v1/accounts \
+     --header 'X-API-KEY: {YOUR_ACCESS_TOKEN}' \
+     --header 'accept: application/json' \
+     --header 'content-type: application/json' \
+     --data '
+{
+  "provider": "LINKEDIN",
+  "username": "email@outlook.com",
+  "password": "********"
+}
+'
+With Cookies
+This method uses existing LinkedIn access tokens, specifically the li_at cookie and the you can get when connected to LinkedIn in your browser. Make a POST request to this Unipile API endpoint or use the appropriate SDK Method.
+
+We strongly recommend collecting the user agent from the browser where the cookie is obtained to prevent account disconnection
+
+cURL
+JavaScript
+
+curl --request POST \
+     --url https://{YOUR_DSN}/api/v1/accounts \
+     --header 'X-API-KEY: {YOUR_ACCESS_TOKEN}' \
+     --header 'accept: application/json' \
+     --header 'content-type: application/json' \
+     --data '
+{
+  "provider": "LINKEDIN",
+  "access_token": "***************************",
+  "user_agent":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+}
+'
+Step 2 : Handle checkpoints
+LinkedIn authentication may present checkpoints that the user needs to solve. Unipile's API can return the type of checkpoint, if any, along with a 202 status. You can detect these checkpoints in the response and display a screen or a new form.
+
+In this case, a new Authentication Intent starts. This intent last 5 minutes and checkpoints must be solved in this time frame.
+
+Here's an example of a checkpoint response, which include the type of checkpoint between 2FA, OTP, IN_APP_VALIDATION, CAPTCHA, PHONE_REGISTER, but also the account_id which is required to identify the next request.
+
+JSON
+
+{
+  "object": "Checkpoint",
+  "account_id": "098dez89d",
+  "checkpoint": {
+    "type": "2FA"
+  }
+}
+Step 3 : Solve checkpoints
+Solve 2FA and OTP
+Some checkpoints require a user input, like 2FA and OTP for linkedIn. To handle these checkpoints, make a POST request to the Unipile API using the Solve checkpoint endpoint or use an SDK Method by giving the account_id returned by the first request
+
+cURL
+JavaScript
+
+curl --request POST \
+     --url https://{YOUR_DSN}/api/v1/accounts/checkpoint \
+     --header 'X-API-KEY: {YOUR_ACCESS_TOKEN}' \
+     --header 'accept: application/json' \
+     --header 'content-type: application/json' \
+     --data '
+{
+  "provider": "LINKEDIN",
+  "account_id": "098dez89d",
+  "code": "***"
+}
+'
+The response of this request will indicate if the account is successfully connected, or if there is a new checkpoint to solve, the same way as before.
+
+Handle In-App Validation
+The IN_APP_VALIDATION checkpoint require a confirmation of the connection in the user's LinkedIn mobile app. In this case, your application should listen for an account status update to detect the user's action. You have two options to achieve this:
+
+Option A: Long Request on GET Account Status
+Make a GET request to the Unipile API to check the account's status. The request will only resolve when the account status changes to "OK," indicating a successful authentication. Implement a long polling mechanism in your application to handle this.
+
+Option B: Account Status Webhook
+Alternatively, you can set up an Account Status Webhook to receive notifications when the account status changes. This webhook can be configured to listen for status changes and trigger actions in your application when the LinkedIn account connection is confirmed.
+
+Phone register
+You must provide a mobile phone number to receive a 2FA code. Use the route "Solve a code checkpoint" to do it. The code is a phone number, preceded by the international dialling code in brackets (e.g. (+33)0612345678 for France).
+
+Handle Captcha
+We resolve captchas automatically, but if this fails you will receive a "CAPTCHA" checkpoint that you will need to show to the end user to resolve. We can provide a library for this step for existing customers.
+
+Step 4 : Handle Intent Timeout
+If the user takes more than 5 minutes to solve the checkpoint, the account will not be connected. Any subsequent request to solve a checkpoint outside a 5 minutes time frame will first respond a 408 - Request Timeout, then a 400 - Bad Request as the Authentication Intent will self destroy.
+
