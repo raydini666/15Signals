@@ -255,6 +255,7 @@ export type PodPost = {
   engagementGoal: string; // e.g., "Seeking thoughtful comments"
   currentEngagements: number;
   maxEngagements: number;
+  topics: string[];
 };
 
 export const MOCK_POD_MEMBERS: PodMember[] = [
@@ -318,7 +319,8 @@ export const MOCK_POD_POSTS: PodPost[] = [
     postedAt: "10m ago",
     engagementGoal: "Thoughtful comments on AI",
     currentEngagements: 4,
-    maxEngagements: 10
+    maxEngagements: 10,
+    topics: ["Marketing", "AI"]
   },
   {
     id: "pp2",
@@ -327,7 +329,8 @@ export const MOCK_POD_POSTS: PodPost[] = [
     postedAt: "1h ago",
     engagementGoal: "Reposts & Likes",
     currentEngagements: 8,
-    maxEngagements: 15
+    maxEngagements: 15,
+    topics: ["Sales", "Negotiation"]
   },
   {
     id: "pp3",
@@ -336,6 +339,7 @@ export const MOCK_POD_POSTS: PodPost[] = [
     postedAt: "2h ago",
     engagementGoal: "Tags & Shares",
     currentEngagements: 12,
-    maxEngagements: 20
+    maxEngagements: 20,
+    topics: ["Hiring", "Sales"]
   }
 ];

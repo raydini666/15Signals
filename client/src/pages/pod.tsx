@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Layout from "@/components/Layout";
 import { MOCK_POD_MEMBERS, MOCK_POD_POSTS } from "@/lib/mock-data";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,11 +6,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Users, Zap, Award, ArrowUpRight, MessageCircle, Heart, Share2, Crown } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Users, Zap, Award, ArrowUpRight, MessageCircle, Heart, Share2, Crown, Target, Filter, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function PodPage() {
+  const [showRelevantOnly, setShowRelevantOnly] = useState(false);
   const sortedMembers = [...MOCK_POD_MEMBERS].sort((a, b) => b.score - a.score);
+
+  // Mock user expertise for filtering
+  const USER_EXPERTISE = ["Sales", "SaaS", "Negotiation"];
+
+  const filteredPosts = showRelevantOnly
+    ? MOCK_POD_POSTS.filter(post => 
+        post.topics.some(topic => USER_EXPERTISE.includes(topic))
+      )
+    : MOCK_POD_POSTS;
 
   return (
     <Layout>
@@ -33,72 +46,112 @@ export default function PodPage() {
         <div className="grid lg:grid-cols-12 gap-8">
           {/* Main Feed */}
           <div className="lg:col-span-8 space-y-6">
-            <h2 className="font-bold text-lg flex items-center gap-2">
-              <MessageCircle className="w-5 h-5 text-primary" />
-              Active Support Requests
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-lg flex items-center gap-2">
+                <MessageCircle className="w-5 h-5 text-primary" />
+                Active Support Requests
+              </h2>
+              
+              <div className="flex items-center space-x-2 bg-card border px-3 py-1.5 rounded-lg shadow-sm">
+                <Switch 
+                  id="relevant-mode" 
+                  checked={showRelevantOnly}
+                  onCheckedChange={setShowRelevantOnly}
+                />
+                <Label htmlFor="relevant-mode" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
+                  Prioritize My Topics
+                </Label>
+              </div>
+            </div>
             
-            {MOCK_POD_POSTS.map((post) => {
-              const author = MOCK_POD_MEMBERS.find(m => m.id === post.authorId);
-              if (!author) return null;
-              
-              const progress = (post.currentEngagements / post.maxEngagements) * 100;
-              
-              return (
-                <Card key={post.id} className="hover:shadow-md transition-all duration-300 border-l-4 border-l-primary/20 hover:border-l-primary">
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="w-10 h-10 border border-border">
-                          <AvatarImage src={author.avatar} />
-                          <AvatarFallback>{author.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <h3 className="font-bold text-base leading-none">{author.name}</h3>
-                          <p className="text-xs text-muted-foreground mt-1">{author.title} @ {author.company}</p>
+            {filteredPosts.length === 0 ? (
+              <div className="text-center py-12 border-2 border-dashed rounded-xl text-muted-foreground bg-muted/30">
+                <Filter className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                <p>No active requests match your expertise filters right now.</p>
+                <Button variant="link" onClick={() => setShowRelevantOnly(false)}>View all requests</Button>
+              </div>
+            ) : (
+              filteredPosts.map((post) => {
+                const author = MOCK_POD_MEMBERS.find(m => m.id === post.authorId);
+                if (!author) return null;
+                
+                const progress = (post.currentEngagements / post.maxEngagements) * 100;
+                const isRelevant = post.topics.some(t => USER_EXPERTISE.includes(t));
+                
+                return (
+                  <Card key={post.id} className={cn(
+                    "transition-all duration-300 border-l-4",
+                    isRelevant && showRelevantOnly ? "border-l-accent shadow-md scale-[1.01]" : "border-l-primary/20 hover:border-l-primary hover:shadow-md"
+                  )}>
+                    <CardHeader className="pb-3">
+                      <div className="flex justify-between items-start">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="w-10 h-10 border border-border">
+                            <AvatarImage src={author.avatar} />
+                            <AvatarFallback>{author.name.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <h3 className="font-bold text-base leading-none flex items-center gap-2">
+                              {author.name}
+                              {isRelevant && showRelevantOnly && (
+                                <Badge variant="secondary" className="text-[10px] h-5 bg-accent/10 text-accent hover:bg-accent/20 border-none">
+                                  Relevant
+                                </Badge>
+                              )}
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-1">{author.title} @ {author.company}</p>
+                          </div>
                         </div>
+                        <span className="text-xs text-muted-foreground">{post.postedAt}</span>
                       </div>
-                      <span className="text-xs text-muted-foreground">{post.postedAt}</span>
-                    </div>
-                  </CardHeader>
-                  
-                  <CardContent className="pb-4">
-                    <div className="bg-muted/30 p-3 rounded-lg mb-4 text-sm font-medium border border-border/50 flex items-center gap-2 text-primary">
-                      <Target className="w-4 h-4" />
-                      Goal: {post.engagementGoal}
-                    </div>
-                    <p className="text-base leading-relaxed text-foreground/90">
-                      "{post.content}"
-                    </p>
-                  </CardContent>
-
-                  <CardFooter className="bg-muted/10 py-3 flex flex-col gap-3 border-t">
-                    <div className="w-full space-y-1">
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Pod Support Progress</span>
-                        <span>{post.currentEngagements}/{post.maxEngagements} engaged</span>
-                      </div>
-                      <Progress value={progress} className="h-1.5" />
-                    </div>
+                    </CardHeader>
                     
-                    <div className="flex justify-between w-full pt-2">
-                      <div className="flex gap-2">
-                         <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground hover:text-red-500">
-                           <Heart className="w-4 h-4 mr-1" /> Like
-                         </Button>
-                         <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground hover:text-blue-500">
-                           <Share2 className="w-4 h-4 mr-1" /> Repost
-                         </Button>
+                    <CardContent className="pb-4">
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        <div className="bg-muted/30 px-2 py-1 rounded text-xs font-medium border border-border/50 flex items-center gap-1.5 text-primary">
+                          <Target className="w-3 h-3" />
+                          Goal: {post.engagementGoal}
+                        </div>
+                        {post.topics.map(topic => (
+                          <Badge key={topic} variant="outline" className="text-[10px] h-[26px] font-normal text-muted-foreground">
+                            {topic}
+                          </Badge>
+                        ))}
                       </div>
-                      <Button size="sm" className="gap-2">
-                        Engage & Earn +50 XP
-                        <ArrowUpRight className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </CardFooter>
-                </Card>
-              );
-            })}
+                      <p className="text-base leading-relaxed text-foreground/90">
+                        "{post.content}"
+                      </p>
+                    </CardContent>
+
+                    <CardFooter className="bg-muted/10 py-3 flex flex-col gap-3 border-t">
+                      <div className="w-full space-y-1">
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>Pod Support Progress</span>
+                          <span>{post.currentEngagements}/{post.maxEngagements} engaged</span>
+                        </div>
+                        <Progress value={progress} className="h-1.5" />
+                      </div>
+                      
+                      <div className="flex justify-between w-full pt-2">
+                        <div className="flex gap-2">
+                           <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground hover:text-red-500">
+                             <Heart className="w-4 h-4 mr-1" /> Like
+                           </Button>
+                           <Button size="sm" variant="ghost" className="h-8 px-2 text-muted-foreground hover:text-blue-500">
+                             <Share2 className="w-4 h-4 mr-1" /> Repost
+                           </Button>
+                        </div>
+                        <Button size="sm" className={cn("gap-2", isRelevant ? "bg-accent hover:bg-accent/90 text-white" : "")}>
+                          Engage & Earn +50 XP
+                          <ArrowUpRight className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </CardFooter>
+                  </Card>
+                );
+              })
+            )}
           </div>
 
           {/* Leaderboard Sidebar */}
@@ -180,12 +233,6 @@ export default function PodPage() {
         </div>
       </div>
     </Layout>
-  );
-}
-
-function Target({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
   );
 }
 
