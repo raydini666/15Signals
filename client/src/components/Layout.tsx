@@ -48,23 +48,23 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
       <div className="flex-1 px-3 space-y-1">
         {navItems.map((item) => (
-          <Link key={item.href} href={item.href}>
-            <a
-              className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
-                location === item.href || (item.href === "/setup" && location === "/")
-                  ? "bg-secondary text-secondary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <item.icon className={cn(
-                "w-4 h-4 transition-colors",
-                location === item.href || (item.href === "/setup" && location === "/")
-                  ? "text-secondary-foreground" 
-                  : "text-muted-foreground group-hover:text-foreground"
-              )} />
-              {item.label}
-            </a>
+          <Link 
+            key={item.href} 
+            href={item.href}
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
+              location === item.href || (item.href === "/setup" && location === "/")
+                ? "bg-secondary text-secondary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <item.icon className={cn(
+              "w-4 h-4 transition-colors",
+              location === item.href || (item.href === "/setup" && location === "/")
+                ? "text-secondary-foreground" 
+                : "text-muted-foreground group-hover:text-foreground"
+            )} />
+            {item.label}
           </Link>
         ))}
       </div>
