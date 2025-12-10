@@ -24,7 +24,7 @@ export default function SetupPage() {
   };
 
   const quickActions = [
-    { icon: TrendingUp, label: "What's trending in Sales?", query: "Analyze trending topics in B2B Sales" },
+    { icon: TrendingUp, label: "find new posts", query: "Analyze trending topics in B2B Sales" },
     { icon: UserSearch, label: "Find new prospects", query: "Find VP Sales posting about attribution" },
     { icon: FileText, label: "Draft a post", query: "Draft a thought leadership post about AI" },
     { icon: Sparkles, label: "Analyze my profile", query: "Analyze my authority score" },
