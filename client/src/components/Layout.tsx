@@ -12,7 +12,8 @@ import {
   LogOut,
   TrendingUp,
   Globe,
-  Brain
+  Brain,
+  Trophy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/trending", label: "Trending", icon: TrendingUp },
     { href: "/engage", label: "Engage", icon: Globe },
     { href: "/training", label: "Training", icon: Brain },
+    { href: "/performance", label: "Performance", icon: Trophy },
     { href: "/analysis", label: "Saved Analysis", icon: BarChart2 },
     { href: "/settings", label: "Settings", icon: Settings },
   ];

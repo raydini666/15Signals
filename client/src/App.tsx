@@ -11,6 +11,7 @@ import SettingsPage from "@/pages/settings";
 import TrendingPage from "@/pages/trending";
 import EngagePage from "@/pages/engage";
 import TrainingPage from "@/pages/training";
+import PerformancePage from "@/pages/performance";
 
 function Router() {
   return (
@@ -20,6 +21,7 @@ function Router() {
       <Route path="/trending" component={TrendingPage} />
       <Route path="/engage" component={EngagePage} />
       <Route path="/training" component={TrainingPage} />
+      <Route path="/performance" component={PerformancePage} />
       <Route path="/analysis" component={SavedAnalysisPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/post/:id" component={AnalysisPage} />
