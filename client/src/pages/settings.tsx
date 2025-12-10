@@ -35,6 +35,29 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader>
+              <CardTitle>Integrations</CardTitle>
+              <CardDescription>Connect your social accounts to enable monitoring and engagement.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-muted/50 transition-colors">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 bg-[#0077b5] rounded flex items-center justify-center text-white font-bold text-xl">
+                    in
+                  </div>
+                  <div>
+                    <h4 className="font-medium">LinkedIn</h4>
+                    <p className="text-sm text-muted-foreground">Connect via Unipile to sync posts and engage.</p>
+                  </div>
+                </div>
+                <Button variant="outline" className="border-primary/20 hover:bg-primary/5 text-primary">
+                  Connect Account
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Notifications</CardTitle>
               <CardDescription>Configure how you want to be alerted for new opportunities.</CardDescription>
             </CardHeader>
