@@ -1,0 +1,432 @@
+import { useState, useMemo } from "react";
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import Layout from "@/components/Layout";
+import { api, LinkedInConnection } from "@/lib/api";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { 
+  LinkedinLogo,
+  Spinner,
+  Warning,
+  MagnifyingGlass,
+  UserCircle,
+  Funnel,
+  Target,
+  Check,
+  X,
+  Buildings
+} from "@phosphor-icons/react";
+import { cn } from "@/lib/utils";
+
+const DEMO_USER_ID = 1;
+
+const DEFAULT_ICP_KEYWORDS = {
+  titles: ['ceo', 'founder', 'cto', 'vp', 'director', 'head of', 'chief', 'owner', 'president', 'partner'],
+  industries: ['saas', 'b2b', 'software', 'tech', 'startup', 'consulting', 'agency', 'marketing'],
+};
+
+function matchesICP(connection: LinkedInConnection, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): boolean {
+  const headline = (connection.headline || '').toLowerCase();
+  const industry = (connection.industry || '').toLowerCase();
+  const company = (connection.company || '').toLowerCase();
+  
+  const titleMatch = icpKeywords.titles.some(t => headline.includes(t));
+  const industryMatch = icpKeywords.industries.some(i => 
+    headline.includes(i) || industry.includes(i) || company.includes(i)
+  );
+  
+  return titleMatch || industryMatch;
+}
+
+function getICPScore(connection: LinkedInConnection, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): number {
+  let score = 0;
+  const headline = (connection.headline || '').toLowerCase();
+  const industry = (connection.industry || '').toLowerCase();
+  const company = (connection.company || '').toLowerCase();
+  
+  icpKeywords.titles.forEach(t => {
+    if (headline.includes(t)) score += 30;
+  });
+  
+  icpKeywords.industries.forEach(i => {
+    if (headline.includes(i)) score += 20;
+    if (industry.includes(i)) score += 15;
+    if (company.includes(i)) score += 10;
+  });
+  
+  return Math.min(100, score);
+}
+
+export default function ConnectionsPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showICPOnly, setShowICPOnly] = useState(false);
+  const [icpKeywords, setIcpKeywords] = useState(DEFAULT_ICP_KEYWORDS);
+  const [showIcpSettings, setShowIcpSettings] = useState(false);
+  const [titleInput, setTitleInput] = useState('');
+  const [industryInput, setIndustryInput] = useState('');
+
+  const { data: linkedinAccounts = [] } = useQuery({
+    queryKey: ['linkedin-accounts', DEMO_USER_ID],
+    queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
+  });
+
+  const connectedAccount = linkedinAccounts.find(acc => acc.status === 'OK');
+
+  const { data: connectionsData, isLoading, error } = useQuery({
+    queryKey: ['linkedin-connections', connectedAccount?.unipileAccountId],
+    queryFn: () => api.linkedin.getConnections(connectedAccount!.unipileAccountId, 200),
+    enabled: !!connectedAccount,
+  });
+
+  const connections = connectionsData?.items || [];
+  
+  const filteredConnections = useMemo(() => {
+    return connections
+      .filter(conn => {
+        if (searchQuery) {
+          const query = searchQuery.toLowerCase();
+          const name = `${conn.first_name || ''} ${conn.last_name || ''}`.toLowerCase();
+          const headline = (conn.headline || '').toLowerCase();
+          const company = (conn.company || '').toLowerCase();
+          return name.includes(query) || headline.includes(query) || company.includes(query);
+        }
+        return true;
+      })
+      .filter(conn => {
+        if (showICPOnly) {
+          return matchesICP(conn, icpKeywords);
+        }
+        return true;
+      })
+      .sort((a, b) => getICPScore(b, icpKeywords) - getICPScore(a, icpKeywords));
+  }, [connections, searchQuery, showICPOnly, icpKeywords]);
+
+  const icpMatches = connections.filter(c => matchesICP(c, icpKeywords)).length;
+
+  const addTitleKeyword = () => {
+    if (titleInput.trim() && !icpKeywords.titles.includes(titleInput.trim().toLowerCase())) {
+      setIcpKeywords(prev => ({
+        ...prev,
+        titles: [...prev.titles, titleInput.trim().toLowerCase()]
+      }));
+      setTitleInput('');
+    }
+  };
+
+  const addIndustryKeyword = () => {
+    if (industryInput.trim() && !icpKeywords.industries.includes(industryInput.trim().toLowerCase())) {
+      setIcpKeywords(prev => ({
+        ...prev,
+        industries: [...prev.industries, industryInput.trim().toLowerCase()]
+      }));
+      setIndustryInput('');
+    }
+  };
+
+  const removeKeyword = (type: 'titles' | 'industries', keyword: string) => {
+    setIcpKeywords(prev => ({
+      ...prev,
+      [type]: prev[type].filter(k => k !== keyword)
+    }));
+  };
+
+  return (
+    <Layout>
+      <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-heading font-bold text-primary" data-testid="text-page-title">
+              Connections
+            </h1>
+            <p className="text-muted-foreground">
+              Browse your LinkedIn network and find connections that match your ideal customer profile.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button 
+              variant={showIcpSettings ? "default" : "outline"} 
+              className="gap-2"
+              onClick={() => setShowIcpSettings(!showIcpSettings)}
+              data-testid="button-icp-settings"
+            >
+              <Target className="h-4 w-4" />
+              ICP Settings
+            </Button>
+          </div>
+        </div>
+
+        {!connectedAccount ? (
+          <Card className="border-amber-200 bg-amber-50">
+            <CardContent className="py-12 text-center">
+              <Warning weight="fill" className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Connect LinkedIn to See Your Connections</h3>
+              <p className="text-muted-foreground mb-6">
+                Link your LinkedIn account to browse your network and identify ICP matches.
+              </p>
+              <Link href="/settings">
+                <Button className="gap-2">
+                  <LinkedinLogo weight="fill" className="h-4 w-4" />
+                  Connect LinkedIn
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {showIcpSettings && (
+              <Card className="border-primary/20 bg-primary/5">
+                <CardHeader>
+                  <h3 className="font-semibold flex items-center gap-2">
+                    <Target className="h-5 w-5" />
+                    Ideal Customer Profile (ICP) Keywords
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Define keywords to identify connections that match your target audience.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Job Titles</label>
+                    <div className="flex gap-2 mb-2">
+                      <Input 
+                        placeholder="e.g., VP Sales, CMO..."
+                        value={titleInput}
+                        onChange={(e) => setTitleInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && addTitleKeyword()}
+                        data-testid="input-icp-title"
+                      />
+                      <Button onClick={addTitleKeyword} size="sm">Add</Button>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {icpKeywords.titles.map(t => (
+                        <Badge key={t} variant="secondary" className="gap-1">
+                          {t}
+                          <button onClick={() => removeKeyword('titles', t)} className="hover:text-destructive">
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-2 block">Industries / Keywords</label>
+                    <div className="flex gap-2 mb-2">
+                      <Input 
+                        placeholder="e.g., fintech, healthcare..."
+                        value={industryInput}
+                        onChange={(e) => setIndustryInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && addIndustryKeyword()}
+                        data-testid="input-icp-industry"
+                      />
+                      <Button onClick={addIndustryKeyword} size="sm">Add</Button>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {icpKeywords.industries.map(i => (
+                        <Badge key={i} variant="secondary" className="gap-1">
+                          {i}
+                          <button onClick={() => removeKeyword('industries', i)} className="hover:text-destructive">
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                      <UserCircle className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{connections.length}</p>
+                      <p className="text-xs text-muted-foreground">Total Connections</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                      <Target className="h-5 w-5 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{icpMatches}</p>
+                      <p className="text-xs text-muted-foreground">ICP Matches</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                      <Buildings className="h-5 w-5 text-purple-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">
+                        {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
+                      </p>
+                      <p className="text-xs text-muted-foreground">Match Rate</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                      <Check className="h-5 w-5 text-orange-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{filteredConnections.length}</p>
+                      <p className="text-xs text-muted-foreground">Showing</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between border-b pb-4">
+              <div className="flex gap-2 w-full md:w-auto">
+                <div className="relative flex-1 md:w-64">
+                  <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Search by name, title, company..." 
+                    className="pl-9 bg-card"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    data-testid="input-search"
+                  />
+                </div>
+                <Button 
+                  variant={showICPOnly ? "default" : "outline"} 
+                  className="gap-2"
+                  onClick={() => setShowICPOnly(!showICPOnly)}
+                  data-testid="button-filter-icp"
+                >
+                  <Funnel className="h-4 w-4" />
+                  {showICPOnly ? 'Showing ICP Only' : 'Show ICP Only'}
+                </Button>
+              </div>
+            </div>
+
+            {isLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Spinner className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : error ? (
+              <Card className="border-red-200 bg-red-50">
+                <CardContent className="py-8 text-center">
+                  <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">Unable to Load Connections</h3>
+                  <p className="text-muted-foreground">
+                    There was an issue fetching your LinkedIn connections. Please try again later.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : filteredConnections.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <UserCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Connections Found</h3>
+                  <p className="text-muted-foreground">
+                    {searchQuery || showICPOnly 
+                      ? "Try adjusting your search or filters"
+                      : "Your LinkedIn connection data will appear here once synced."}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredConnections.map((conn, idx) => {
+                  const icpScore = getICPScore(conn, icpKeywords);
+                  const isICP = matchesICP(conn, icpKeywords);
+                  
+                  return (
+                    <Card 
+                      key={conn.provider_id || idx} 
+                      className={cn(
+                        "hover:shadow-md transition-all",
+                        isICP && "border-l-4 border-l-green-500"
+                      )}
+                      data-testid={`card-connection-${idx}`}
+                    >
+                      <CardContent className="pt-6">
+                        <div className="flex items-start gap-3">
+                          {conn.profile_picture_url ? (
+                            <img 
+                              src={conn.profile_picture_url} 
+                              alt={`${conn.first_name} ${conn.last_name}`}
+                              className="w-12 h-12 rounded-full object-cover border"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                              <UserCircle className="h-6 w-6 text-muted-foreground" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-semibold truncate">
+                                {conn.first_name || ''} {conn.last_name || ''}
+                              </h3>
+                              {isICP && (
+                                <Badge variant="default" className="bg-green-500 text-white flex-shrink-0">
+                                  ICP
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                              {conn.headline || 'No headline'}
+                            </p>
+                            {conn.location && (
+                              <p className="text-xs text-muted-foreground mt-2">
+                                {conn.location}
+                              </p>
+                            )}
+                            {icpScore > 0 && (
+                              <div className="mt-3 flex items-center gap-2">
+                                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                                  <div 
+                                    className="h-full bg-green-500 rounded-full transition-all"
+                                    style={{ width: `${icpScore}%` }}
+                                  />
+                                </div>
+                                <span className="text-xs text-muted-foreground">{icpScore}%</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {conn.public_identifier && (
+                          <a 
+                            href={`https://linkedin.com/in/${conn.public_identifier}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block mt-4"
+                          >
+                            <Button variant="outline" size="sm" className="w-full gap-2">
+                              <LinkedinLogo weight="fill" className="h-4 w-4" />
+                              View Profile
+                            </Button>
+                          </a>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Layout>
+  );
+}

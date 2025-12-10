@@ -240,3 +240,86 @@ export async function getOwnLinkedInProfile(accountId: string): Promise<any> {
     throw new Error(`Failed to fetch own LinkedIn profile: ${error.message}`);
   }
 }
+
+export async function getMyLinkedInPosts(accountId: string, limit: number = 20): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const profile = await getOwnLinkedInProfile(accountId);
+    const providerId = profile.provider_id;
+    
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/users/${providerId}/posts?account_id=${accountId}&limit=${limit}`, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch my LinkedIn posts: ${error.message}`);
+  }
+}
+
+export async function getLinkedInConnections(accountId: string, limit: number = 100, cursor?: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    let url = `${UNIPILE_DSN}/api/v1/users/connections?account_id=${accountId}&limit=${limit}`;
+    if (cursor) {
+      url += `&cursor=${cursor}`;
+    }
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn connections: ${error.message}`);
+  }
+}
+
+export async function getLinkedInFeed(accountId: string, limit: number = 20): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/posts?account_id=${accountId}&limit=${limit}`, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn feed: ${error.message}`);
+  }
+}

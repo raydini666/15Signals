@@ -161,6 +161,32 @@ export const api = {
       if (!res.ok) throw new Error('Failed to disconnect LinkedIn account');
       return res.json();
     },
+
+    getMyPosts: async (unipileAccountId: string, limit = 20): Promise<LinkedInPostsResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/my-posts/${unipileAccountId}?limit=${limit}`);
+      if (!res.ok) throw new Error('Failed to fetch my posts');
+      return res.json();
+    },
+
+    getConnections: async (unipileAccountId: string, limit = 100, cursor?: string): Promise<LinkedInConnectionsResponse> => {
+      let url = `${API_BASE}/linkedin/connections/${unipileAccountId}?limit=${limit}`;
+      if (cursor) url += `&cursor=${cursor}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch connections');
+      return res.json();
+    },
+
+    getFeed: async (unipileAccountId: string, limit = 20): Promise<LinkedInFeedResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/feed/${unipileAccountId}?limit=${limit}`);
+      if (!res.ok) throw new Error('Failed to fetch feed');
+      return res.json();
+    },
+
+    getProfile: async (unipileAccountId: string): Promise<LinkedInProfile> => {
+      const res = await fetch(`${API_BASE}/linkedin/profile/${unipileAccountId}`);
+      if (!res.ok) throw new Error('Failed to fetch profile');
+      return res.json();
+    },
   },
 
   posts: {
@@ -217,4 +243,72 @@ export interface MonitoredPost {
   shares: number;
   postedAt: string;
   createdAt: string;
+}
+
+export interface LinkedInPost {
+  id: string;
+  text?: string;
+  author_name?: string;
+  author_headline?: string;
+  author_profile_picture?: string;
+  author_provider_id?: string;
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
+  created_at?: string;
+  url?: string;
+}
+
+export interface LinkedInPostsResponse {
+  items?: LinkedInPost[];
+  cursor?: string;
+}
+
+export interface LinkedInConnection {
+  id?: string;
+  provider_id?: string;
+  first_name?: string;
+  last_name?: string;
+  headline?: string;
+  profile_picture_url?: string;
+  public_identifier?: string;
+  location?: string;
+  company?: string;
+  industry?: string;
+}
+
+export interface LinkedInConnectionsResponse {
+  items?: LinkedInConnection[];
+  cursor?: string;
+}
+
+export interface LinkedInFeedPost {
+  id: string;
+  text?: string;
+  author?: {
+    name?: string;
+    headline?: string;
+    profile_picture?: string;
+    provider_id?: string;
+  };
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
+  created_at?: string;
+}
+
+export interface LinkedInFeedResponse {
+  items?: LinkedInFeedPost[];
+  cursor?: string;
+}
+
+export interface LinkedInProfile {
+  provider_id?: string;
+  first_name?: string;
+  last_name?: string;
+  headline?: string;
+  profile_picture_url?: string;
+  public_identifier?: string;
+  connections_count?: number;
+  follower_count?: number;
 }

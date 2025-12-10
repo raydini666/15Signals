@@ -10,7 +10,10 @@ import {
   detectDISCProfile,
   createHostedAuthLink,
   getAccountStatus,
-  getOwnLinkedInProfile
+  getOwnLinkedInProfile,
+  getMyLinkedInPosts,
+  getLinkedInConnections,
+  getLinkedInFeed
 } from "./unipile";
 import { 
   insertLinkedinAccountSchema, 
@@ -362,6 +365,54 @@ export async function registerRoutes(
       const performance = await storage.getUserPerformance(userId);
       
       res.json(performance);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/my-posts/:unipileAccountId", async (req, res) => {
+    try {
+      const { unipileAccountId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      const posts = await getMyLinkedInPosts(unipileAccountId, limit);
+      res.json(posts);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/connections/:unipileAccountId", async (req, res) => {
+    try {
+      const { unipileAccountId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const cursor = req.query.cursor as string | undefined;
+      
+      const connections = await getLinkedInConnections(unipileAccountId, limit, cursor);
+      res.json(connections);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/feed/:unipileAccountId", async (req, res) => {
+    try {
+      const { unipileAccountId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      const feed = await getLinkedInFeed(unipileAccountId, limit);
+      res.json(feed);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/profile/:unipileAccountId", async (req, res) => {
+    try {
+      const { unipileAccountId } = req.params;
+      
+      const profile = await getOwnLinkedInProfile(unipileAccountId);
+      res.json(profile);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

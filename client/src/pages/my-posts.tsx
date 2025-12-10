@@ -1,0 +1,291 @@
+import { useState } from "react";
+import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import Layout from "@/components/Layout";
+import { api, LinkedinAccount, LinkedInPost } from "@/lib/api";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  LinkedinLogo,
+  Spinner,
+  Warning,
+  ThumbsUp,
+  ChatCircle,
+  ShareNetwork,
+  ArrowSquareOut,
+  ChartLineUp,
+  Eye
+} from "@phosphor-icons/react";
+import { cn } from "@/lib/utils";
+
+const DEMO_USER_ID = 1;
+
+function formatTimeAgo(dateString?: string): string {
+  if (!dateString) return 'Recently';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+  
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString();
+}
+
+function getEngagementRate(post: LinkedInPost): number {
+  const likes = post.likes_count || 0;
+  const comments = post.comments_count || 0;
+  const shares = post.shares_count || 0;
+  return likes + comments * 2 + shares * 3;
+}
+
+export default function MyPostsPage() {
+  const [sortBy, setSortBy] = useState<'recent' | 'engagement'>('recent');
+
+  const { data: linkedinAccounts = [] } = useQuery({
+    queryKey: ['linkedin-accounts', DEMO_USER_ID],
+    queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
+  });
+
+  const connectedAccount = linkedinAccounts.find(acc => acc.status === 'OK');
+
+  const { data: postsData, isLoading: postsLoading, error: postsError } = useQuery({
+    queryKey: ['my-linkedin-posts', connectedAccount?.unipileAccountId],
+    queryFn: () => api.linkedin.getMyPosts(connectedAccount!.unipileAccountId, 30),
+    enabled: !!connectedAccount,
+  });
+
+  const { data: profile } = useQuery({
+    queryKey: ['linkedin-profile', connectedAccount?.unipileAccountId],
+    queryFn: () => api.linkedin.getProfile(connectedAccount!.unipileAccountId),
+    enabled: !!connectedAccount,
+  });
+
+  const posts = postsData?.items || [];
+  
+  const sortedPosts = [...posts].sort((a, b) => {
+    if (sortBy === 'engagement') {
+      return getEngagementRate(b) - getEngagementRate(a);
+    }
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
+
+  const totalLikes = posts.reduce((sum, p) => sum + (p.likes_count || 0), 0);
+  const totalComments = posts.reduce((sum, p) => sum + (p.comments_count || 0), 0);
+  const totalShares = posts.reduce((sum, p) => sum + (p.shares_count || 0), 0);
+  const avgEngagement = posts.length > 0 ? Math.round((totalLikes + totalComments + totalShares) / posts.length) : 0;
+
+  return (
+    <Layout>
+      <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-heading font-bold text-primary" data-testid="text-page-title">
+              My Posts
+            </h1>
+            <p className="text-muted-foreground">
+              Track your LinkedIn content performance and engagement metrics.
+            </p>
+          </div>
+        </div>
+
+        {!connectedAccount ? (
+          <Card className="border-amber-200 bg-amber-50">
+            <CardContent className="py-12 text-center">
+              <Warning weight="fill" className="h-12 w-12 text-amber-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Connect LinkedIn to See Your Posts</h3>
+              <p className="text-muted-foreground mb-6">
+                Link your LinkedIn account to view and track all your posts with engagement metrics.
+              </p>
+              <Link href="/settings">
+                <Button className="gap-2">
+                  <LinkedinLogo weight="fill" className="h-4 w-4" />
+                  Connect LinkedIn
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        ) : postsLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <Spinner className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : postsError ? (
+          <Card className="border-red-200 bg-red-50">
+            <CardContent className="py-8 text-center">
+              <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Unable to Load Posts</h3>
+              <p className="text-muted-foreground">
+                There was an issue fetching your LinkedIn posts. Please try again later.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                      <Eye className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{posts.length}</p>
+                      <p className="text-xs text-muted-foreground">Total Posts</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                      <ThumbsUp className="h-5 w-5 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{totalLikes.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">Total Likes</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                      <ChatCircle className="h-5 w-5 text-purple-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{totalComments.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">Total Comments</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                      <ChartLineUp className="h-5 w-5 text-orange-600" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{avgEngagement}</p>
+                      <p className="text-xs text-muted-foreground">Avg Engagement</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="flex items-center justify-between border-b pb-4">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
+                <div className="flex gap-1">
+                  <Button
+                    variant={sortBy === 'recent' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setSortBy('recent')}
+                    data-testid="button-sort-recent"
+                  >
+                    Recent
+                  </Button>
+                  <Button
+                    variant={sortBy === 'engagement' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setSortBy('engagement')}
+                    data-testid="button-sort-engagement"
+                  >
+                    Top Engagement
+                  </Button>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">{posts.length} posts</p>
+            </div>
+
+            {sortedPosts.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <LinkedinLogo className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Posts Found</h3>
+                  <p className="text-muted-foreground">
+                    You haven't published any LinkedIn posts yet. Start creating content to build your authority!
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4">
+                {sortedPosts.map((post, idx) => (
+                  <Card key={post.id || idx} className="hover:shadow-md transition-shadow" data-testid={`card-post-${idx}`}>
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-3">
+                          {profile?.profile_picture_url ? (
+                            <img 
+                              src={profile.profile_picture_url} 
+                              alt="Profile" 
+                              className="w-10 h-10 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <LinkedinLogo className="h-5 w-5 text-primary" />
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-medium">
+                              {profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'You'}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</p>
+                          </div>
+                        </div>
+                        {post.url && (
+                          <a href={post.url} target="_blank" rel="noopener noreferrer">
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                              <ArrowSquareOut className="h-4 w-4" />
+                            </Button>
+                          </a>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-foreground/90 line-clamp-4 whitespace-pre-wrap">
+                        {post.text || 'No content'}
+                      </p>
+                      <div className="flex items-center gap-6 mt-4 pt-4 border-t">
+                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <ThumbsUp className="h-4 w-4" />
+                          <span>{(post.likes_count || 0).toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <ChatCircle className="h-4 w-4" />
+                          <span>{post.comments_count || 0}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <ShareNetwork className="h-4 w-4" />
+                          <span>{post.shares_count || 0}</span>
+                        </div>
+                        <Badge 
+                          variant="outline" 
+                          className={cn(
+                            "ml-auto",
+                            getEngagementRate(post) >= 100 ? "border-green-300 bg-green-50 text-green-700" :
+                            getEngagementRate(post) >= 50 ? "border-blue-300 bg-blue-50 text-blue-700" :
+                            "border-gray-300 bg-gray-50 text-gray-700"
+                          )}
+                        >
+                          {getEngagementRate(post)} engagement score
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Layout>
+  );
+}

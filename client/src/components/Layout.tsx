@@ -17,7 +17,9 @@ import {
   PiUsers,
   PiShieldCheck,
   PiCaretLeft,
-  PiCaretRight
+  PiCaretRight,
+  PiNotePencil,
+  PiAddressBook
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -34,6 +36,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/setup", label: "New Strategy", icon: PiChatCircle },
     { href: "/monitor", label: "Monitor", icon: PiSquaresFour },
+    { href: "/my-posts", label: "My Posts", icon: PiNotePencil },
+    { href: "/connections", label: "Connections", icon: PiAddressBook },
     { href: "/trending", label: "Trending", icon: PiTrendUp },
     { href: "/engage", label: "Engage", icon: PiGlobe },
     { href: "/pod", label: "Pod", icon: PiUsers },
