@@ -2,6 +2,11 @@ import { UnipileClient } from 'unipile-node-sdk';
 
 if (!process.env.UNIPILE_DSN || !process.env.UNIPILE_API_KEY) {
   console.warn('Warning: UNIPILE_DSN or UNIPILE_API_KEY not set. Unipile features will be disabled.');
+} else {
+  console.log('Unipile config loaded:', {
+    dsn: process.env.UNIPILE_DSN,
+    apiKeyPrefix: process.env.UNIPILE_API_KEY?.substring(0, 8) + '...',
+  });
 }
 
 function normalizeUnipileDsn(dsn: string): string {
