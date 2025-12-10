@@ -1,0 +1,50 @@
+🎨 Design Brief: Strategic Authority Engagement Platform (Replit Build)
+I. Project Overview & Core Goals
+Element	Description & Rationale
+Product Goal	To enable users (Founders, B2B Sales, Consultants) to build authority on LinkedIn by automating the identification, scoring, and analysis of high-leverage engagement opportunities.
+Core Value	Surgical Precision & Speed. The app filters out 99% of noise and provides the exact psychological strategy (DISC Profile) needed to write the most impactful comment, reducing time spent on low-value engagement.
+Technology Stack (Internal Note)	Replit (Hosting/DB), n8n (Workflow Automation), Apify (Scraping), Humantic AI (Profiling). The design must accommodate the integration of these data sources.
+Aesthetic Mandate	Intelligent, Clean, and Actionable. Use a professional, modern palette with high-contrast accent colors only for scores and calls-to-action.
+
+Export to Sheets
+
+II. The User Flow & Core Pages
+The entire application is built around three distinct pages, following the sequence: Setup → Monitor → Analyze/Act.
+
+Page 1: ⚙️ Setup & Authority Definition (/setup)
+GOAL: Collect all user data necessary to power the 15 Strategic Signals.
+
+Section	Required Design Elements & Data Inputs	Action Triggered (n8n)
+1. Define Your Expertise	A large, welcoming input area.	Input: Text area for user bio or link to their 2-3 best articles.
+2. Extracted Topics	Display the result of the Topic Extractor after submission.	Display: A visual tag cloud or list of the 5-7 core expertise topics (e.g., #AI_Sales, #GoToMarket).
+3. Define Your Target ICP	Clear, labelled form fields for filtering the scrape results.	Inputs: Target Job Titles (e.g., VP Marketing, CEO), Target Industries, Exclude Keywords.
+4. Final Action	Prominent button.	Button: "Activate Monitoring" (Leads to /monitor).
+
+Export to Sheets
+
+Page 2: 📊 The Engagement Monitor (Dashboard) (/monitor)
+GOAL: Provide a prioritized, filterable "to-do" list of posts ranked by engagement potential.
+
+Component	Required Design Elements & Data Display	Rationale
+A. Filter/Sort Bar	Must allow sorting by the most critical metrics.	Sort Options: Strategic Fit Score, Recency, DISC Type (e.g., 'High D').
+B. The Post Card (Primary Component)	A clean card layout for each discovered LinkedIn post.	Key Display Elements: 1) Strategic Fit Score (Prominent Badge: 92/100), 2) Post Author & Snippet, 3) Total Scraped Comments, 4) Tag: Highest Prospect Fit (e.g., Target VP Found).
+C. Action	Clear link to the next step.	Button: "Analyze & Engage" (Leads to /post/[id]).
+
+Export to Sheets
+
+Page 3: 🧠 Analysis & Drafting View (/post/[id])
+GOAL: Justify the value by providing actionable psychological and topical intelligence, leading directly to a well-crafted comment.
+
+Component	Required Design Elements & Data Display	Rationale (Why it matters)
+A. Strategic Guidance Scorecard (Sticky)	The most important panel—must be visually dominant and sticky on scroll.	Key Metrics: 1) DISC Profile of Top Prospect (e.g., High D/C - Driver/Conscientious), 2) Recommended Tone (e.g., Data-Driven, Concise), 3) Core Pain Point (e.g., Struggling with attribution models).
+B. Prospect List & Analysis	A ranked list of all commenters, with micro-scores.	Comment Rows: Commenter Name/Title, Comment Text, Prospect Fit Score, and color-coded Sentiment Tag (e.g., Urgent Need, Challenging).
+C. AI Comment Drafting Tool	The final action area, combining all intelligence.	Input Area: Text field. AI Button: "Generate DISC-Optimized Draft." Final Action Button: "Copy & Go to LinkedIn" (Must open the post link for manual pasting).
+
+Export to Sheets
+
+III. Key Data Visualization & Deliverables
+Visualization of Scores: Use clear, consistent color-coded badges for all scores (e.g., Red/Orange/Green or a 0-100 gauge).
+
+DISC Profile Display: Use a clear icon or abbreviated label (e.g., a circle with a large 'D') to represent the dominant DISC profile.
+
+Deliverables: High-Fidelity Mockups, Component Library (for Replit's framework), and a detailed Style Guide.
