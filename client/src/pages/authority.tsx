@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
 import { 
   ShieldCheck, 
   BarChart, 
@@ -17,20 +18,66 @@ import {
   ArrowRight,
   Search,
   BookOpen,
-  Award
+  Award,
+  RefreshCw
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function AuthorityPage() {
-  const [isAuditing, setIsAuditing] = useState(false);
-  const [auditComplete, setAuditComplete] = useState(false);
+  const [activeTab, setActiveTab] = useState("eeat");
+  const [checklist, setChecklist] = useState({
+    experience: {
+      caseStudies: false,
+      firstHandData: true,
+      practicalExamples: false,
+      resultsMetrics: true
+    },
+    expertise: {
+      credentialsBio: true,
+      publishedContent: true,
+      speakingEngagements: false,
+      industryAwards: false
+    },
+    authority: {
+      backlinks: false,
+      brandMentions: false,
+      peerEndorsements: true,
+      entityVerification: false
+    },
+    trust: {
+      httpsSecured: true,
+      contactInfo: true,
+      privacyPolicy: true,
+      transparentPricing: false
+    }
+  });
 
-  const runAudit = () => {
-    setIsAuditing(true);
-    setTimeout(() => {
-      setIsAuditing(false);
-      setAuditComplete(true);
-    }, 2000);
+  const calculateCategoryScore = (category: keyof typeof checklist) => {
+    const items = checklist[category];
+    const total = Object.keys(items).length;
+    const checked = Object.values(items).filter(Boolean).length;
+    return Math.round((checked / total) * 100);
+  };
+
+  const scores = {
+    experience: calculateCategoryScore('experience'),
+    expertise: calculateCategoryScore('expertise'),
+    authority: calculateCategoryScore('authority'),
+    trust: calculateCategoryScore('trust')
+  };
+
+  const totalScore = Math.round(
+    (scores.experience + scores.expertise + scores.authority + scores.trust) / 4
+  );
+
+  const toggleItem = (category: keyof typeof checklist, item: string) => {
+    setChecklist(prev => ({
+      ...prev,
+      [category]: {
+        ...prev[category],
+        [item as keyof typeof prev[typeof category]]: !prev[category][item as keyof typeof prev[typeof category]]
+      }
+    }));
   };
 
   return (
@@ -46,12 +93,20 @@ export default function AuthorityPage() {
               Build EEAT (Experience, Expertise, Authority, Trust) and generate original insights.
             </p>
           </div>
-          <Button onClick={runAudit} disabled={isAuditing || auditComplete}>
-            {isAuditing ? "Scanning Profile..." : auditComplete ? "Audit Complete" : "Run Authority Audit"}
-          </Button>
+          <div className="flex items-center gap-4">
+            <div className="text-right hidden md:block">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Live Authority Score</p>
+              <p className="text-2xl font-bold text-primary">{totalScore}/100</p>
+            </div>
+            <div className="h-10 w-10 rounded-full border-4 border-primary/20 flex items-center justify-center relative">
+              <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-[spin_3s_linear_infinite]" 
+                   style={{ animationDuration: '0s', transform: `rotate(${totalScore * 3.6}deg)` }} />
+              <span className="text-xs font-bold">{totalScore}</span>
+            </div>
+          </div>
         </div>
 
-        <Tabs defaultValue="eeat" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList>
             <TabsTrigger value="eeat" className="gap-2"><ShieldCheck className="w-4 h-4" /> EEAT Scorecard</TabsTrigger>
             <TabsTrigger value="research" className="gap-2"><PieChart className="w-4 h-4" /> Research Generator</TabsTrigger>
@@ -61,63 +116,165 @@ export default function AuthorityPage() {
           {/* EEAT Scorecard Tab */}
           <TabsContent value="eeat" className="space-y-6">
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <ScoreCard title="Experience" score={85} icon={BookOpen} color="text-blue-500" />
-              <ScoreCard title="Expertise" score={92} icon={Lightbulb} color="text-yellow-500" />
-              <ScoreCard title="Authority" score={64} icon={Award} color="text-purple-500" warning />
-              <ScoreCard title="Trust" score={88} icon={ShieldCheck} color="text-green-500" />
+              <ScoreCard title="Experience" score={scores.experience} icon={BookOpen} color="text-blue-500" />
+              <ScoreCard title="Expertise" score={scores.expertise} icon={Lightbulb} color="text-yellow-500" />
+              <ScoreCard title="Authority" score={scores.authority} icon={Award} color="text-purple-500" warning={scores.authority < 50} />
+              <ScoreCard title="Trust" score={scores.trust} icon={ShieldCheck} color="text-green-500" />
             </div>
 
             <div className="grid md:grid-cols-3 gap-6">
               <Card className="md:col-span-2">
                 <CardHeader>
-                  <CardTitle>Authority Action Plan</CardTitle>
-                  <CardDescription>Recommendations to boost your EEAT score based on 2025 standards.</CardDescription>
+                  <CardTitle className="flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-primary" />
+                    Interactive Diagnostic
+                  </CardTitle>
+                  <CardDescription>Check off items to simulate how improvements impact your EEAT score.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <ActionItem 
-                    title="Add a 'Featured' Case Study" 
-                    desc="Your profile lacks a deep-dive case study with tangible results. Adding one boosts Experience signals."
-                    impact="High"
-                  />
-                  <ActionItem 
-                    title="Cite Original Research" 
-                    desc="Your last 10 posts contain 0 citations. Google's 2025 algorithm favors content with verifiable data sources."
-                    impact="Medium"
-                  />
-                  <ActionItem 
-                    title="Cross-link from Company Page" 
-                    desc="Connect your personal profile to the official company page to strengthen Entity Verification."
-                    impact="Medium"
-                  />
-                </CardContent>
-              </Card>
+                <CardContent className="grid md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                    <h3 className="font-semibold text-sm uppercase tracking-wider text-blue-600 flex items-center gap-2">
+                      <BookOpen className="w-4 h-4" /> Experience
+                    </h3>
+                    <div className="space-y-3">
+                      <CheckItem 
+                        checked={checklist.experience.caseStudies} 
+                        onChange={() => toggleItem('experience', 'caseStudies')}
+                        label="Published Case Studies"
+                        desc="Detailed breakdown of a project with outcomes"
+                      />
+                      <CheckItem 
+                        checked={checklist.experience.firstHandData} 
+                        onChange={() => toggleItem('experience', 'firstHandData')}
+                        label="First-hand Data usage"
+                        desc="Using internal metrics or proprietary data"
+                      />
+                      <CheckItem 
+                        checked={checklist.experience.practicalExamples} 
+                        onChange={() => toggleItem('experience', 'practicalExamples')}
+                        label="Practical Examples"
+                        desc="Real-world scenarios vs theoretical concepts"
+                      />
+                    </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Trust Signals</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium">Profile Consistency</span>
-                    <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">Verified</Badge>
+                    <h3 className="font-semibold text-sm uppercase tracking-wider text-purple-600 flex items-center gap-2 mt-6">
+                      <Award className="w-4 h-4" /> Authority
+                    </h3>
+                    <div className="space-y-3">
+                      <CheckItem 
+                        checked={checklist.authority.backlinks} 
+                        onChange={() => toggleItem('authority', 'backlinks')}
+                        label="High-Quality Backlinks"
+                        desc="Links from reputable industry sites (DR 50+)"
+                      />
+                      <CheckItem 
+                        checked={checklist.authority.brandMentions} 
+                        onChange={() => toggleItem('authority', 'brandMentions')}
+                        label="Unlinked Brand Mentions"
+                        desc="Being cited as a source without a direct link"
+                      />
+                      <CheckItem 
+                        checked={checklist.authority.entityVerification} 
+                        onChange={() => toggleItem('authority', 'entityVerification')}
+                        label="Entity Verification"
+                        desc="Knowledge Graph presence or verified profiles"
+                      />
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium">External Backlinks</span>
-                    <Badge variant="outline" className="text-yellow-600 bg-yellow-50 border-yellow-200">Low (12)</Badge>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium">Social Proof</span>
-                    <Badge variant="outline" className="text-green-600 bg-green-50 border-green-200">Strong</Badge>
-                  </div>
-                  <div className="mt-4 pt-4 border-t">
-                    <p className="text-xs text-muted-foreground mb-2">Overall Trust Score</p>
-                    <div className="flex items-end gap-2">
-                      <span className="text-3xl font-bold">82</span>
-                      <span className="text-sm text-muted-foreground mb-1">/ 100</span>
+
+                  <div className="space-y-4">
+                    <h3 className="font-semibold text-sm uppercase tracking-wider text-yellow-600 flex items-center gap-2">
+                      <Lightbulb className="w-4 h-4" /> Expertise
+                    </h3>
+                    <div className="space-y-3">
+                      <CheckItem 
+                        checked={checklist.expertise.credentialsBio} 
+                        onChange={() => toggleItem('expertise', 'credentialsBio')}
+                        label="Detailed Author Bio"
+                        desc="Listing specific credentials and history"
+                      />
+                      <CheckItem 
+                        checked={checklist.expertise.speakingEngagements} 
+                        onChange={() => toggleItem('expertise', 'speakingEngagements')}
+                        label="Speaking Engagements"
+                        desc="Conference talks or webinar hosting"
+                      />
+                      <CheckItem 
+                        checked={checklist.expertise.industryAwards} 
+                        onChange={() => toggleItem('expertise', 'industryAwards')}
+                        label="Industry Awards"
+                        desc="Recognition from third-party organizations"
+                      />
+                    </div>
+
+                    <h3 className="font-semibold text-sm uppercase tracking-wider text-green-600 flex items-center gap-2 mt-6">
+                      <ShieldCheck className="w-4 h-4" /> Trustworthiness
+                    </h3>
+                    <div className="space-y-3">
+                      <CheckItem 
+                        checked={checklist.trust.contactInfo} 
+                        onChange={() => toggleItem('trust', 'contactInfo')}
+                        label="Clear Contact Info"
+                        desc="Physical address or verified contact methods"
+                      />
+                      <CheckItem 
+                        checked={checklist.trust.privacyPolicy} 
+                        onChange={() => toggleItem('trust', 'privacyPolicy')}
+                        label="Up-to-date Policies"
+                        desc="Privacy policy and Terms of Service"
+                      />
+                      <CheckItem 
+                        checked={checklist.trust.transparentPricing} 
+                        onChange={() => toggleItem('trust', 'transparentPricing')}
+                        label="Transparent Business Model"
+                        desc="Clear pricing or monetization disclosure"
+                      />
                     </div>
                   </div>
                 </CardContent>
               </Card>
+
+              <div className="space-y-6">
+                <Card className="bg-primary text-primary-foreground border-none">
+                   <CardHeader>
+                     <CardTitle className="text-lg">AI Recommendation</CardTitle>
+                   </CardHeader>
+                   <CardContent>
+                     <p className="text-sm opacity-90 mb-4">
+                       Based on your current score of <strong>{totalScore}</strong>, your biggest opportunity is in <strong>Authority</strong>.
+                     </p>
+                     <Button variant="secondary" className="w-full text-primary font-bold">
+                       Generate Authority Plan
+                       <ArrowRight className="w-4 h-4 ml-2" />
+                     </Button>
+                   </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Impact Simulator</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                      See how specific actions would boost your score.
+                    </p>
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center p-2 rounded bg-muted/50 text-sm">
+                        <span>Get 3 High-DR Backlinks</span>
+                        <span className="text-green-600 font-bold">+12 pts</span>
+                      </div>
+                      <div className="flex justify-between items-center p-2 rounded bg-muted/50 text-sm">
+                        <span>Publish Original Research</span>
+                        <span className="text-green-600 font-bold">+18 pts</span>
+                      </div>
+                      <div className="flex justify-between items-center p-2 rounded bg-muted/50 text-sm">
+                        <span>Verify Social Profiles</span>
+                        <span className="text-green-600 font-bold">+5 pts</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </TabsContent>
 
@@ -285,40 +442,43 @@ export default function AuthorityPage() {
 
 function ScoreCard({ title, score, icon: Icon, color, warning }: any) {
   return (
-    <Card>
+    <Card className="transition-all duration-300 hover:shadow-md">
       <CardContent className="p-6 flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-muted-foreground mb-1">{title}</p>
           <div className="flex items-center gap-2">
-            <span className="text-3xl font-bold">{score}</span>
-            {warning && <AlertCircle className="w-4 h-4 text-yellow-500" />}
+            <span className="text-3xl font-bold transition-all duration-500 ease-out">{score}</span>
+            {warning && <AlertCircle className="w-4 h-4 text-yellow-500 animate-pulse" />}
           </div>
         </div>
-        <div className={cn("w-12 h-12 rounded-full flex items-center justify-center bg-opacity-10", color.replace('text-', 'bg-'))}>
+        <div className={cn("w-12 h-12 rounded-full flex items-center justify-center bg-opacity-10 transition-colors", color.replace('text-', 'bg-'))}>
           <Icon className={cn("w-6 h-6", color)} />
         </div>
       </CardContent>
       <div className="h-1 w-full bg-muted overflow-hidden">
-        <div className={cn("h-full", color.replace('text-', 'bg-'))} style={{ width: `${score}%` }} />
+        <div 
+          className={cn("h-full transition-all duration-500 ease-out", color.replace('text-', 'bg-'))} 
+          style={{ width: `${score}%` }} 
+        />
       </div>
     </Card>
   );
 }
 
-function ActionItem({ title, desc, impact }: any) {
+function CheckItem({ checked, onChange, label, desc }: any) {
   return (
-    <div className="flex items-start gap-4 p-4 rounded-lg border bg-card hover:bg-accent/5 transition-colors">
-      <div className="mt-1 bg-primary/10 p-2 rounded-full">
-        <Lightbulb className="w-4 h-4 text-primary" />
-      </div>
-      <div className="flex-1">
-        <div className="flex justify-between items-start mb-1">
-          <h4 className="font-semibold text-sm">{title}</h4>
-          <Badge variant={impact === "High" ? "default" : "secondary"} className="text-[10px]">
-            {impact} Impact
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">{desc}</p>
+    <div className="flex items-start space-x-3 p-2 rounded hover:bg-muted/40 transition-colors">
+      <Checkbox id={label} checked={checked} onCheckedChange={onChange} className="mt-1" />
+      <div className="grid gap-1.5 leading-none">
+        <label
+          htmlFor={label}
+          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+        >
+          {label}
+        </label>
+        <p className="text-xs text-muted-foreground">
+          {desc}
+        </p>
       </div>
     </div>
   );
