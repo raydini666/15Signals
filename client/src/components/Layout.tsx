@@ -1,59 +1,115 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Settings, UserCircle } from "lucide-react";
+import { 
+  LayoutDashboard, 
+  Settings, 
+  MessageSquarePlus, 
+  BarChart2, 
+  UserCircle, 
+  Menu,
+  X,
+  Search,
+  PenTool,
+  LogOut
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const navItems = [
-    { href: "/setup", label: "Authority Setup", icon: Settings },
-    { href: "/monitor", label: "Engagement Monitor", icon: LayoutDashboard },
+    { href: "/setup", label: "New Strategy", icon: MessageSquarePlus },
+    { href: "/monitor", label: "Monitor", icon: LayoutDashboard },
+    { href: "/analysis", label: "Saved Analysis", icon: BarChart2 },
+    { href: "/settings", label: "Settings", icon: Settings },
   ];
 
-  return (
-    <div className="min-h-screen bg-background font-sans text-foreground flex flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded bg-primary flex items-center justify-center text-primary-foreground font-bold font-heading shadow-sm">
-              A
-            </div>
-            <span className="font-heading font-bold text-lg tracking-tight">
-              Strategic Authority
-            </span>
+  const SidebarContent = () => (
+    <div className="flex flex-col h-full">
+      <div className="p-6 pb-2">
+        <div className="flex items-center gap-2 mb-8">
+          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground font-bold font-heading shadow-md">
+            15
           </div>
-
-          <nav className="flex items-center gap-6">
-            {navItems.map((item) => (
-              <Link 
-                key={item.href} 
-                href={item.href}
-                className={cn(
-                  "text-sm font-medium transition-colors hover:text-primary flex items-center gap-2 py-2",
-                  location === item.href
-                    ? "text-primary"
-                    : "text-muted-foreground"
-                )}
-              >
-                <item.icon className="w-4 h-4" />
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-muted-foreground hidden md:block">
-              Dr. Alex Rivera
-            </div>
-            <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground">
-              <UserCircle className="w-5 h-5" />
-            </div>
-          </div>
+          <span className="font-heading font-bold text-xl tracking-tight text-secondary">
+            15signals
+          </span>
         </div>
-      </header>
+        
+        <div className="relative mb-6">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search..." className="pl-9 bg-background border-border/50" />
+        </div>
+      </div>
 
-      <main className="flex-1 container mx-auto px-4 py-8">
-        {children}
+      <div className="flex-1 px-3 space-y-1">
+        {navItems.map((item) => (
+          <Link key={item.href} href={item.href}>
+            <a
+              className={cn(
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
+                location === item.href || (item.href === "/setup" && location === "/")
+                  ? "bg-secondary text-secondary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <item.icon className={cn(
+                "w-4 h-4 transition-colors",
+                location === item.href || (item.href === "/setup" && location === "/")
+                  ? "text-secondary-foreground" 
+                  : "text-muted-foreground group-hover:text-foreground"
+              )} />
+              {item.label}
+            </a>
+          </Link>
+        ))}
+      </div>
+
+      <div className="p-4 mt-auto border-t border-border/50">
+        <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors">
+          <div className="w-9 h-9 rounded-full bg-red-100 flex items-center justify-center text-primary font-bold border border-red-200">
+            AR
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <p className="text-sm font-medium truncate text-foreground">Alex Rivera</p>
+            <p className="text-xs text-muted-foreground truncate">alex@15signals.com</p>
+          </div>
+          <LogOut className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-background font-sans text-foreground">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:block w-64 border-r border-border/60 bg-sidebar h-screen sticky top-0">
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Sidebar */}
+      <div className="md:hidden fixed top-4 left-4 z-50">
+        <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon" className="shadow-sm">
+              <Menu className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="p-0 w-72">
+            <SidebarContent />
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <div className="flex-1 overflow-y-auto">
+          {children}
+        </div>
       </main>
     </div>
   );

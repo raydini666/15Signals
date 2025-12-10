@@ -2,164 +2,107 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { ArrowRight, Sparkles, Target, Loader2 } from "lucide-react";
+import { ArrowRight, Sparkles, TrendingUp, UserSearch, FileText, Loader2, Send } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function SetupPage() {
   const [, setLocation] = useLocation();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [topics, setTopics] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
 
-  const handleAnalyze = () => {
+  const handleAnalyze = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    
     setIsAnalyzing(true);
     // Simulate API call
     setTimeout(() => {
-      setTopics(["#B2BSales", "#RevenueOps", "#SaaSGrowth", "#GTMStrategy", "#Leadership"]);
       setIsAnalyzing(false);
+      setLocation("/monitor");
     }, 1500);
   };
 
+  const quickActions = [
+    { icon: TrendingUp, label: "What's trending in Sales?", query: "Analyze trending topics in B2B Sales" },
+    { icon: UserSearch, label: "Find new prospects", query: "Find VP Sales posting about attribution" },
+    { icon: FileText, label: "Draft a post", query: "Draft a thought leadership post about AI" },
+    { icon: Sparkles, label: "Analyze my profile", query: "Analyze my authority score" },
+  ];
+
   return (
     <Layout>
-      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        <div className="space-y-2">
-          <h1 className="text-4xl font-heading font-bold text-primary">Define Your Authority</h1>
-          <p className="text-xl text-muted-foreground max-w-2xl">
-            Configure your expertise profile to train the AI on what high-leverage opportunities look like for you.
+      <div className="h-full flex flex-col items-center justify-center p-4 md:p-8 max-w-4xl mx-auto w-full animate-in fade-in zoom-in-95 duration-500">
+        
+        {/* Hero Section */}
+        <div className="text-center space-y-4 mb-10 md:mb-14">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium mb-2">
+            <Sparkles className="w-3 h-3" />
+            <span>AI-Powered Authority Engine</span>
+          </div>
+          <h1 className="text-4xl md:text-5xl font-heading font-bold text-foreground tracking-tight">
+            Ready to drive breakthrough <br className="hidden md:block"/>
+            <span className="text-primary">LinkedIn Sales?</span>
+          </h1>
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            Don't wait any longer to take your LinkedIn outreach to the next level.
+            Ask 15signals to analyze, monitor, or draft for you.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8">
-          <div className="space-y-6">
-            <Card className="border-t-4 border-t-primary shadow-sm hover:shadow-md transition-shadow">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-bold">1</span>
-                  Your Expertise Source
-                </CardTitle>
-                <CardDescription>
-                  Paste your bio or links to your best content. We'll extract your core authority topics.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="bio">Professional Bio / Content</Label>
-                  <Textarea 
-                    id="bio" 
-                    placeholder="I am a B2B Sales Consultant helping SaaS founders scale from $1M to $10M ARR..." 
-                    className="min-h-[150px] font-sans text-base"
-                  />
-                </div>
-                <Button 
-                  onClick={handleAnalyze} 
-                  disabled={isAnalyzing}
-                  className="w-full"
-                  variant="secondary"
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Extracting Signals...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="mr-2 h-4 w-4 text-accent" />
-                      Analyze & Extract Topics
-                    </>
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card className="border-t-4 border-t-accent shadow-sm hover:shadow-md transition-shadow">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center text-accent text-sm font-bold">2</span>
-                  Target ICP Definition
-                </CardTitle>
-                <CardDescription>
-                  Who are you trying to influence?
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="titles">Target Job Titles</Label>
-                  <Input id="titles" placeholder="e.g. VP Sales, CRO, Founder" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="industries">Target Industries</Label>
-                  <Input id="industries" placeholder="e.g. SaaS, Fintech, MarTech" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="keywords">Exclude Keywords (Noise Filter)</Label>
-                  <Input id="keywords" placeholder="e.g. Entry Level, Internship, Recruiter" />
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="space-y-6">
-            <Card className="h-full border-none shadow-none bg-transparent">
-              <CardHeader>
-                <CardTitle className="text-2xl">Authority Signal Preview</CardTitle>
-                <CardDescription>
-                  Based on your inputs, here is how the system sees your expertise.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {topics.length > 0 ? (
-                  <div className="space-y-6 animate-in zoom-in-95 duration-500">
-                    <div className="p-6 rounded-xl bg-card border shadow-sm">
-                      <h3 className="font-semibold mb-4 text-sm uppercase tracking-wider text-muted-foreground">Core Authority Pillars</h3>
-                      <div className="flex flex-wrap gap-2">
-                        {topics.map((topic) => (
-                          <Badge 
-                            key={topic} 
-                            variant="secondary" 
-                            className="text-lg px-4 py-2 bg-primary/5 text-primary hover:bg-primary/10 transition-colors cursor-default"
-                          >
-                            {topic}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="p-6 rounded-xl bg-accent/5 border border-accent/20">
-                      <div className="flex items-start gap-4">
-                        <div className="p-2 rounded bg-accent/20 text-accent">
-                          <Target className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-lg text-primary">Ready to Monitor</h3>
-                          <p className="text-muted-foreground mt-1">
-                            We've calibrated the scoring engine to your profile.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Button 
-                      size="lg" 
-                      className="w-full text-lg h-14 shadow-lg shadow-primary/20"
-                      onClick={() => setLocation("/monitor")}
-                    >
-                      Activate Monitoring
-                      <ArrowRight className="ml-2 h-5 w-5" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="h-[400px] flex flex-col items-center justify-center border-2 border-dashed rounded-xl text-muted-foreground bg-muted/30">
-                    <Sparkles className="w-12 h-12 mb-4 opacity-20" />
-                    <p>Enter your details to generate your authority profile</p>
-                  </div>
+        {/* Chat Interface */}
+        <div className="w-full max-w-2xl mx-auto space-y-8">
+          <form onSubmit={handleAnalyze} className="relative group">
+            <div className="absolute inset-0 bg-primary/20 blur-xl rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="relative flex items-center bg-background border border-border shadow-lg rounded-2xl p-2 focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+              <Input 
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ask 15signals to analyze a topic, profile, or draft a post..." 
+                className="flex-1 border-none shadow-none focus-visible:ring-0 text-lg py-6 px-4 bg-transparent placeholder:text-muted-foreground/50"
+              />
+              <Button 
+                type="submit" 
+                size="icon" 
+                className={cn(
+                  "h-12 w-12 rounded-xl transition-all duration-300",
+                  query.trim() ? "bg-primary text-primary-foreground scale-100" : "bg-muted text-muted-foreground scale-90 opacity-50"
                 )}
-              </CardContent>
-            </Card>
+                disabled={!query.trim() || isAnalyzing}
+              >
+                {isAnalyzing ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <ArrowRight className="h-5 w-5" />
+                )}
+              </Button>
+            </div>
+          </form>
+
+          {/* Quick Actions (Buttons at the bottom) */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+            {quickActions.map((action, index) => (
+              <button
+                key={index}
+                onClick={() => setQuery(action.query)}
+                className="flex flex-col items-center justify-center gap-3 p-4 rounded-xl border border-border/60 bg-card hover:bg-muted/50 hover:border-primary/20 hover:shadow-sm transition-all duration-200 group text-center h-full"
+              >
+                <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                  <action.icon className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
+                </div>
+                <span className="text-sm font-medium text-muted-foreground group-hover:text-foreground">
+                  {action.label}
+                </span>
+              </button>
+            ))}
           </div>
+        </div>
+
+        {/* Footer info */}
+        <div className="mt-16 text-center">
+          <p className="text-xs text-muted-foreground">
+            Powered by 15signals AI • <span className="hover:text-primary cursor-pointer transition-colors">Privacy Policy</span> • <span className="hover:text-primary cursor-pointer transition-colors">Help Center</span>
+          </p>
         </div>
       </div>
     </Layout>
