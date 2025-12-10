@@ -1,0 +1,138 @@
+import { UnipileClient } from 'unipile-node-sdk';
+
+if (!process.env.UNIPILE_DSN || !process.env.UNIPILE_API_KEY) {
+  console.warn('Warning: UNIPILE_DSN or UNIPILE_API_KEY not set. Unipile features will be disabled.');
+}
+
+export const unipileClient = process.env.UNIPILE_DSN && process.env.UNIPILE_API_KEY
+  ? new UnipileClient(
+      process.env.UNIPILE_DSN,
+      process.env.UNIPILE_API_KEY
+    )
+  : null;
+
+export interface LinkedinAuthCredentials {
+  username: string;
+  password: string;
+}
+
+export interface LinkedinAuthCookie {
+  access_token: string;
+  user_agent: string;
+}
+
+export async function connectLinkedinAccount(
+  credentials: LinkedinAuthCredentials | LinkedinAuthCookie
+): Promise<{ account_id: string; status?: string; checkpoint?: any }> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized. Please configure UNIPILE_DSN and UNIPILE_API_KEY.');
+  }
+
+  try {
+    const response = await unipileClient.account.connectLinkedin(credentials as any);
+    return {
+      account_id: response.account_id,
+      status: (response as any).status,
+      checkpoint: (response as any).checkpoint,
+    };
+  } catch (error: any) {
+    throw new Error(`Failed to connect LinkedIn account: ${error.message}`);
+  }
+}
+
+export async function getLinkedinProfile(accountId: string, identifier: string) {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const profile = await unipileClient.users.getProfile({
+      account_id: accountId,
+      identifier,
+      linkedin_sections: '*',
+      notify: true,
+    });
+    return profile;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn profile: ${error.message}`);
+  }
+}
+
+export async function getLinkedinPosts(accountId: string, profileId: string, limit: number = 20) {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const response = await unipileClient.request.send({
+      path: ['linkedin', 'posts'],
+      method: 'GET',
+      parameters: {
+        account_id: accountId,
+        profile_id: profileId,
+        limit: limit.toString(),
+      },
+    });
+    return response;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn posts: ${error.message}`);
+  }
+}
+
+export async function listLinkedinAccounts() {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const accounts = await (unipileClient.account as any).list();
+    return accounts.filter((acc: any) => acc.provider === 'LINKEDIN');
+  } catch (error: any) {
+    throw new Error(`Failed to list LinkedIn accounts: ${error.message}`);
+  }
+}
+
+export async function disconnectLinkedinAccount(accountId: string) {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    await (unipileClient.account as any).delete(accountId);
+    return { success: true };
+  } catch (error: any) {
+    throw new Error(`Failed to disconnect LinkedIn account: ${error.message}`);
+  }
+}
+
+export function calculateStrategicFit(post: any, userExpertise: string[]): number {
+  let score = 50;
+  
+  if (post.text && userExpertise.some(exp => post.text.toLowerCase().includes(exp.toLowerCase()))) {
+    score += 30;
+  }
+  
+  if (post.likes > 100) score += 10;
+  if (post.comments > 20) score += 10;
+  
+  return Math.min(100, score);
+}
+
+export function detectDISCProfile(content: string): string {
+  const contentLower = content.toLowerCase();
+  
+  if (contentLower.includes('result') || contentLower.includes('goal') || contentLower.includes('win')) {
+    return 'Dominance';
+  }
+  if (contentLower.includes('team') || contentLower.includes('connect') || contentLower.includes('inspire')) {
+    return 'Influence';
+  }
+  if (contentLower.includes('support') || contentLower.includes('reliable') || contentLower.includes('stable')) {
+    return 'Steadiness';
+  }
+  if (contentLower.includes('data') || contentLower.includes('analyze') || contentLower.includes('accurate')) {
+    return 'Conscientiousness';
+  }
+  
+  return 'Balanced';
+}
