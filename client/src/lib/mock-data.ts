@@ -136,3 +136,34 @@ export const DISC_TYPES: Record<string, DISCProfile> = {
     color: "bg-blue-500"
   }
 };
+
+export const TRENDING_TOPICS = [
+  {
+    id: "t1",
+    name: "AI in Sales Enablement",
+    growth: "+145%",
+    relevance: "High",
+    description: "Discussion shifting from 'will AI replace us' to 'how to augment SDRs'."
+  },
+  {
+    id: "t2",
+    name: "Privacy-First Attribution",
+    growth: "+82%",
+    relevance: "Critical",
+    description: "Major concern for VPs due to new regulations impacting ROI tracking."
+  },
+  {
+    id: "t3",
+    name: "Founder-Led Sales",
+    growth: "+60%",
+    relevance: "Medium",
+    description: "Rising interest in early-stage founders doing their own closing."
+  },
+  {
+    id: "t4",
+    name: "RevOps Integration",
+    growth: "+45%",
+    relevance: "Medium",
+    description: "Breaking down silos between marketing, sales, and CS."
+  }
+];
