@@ -14,7 +14,9 @@ import {
   Globe,
   Brain,
   Trophy,
-  Users
+  Users,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -26,6 +28,7 @@ import logo from "@assets/image_1765383415700.png";
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const navItems = [
     { href: "/setup", label: "New Strategy", icon: MessageSquarePlus },
@@ -40,20 +43,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full">
-      <div className="p-6 pb-2">
-        <div className="flex items-center mb-8">
-          <img 
-            src={logo} 
-            alt="15signals" 
-            className="h-8 w-auto object-contain"
-          />
+    <div className="flex flex-col h-full bg-primary text-primary-foreground transition-all duration-300">
+      <div className={cn("p-6 pb-2 flex flex-col", isCollapsed && "items-center px-2")}>
+        <div className="flex items-center justify-between mb-8 w-full">
+          {!isCollapsed && (
+            <img 
+              src={logo} 
+              alt="15signals" 
+              className="h-8 w-auto object-contain brightness-0 invert"
+            />
+          )}
+          {isCollapsed && (
+             <div className="w-8 h-8 rounded bg-white text-primary flex items-center justify-center font-bold text-xl">
+               15
+             </div>
+          )}
         </div>
         
-        <div className="relative mb-6">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search..." className="pl-9 bg-background border-border/50" />
-        </div>
+        {!isCollapsed ? (
+          <div className="relative mb-6">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-primary-foreground/60" />
+            <Input placeholder="Search..." className="pl-9 bg-primary-foreground/10 border-primary-foreground/20 text-primary-foreground placeholder:text-primary-foreground/50 focus-visible:ring-primary-foreground/30" />
+          </div>
+        ) : (
+          <div className="mb-6 flex justify-center">
+             <Button variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10">
+               <Search className="h-5 w-5" />
+             </Button>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 px-3 space-y-1">
@@ -63,32 +81,53 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             href={item.href}
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
+              isCollapsed && "justify-center px-2",
               location === item.href || (item.href === "/setup" && location === "/")
-                ? "bg-secondary text-secondary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-white text-primary shadow-sm"
+                : "text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
             )}
+            title={isCollapsed ? item.label : undefined}
           >
             <item.icon className={cn(
               "w-4 h-4 transition-colors",
               location === item.href || (item.href === "/setup" && location === "/")
-                ? "text-secondary-foreground" 
-                : "text-muted-foreground group-hover:text-foreground"
+                ? "text-primary" 
+                : "text-primary-foreground/80 group-hover:text-primary-foreground"
             )} />
-            {item.label}
+            {!isCollapsed && item.label}
           </Link>
         ))}
       </div>
 
-      <div className="p-4 mt-auto border-t border-border/50">
-        <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors">
-          <div className="w-9 h-9 rounded-full bg-red-100 flex items-center justify-center text-primary font-bold border border-red-200">
-            AR
+      <div className="p-4 mt-auto border-t border-primary-foreground/20">
+        {!isCollapsed ? (
+          <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-primary-foreground/10 cursor-pointer transition-colors mb-2">
+            <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-primary font-bold border border-white/20">
+              AR
+            </div>
+            <div className="flex-1 overflow-hidden">
+              <p className="text-sm font-medium truncate text-primary-foreground">Alex Rivera</p>
+              <p className="text-xs text-primary-foreground/70 truncate">alex@15signals.com</p>
+            </div>
+            <LogOut className="w-4 h-4 text-primary-foreground/70 hover:text-primary-foreground" />
           </div>
-          <div className="flex-1 overflow-hidden">
-            <p className="text-sm font-medium truncate text-foreground">Alex Rivera</p>
-            <p className="text-xs text-muted-foreground truncate">alex@15signals.com</p>
-          </div>
-          <LogOut className="w-4 h-4 text-muted-foreground hover:text-foreground" />
+        ) : (
+           <div className="flex flex-col items-center gap-4 mb-2">
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-primary font-bold text-xs">
+                AR
+              </div>
+           </div>
+        )}
+        
+        <div className={cn("flex", isCollapsed ? "justify-center" : "justify-end")}>
+           <Button 
+             variant="ghost" 
+             size="sm" 
+             className="text-primary-foreground/70 hover:text-primary-foreground hover:bg-primary-foreground/10"
+             onClick={() => setIsCollapsed(!isCollapsed)}
+           >
+             {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+           </Button>
         </div>
       </div>
     </div>
@@ -97,7 +136,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background font-sans text-foreground">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:block w-64 border-r border-border/60 bg-sidebar h-screen sticky top-0">
+      <aside className={cn(
+        "hidden md:block border-r border-border/60 bg-primary h-screen sticky top-0 transition-all duration-300 ease-in-out",
+        isCollapsed ? "w-20" : "w-64"
+      )}>
         <SidebarContent />
       </aside>
 
