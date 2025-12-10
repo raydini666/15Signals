@@ -167,3 +167,71 @@ export const TRENDING_TOPICS = [
     description: "Breaking down silos between marketing, sales, and CS."
   }
 ];
+
+export type EngagePost = {
+  id: string;
+  platform: 'LinkedIn' | 'Reddit' | 'Quora';
+  author: string;
+  title?: string;
+  content: string;
+  postedAt: string;
+  engagement: {
+    likes?: number;
+    upvotes?: number;
+    comments: number;
+    shares?: number;
+  };
+  topic: string;
+  trustScore: number;
+  url?: string;
+};
+
+export const MOCK_ENGAGE_POSTS: EngagePost[] = [
+  {
+    id: "e1",
+    platform: "Reddit",
+    author: "SaaS_Founder_99",
+    title: "How do you handle attribution in 2025?",
+    content: "I'm seeing a lot of conflicting advice on attribution models. With cookies going away, what are you all using? HubSpot? GA4? Custom solutions? I feel like I'm flying blind compared to 2 years ago.",
+    postedAt: "3h ago",
+    engagement: { upvotes: 45, comments: 12 },
+    topic: "Attribution",
+    trustScore: 85,
+    url: "https://reddit.com/r/saas"
+  },
+  {
+    id: "e2",
+    platform: "Quora",
+    author: "James Wilson",
+    title: "Is outbound sales dead for B2B SaaS?",
+    content: "With the rise of AI and automation, is traditional cold calling and emailing still effective, or should we focus purely on inbound and PLG motions?",
+    postedAt: "5h ago",
+    engagement: { upvotes: 12, comments: 8 },
+    topic: "Sales Strategy",
+    trustScore: 92,
+    url: "https://quora.com"
+  },
+  {
+    id: "e3",
+    platform: "LinkedIn",
+    author: "Sarah Jenkins",
+    content: "Unpopular opinion: The best attribution model is asking your customers 'How did you hear about us?'. No software can beat that direct feedback loop. #SaaS #Marketing",
+    postedAt: "1h ago",
+    engagement: { likes: 156, comments: 45 },
+    topic: "Attribution",
+    trustScore: 88,
+    url: "https://linkedin.com"
+  },
+  {
+    id: "e4",
+    platform: "Reddit",
+    author: "RevOps_Wizard",
+    title: "Tech Stack for $10M ARR",
+    content: "We just hit $10M ARR and our current stack (HubSpot + spreadsheets) is breaking. What are you using for revenue intelligence? Gong? Clari?",
+    postedAt: "1d ago",
+    engagement: { upvotes: 120, comments: 34 },
+    topic: "RevOps",
+    trustScore: 78,
+    url: "https://reddit.com/r/sales"
+  }
+];
