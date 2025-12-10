@@ -16,6 +16,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import logo from "@assets/image_1765383415700.png";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -31,13 +32,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       <div className="p-6 pb-2">
-        <div className="flex items-center gap-2 mb-8">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground font-bold font-heading shadow-md">
-            15
-          </div>
-          <span className="font-heading font-bold text-xl tracking-tight text-secondary">
-            15signals
-          </span>
+        <div className="flex items-center mb-8">
+          <img 
+            src={logo} 
+            alt="15signals" 
+            className="h-8 w-auto object-contain"
+          />
         </div>
         
         <div className="relative mb-6">
