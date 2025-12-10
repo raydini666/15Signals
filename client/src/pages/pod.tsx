@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Users, Zap, Award, ArrowUpRight, MessageCircle, Heart, Share2, Crown, Target, Filter, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 export default function PodPage() {
   const [showRelevantOnly, setShowRelevantOnly] = useState(false);
   const sortedMembers = [...MOCK_POD_MEMBERS].sort((a, b) => b.score - a.score);
@@ -46,6 +49,35 @@ export default function PodPage() {
         <div className="grid lg:grid-cols-12 gap-8">
           {/* Main Feed */}
           <div className="lg:col-span-8 space-y-6">
+            {/* New Request Input */}
+            <Card className="border-l-4 border-l-primary shadow-sm bg-accent/5">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ArrowUpRight className="w-4 h-4 text-primary" />
+                  Request Support
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                 <div className="grid md:grid-cols-[1fr_200px] gap-4">
+                   <Input placeholder="Paste your LinkedIn post URL here..." className="bg-background" />
+                   <Select>
+                     <SelectTrigger className="bg-background">
+                       <SelectValue placeholder="Engagement Goal" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       <SelectItem value="comments">Thoughtful Comments</SelectItem>
+                       <SelectItem value="likes">Likes & Reactions</SelectItem>
+                       <SelectItem value="reposts">Reposts</SelectItem>
+                       <SelectItem value="shares">Shares</SelectItem>
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div className="flex justify-end">
+                   <Button size="sm">Submit Request</Button>
+                 </div>
+              </CardContent>
+            </Card>
+
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-lg flex items-center gap-2">
                 <MessageCircle className="w-5 h-5 text-primary" />
