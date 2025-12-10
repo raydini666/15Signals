@@ -13,7 +13,6 @@ import EngagePage from "@/pages/engage";
 import TrainingPage from "@/pages/training";
 import PerformancePage from "@/pages/performance";
 import PodPage from "@/pages/pod";
-import AuthorityPage from "@/pages/authority";
 
 function Router() {
   return (
@@ -23,7 +22,6 @@ function Router() {
       <Route path="/trending" component={TrendingPage} />
       <Route path="/engage" component={EngagePage} />
       <Route path="/pod" component={PodPage} />
-      <Route path="/authority" component={AuthorityPage} />
       <Route path="/training" component={TrainingPage} />
       <Route path="/performance" component={PerformancePage} />
       <Route path="/analysis" component={SavedAnalysisPage} />

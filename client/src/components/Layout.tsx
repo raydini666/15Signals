@@ -37,7 +37,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/trending", label: "Trending", icon: PiTrendUp },
     { href: "/engage", label: "Engage", icon: PiGlobe },
     { href: "/pod", label: "Pod", icon: PiUsers },
-    { href: "/authority", label: "Authority Lab", icon: PiShieldCheck },
     { href: "/training", label: "Training", icon: PiStudent },
     { href: "/performance", label: "Performance", icon: PiTrophy },
     { href: "/analysis", label: "Saved Analysis", icon: PiChartBar },
