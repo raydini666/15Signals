@@ -235,3 +235,107 @@ export const MOCK_ENGAGE_POSTS: EngagePost[] = [
     url: "https://reddit.com/r/sales"
   }
 ];
+
+export type PodMember = {
+  id: string;
+  name: string;
+  avatar: string;
+  title: string;
+  company: string;
+  score: number;
+  rank: number;
+  streak: number;
+};
+
+export type PodPost = {
+  id: string;
+  authorId: string;
+  content: string;
+  postedAt: string;
+  engagementGoal: string; // e.g., "Seeking thoughtful comments"
+  currentEngagements: number;
+  maxEngagements: number;
+};
+
+export const MOCK_POD_MEMBERS: PodMember[] = [
+  {
+    id: "m1",
+    name: "Alex Rivera",
+    avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150&h=150",
+    title: "Founder",
+    company: "15signals",
+    score: 842,
+    rank: 4,
+    streak: 12
+  },
+  {
+    id: "m2",
+    name: "Sarah Chen",
+    avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=150&h=150",
+    title: "VP Marketing",
+    company: "GrowthFlow",
+    score: 1250,
+    rank: 1,
+    streak: 45
+  },
+  {
+    id: "m3",
+    name: "Marcus Johnson",
+    avatar: "https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&q=80&w=150&h=150",
+    title: "SaaS Consultant",
+    company: "MJ Consulting",
+    score: 980,
+    rank: 2,
+    streak: 20
+  },
+  {
+    id: "m4",
+    name: "Emily Davis",
+    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150&h=150",
+    title: "Head of Sales",
+    company: "CloseIt",
+    score: 920,
+    rank: 3,
+    streak: 8
+  },
+  {
+    id: "m5",
+    name: "David Kim",
+    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150&h=150",
+    title: "CRO",
+    company: "ScaleFast",
+    score: 750,
+    rank: 5,
+    streak: 3
+  }
+];
+
+export const MOCK_POD_POSTS: PodPost[] = [
+  {
+    id: "pp1",
+    authorId: "m2",
+    content: "Just published our annual 'State of B2B Marketing' report. Would love your insights on the 'AI Adoption' section specifically. It's quite controversial.",
+    postedAt: "10m ago",
+    engagementGoal: "Thoughtful comments on AI",
+    currentEngagements: 4,
+    maxEngagements: 10
+  },
+  {
+    id: "pp2",
+    authorId: "m3",
+    content: "Sharing my framework for handling 'budget objections' in 2025. It's a carousel. A simple repost or like would be super helpful to get initial traction!",
+    postedAt: "1h ago",
+    engagementGoal: "Reposts & Likes",
+    currentEngagements: 8,
+    maxEngagements: 15
+  },
+  {
+    id: "pp3",
+    authorId: "m4",
+    content: "We're hiring 5 new SDRs. If you know anyone in the SaaS space looking for a breakout role, please tag them in the comments.",
+    postedAt: "2h ago",
+    engagementGoal: "Tags & Shares",
+    currentEngagements: 12,
+    maxEngagements: 20
+  }
+];
