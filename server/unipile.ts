@@ -160,27 +160,42 @@ export interface HostedAuthLinkResponse {
 export async function createHostedAuthLink(
   options: HostedAuthLinkOptions
 ): Promise<HostedAuthLinkResponse> {
-  if (!unipileClient) {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
     throw new Error('Unipile client not initialized. Please configure UNIPILE_DSN and UNIPILE_API_KEY.');
   }
 
   const expiresOn = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
   try {
-    const response = await (unipileClient.account as any).createHostedAuthLink({
-      type: 'create',
-      api_url: UNIPILE_DSN,
-      expiresOn,
-      providers: ['LINKEDIN'],
-      notify_url: options.notifyUrl,
-      name: options.userId.toString(),
-      success_redirect_url: options.successRedirectUrl,
-      failure_redirect_url: options.failureRedirectUrl,
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/hosted/accounts/link`, {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'create',
+        api_url: UNIPILE_DSN,
+        expiresOn,
+        providers: ['LINKEDIN'],
+        notify_url: options.notifyUrl,
+        name: options.userId.toString(),
+        success_redirect_url: options.successRedirectUrl,
+        failure_redirect_url: options.failureRedirectUrl,
+      }),
     });
 
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    const data = await response.json();
+
     return {
-      url: response.url,
-      expiresAt: response.expires_at || expiresOn,
+      url: data.url,
+      expiresAt: data.expires_at || expiresOn,
     };
   } catch (error: any) {
     throw new Error(`Failed to create hosted auth link: ${error.message}`);
