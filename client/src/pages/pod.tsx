@@ -50,7 +50,7 @@ export default function PodPage() {
           {/* Main Feed */}
           <div className="lg:col-span-8 space-y-6">
             {/* New Request Input */}
-            <Card className="border-l-4 border-l-primary shadow-sm bg-accent/5">
+            <Card className="border-l-4 border-l-primary shadow-sm bg-accent/5 max-w-2xl">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <ArrowUpRight className="w-4 h-4 text-primary" />
