@@ -4,7 +4,15 @@ if (!process.env.UNIPILE_DSN || !process.env.UNIPILE_API_KEY) {
   console.warn('Warning: UNIPILE_DSN or UNIPILE_API_KEY not set. Unipile features will be disabled.');
 }
 
-export const UNIPILE_DSN = process.env.UNIPILE_DSN || '';
+function normalizeUnipileDsn(dsn: string): string {
+  if (!dsn) return '';
+  if (dsn.startsWith('https://') || dsn.startsWith('http://')) {
+    return dsn;
+  }
+  return `https://${dsn}`;
+}
+
+export const UNIPILE_DSN = normalizeUnipileDsn(process.env.UNIPILE_DSN || '');
 export const UNIPILE_API_KEY = process.env.UNIPILE_API_KEY || '';
 
 export const unipileClient = UNIPILE_DSN && UNIPILE_API_KEY
