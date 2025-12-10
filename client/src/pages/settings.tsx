@@ -1,3 +1,6 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -5,13 +8,78 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { api, LinkedinAccount } from "@/lib/api";
+import { 
+  CheckCircle, 
+  XCircle, 
+  Spinner, 
+  LinkedinLogo, 
+  ArrowSquareOut,
+  Trash,
+  Warning
+} from "@phosphor-icons/react";
+import { toast } from "sonner";
+
+const DEMO_USER_ID = 1;
 
 export default function SettingsPage() {
+  const [location] = useLocation();
+  const queryClient = useQueryClient();
+  const [isConnecting, setIsConnecting] = useState(false);
+
+  const { data: linkedinAccounts = [], isLoading } = useQuery({
+    queryKey: ['linkedin-accounts', DEMO_USER_ID],
+    queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: () => api.linkedin.getHostedAuthLink(DEMO_USER_ID),
+    onSuccess: (data) => {
+      window.open(data.url, '_blank');
+      setIsConnecting(true);
+      toast.info("LinkedIn authorization opened in a new tab. Complete the process there.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to start LinkedIn connection");
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: ({ accountId, unipileAccountId }: { accountId: number; unipileAccountId: string }) => 
+      api.linkedin.disconnect(accountId, unipileAccountId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['linkedin-accounts'] });
+      toast.success("LinkedIn account disconnected");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to disconnect account");
+    },
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const linkedinStatus = params.get('linkedin');
+    
+    if (linkedinStatus === 'connected') {
+      toast.success("LinkedIn account connected successfully!");
+      queryClient.invalidateQueries({ queryKey: ['linkedin-accounts'] });
+      window.history.replaceState({}, '', '/settings');
+      setIsConnecting(false);
+    } else if (linkedinStatus === 'failed') {
+      toast.error("Failed to connect LinkedIn account. Please try again.");
+      window.history.replaceState({}, '', '/settings');
+      setIsConnecting(false);
+    }
+  }, [location, queryClient]);
+
+  const hasConnectedAccount = linkedinAccounts.length > 0;
+
   return (
     <Layout>
       <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500">
         <div>
-          <h1 className="text-3xl font-heading font-bold text-foreground">Settings</h1>
+          <h1 className="text-3xl font-heading font-bold text-foreground" data-testid="text-page-title">Settings</h1>
           <p className="text-muted-foreground">Manage your preferences and integrations.</p>
         </div>
 
@@ -24,35 +92,128 @@ export default function SettingsPage() {
             <CardContent className="space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="name">Display Name</Label>
-                <Input id="name" defaultValue="Dr. Alex Rivera" />
+                <Input id="name" defaultValue="Dr. Alex Rivera" data-testid="input-name" />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" defaultValue="alex@15signals.com" />
+                <Input id="email" defaultValue="alex@15signals.com" data-testid="input-email" />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Integrations</CardTitle>
-              <CardDescription>Connect your social accounts to enable monitoring and engagement.</CardDescription>
+              <CardTitle>LinkedIn Integration</CardTitle>
+              <CardDescription>Connect your LinkedIn account to enable post monitoring and engagement tracking.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-muted/50 transition-colors">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-[#0077b5] rounded flex items-center justify-center text-white font-bold text-xl">
-                    in
-                  </div>
-                  <div>
-                    <h4 className="font-medium">LinkedIn</h4>
-                    <p className="text-sm text-muted-foreground">Connect via Unipile to sync posts and engage.</p>
-                  </div>
+              {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Spinner className="h-6 w-6 animate-spin text-primary" />
                 </div>
-                <Button variant="outline" className="border-primary/20 hover:bg-primary/5 text-primary">
-                  Connect Account
-                </Button>
-              </div>
+              ) : hasConnectedAccount ? (
+                <div className="space-y-4">
+                  {linkedinAccounts.map((account: LinkedinAccount) => (
+                    <div 
+                      key={account.id} 
+                      className="flex items-center justify-between p-4 border rounded-lg bg-card"
+                      data-testid={`card-linkedin-account-${account.id}`}
+                    >
+                      <div className="flex items-center gap-4">
+                        {account.avatar ? (
+                          <img 
+                            src={account.avatar} 
+                            alt={account.linkedinUsername}
+                            className="w-10 h-10 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 bg-[#0077b5] rounded-full flex items-center justify-center text-white">
+                            <LinkedinLogo weight="fill" size={24} />
+                          </div>
+                        )}
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-medium">{account.linkedinUsername}</h4>
+                            <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50">
+                              <CheckCircle weight="fill" className="mr-1 h-3 w-3" />
+                              Connected
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            Connected on {new Date(account.connectedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {account.profileUrl && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => window.open(account.profileUrl!, '_blank')}
+                            data-testid={`button-view-profile-${account.id}`}
+                          >
+                            <ArrowSquareOut className="h-4 w-4" />
+                          </Button>
+                        )}
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => disconnectMutation.mutate({ 
+                            accountId: account.id, 
+                            unipileAccountId: account.unipileAccountId 
+                          })}
+                          disabled={disconnectMutation.isPending}
+                          data-testid={`button-disconnect-${account.id}`}
+                        >
+                          <Trash className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-lg bg-muted/30">
+                  <div className="w-16 h-16 bg-[#0077b5] rounded-full flex items-center justify-center text-white mb-4">
+                    <LinkedinLogo weight="fill" size={32} />
+                  </div>
+                  <h4 className="font-medium text-lg mb-2">Connect Your LinkedIn Account</h4>
+                  <p className="text-sm text-muted-foreground text-center mb-4 max-w-md">
+                    Link your LinkedIn account to start monitoring posts, tracking engagement opportunities, 
+                    and building your personal brand strategically.
+                  </p>
+                  <Button 
+                    onClick={() => connectMutation.mutate()}
+                    disabled={connectMutation.isPending || isConnecting}
+                    className="gap-2"
+                    data-testid="button-connect-linkedin"
+                  >
+                    {(connectMutation.isPending || isConnecting) ? (
+                      <>
+                        <Spinner className="h-4 w-4 animate-spin" />
+                        {isConnecting ? 'Waiting for connection...' : 'Connecting...'}
+                      </>
+                    ) : (
+                      <>
+                        <LinkedinLogo weight="fill" className="h-4 w-4" />
+                        Connect LinkedIn
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-3">
+                    Secured by Unipile. Your credentials are never stored.
+                  </p>
+                </div>
+              )}
+
+              {isConnecting && !hasConnectedAccount && (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                  <Warning weight="fill" className="h-4 w-4" />
+                  <span className="text-sm">
+                    Complete the LinkedIn authorization in the new tab. This page will update automatically.
+                  </span>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -67,7 +228,7 @@ export default function SettingsPage() {
                   <Label className="text-base">Email Alerts</Label>
                   <p className="text-sm text-muted-foreground">Receive daily summaries of high-fit prospects.</p>
                 </div>
-                <Switch defaultChecked />
+                <Switch defaultChecked data-testid="switch-email-alerts" />
               </div>
               <Separator />
               <div className="flex items-center justify-between">
@@ -75,14 +236,14 @@ export default function SettingsPage() {
                   <Label className="text-base">Real-time Slack Pings</Label>
                   <p className="text-sm text-muted-foreground">Get notified instantly for 90+ score matches.</p>
                 </div>
-                <Switch />
+                <Switch data-testid="switch-slack-alerts" />
               </div>
             </CardContent>
           </Card>
 
           <div className="flex justify-end gap-4">
-            <Button variant="outline">Cancel</Button>
-            <Button>Save Changes</Button>
+            <Button variant="outline" data-testid="button-cancel">Cancel</Button>
+            <Button data-testid="button-save">Save Changes</Button>
           </div>
         </div>
       </div>

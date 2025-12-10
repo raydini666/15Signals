@@ -136,10 +136,85 @@ export const api = {
       return res.json();
     },
 
-    getAccounts: async (userId: number) => {
+    getAccounts: async (userId: number): Promise<LinkedinAccount[]> => {
       const res = await fetch(`${API_BASE}/linkedin/accounts/${userId}`);
       if (!res.ok) throw new Error('Failed to fetch LinkedIn accounts');
       return res.json();
     },
+
+    getHostedAuthLink: async (userId: number): Promise<{ url: string; expiresAt: string }> => {
+      const res = await fetch(`${API_BASE}/linkedin/hosted-auth`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId }),
+      });
+      if (!res.ok) throw new Error('Failed to get auth link');
+      return res.json();
+    },
+
+    disconnect: async (accountId: number, unipileAccountId: string) => {
+      const res = await fetch(`${API_BASE}/linkedin/accounts/${accountId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unipileAccountId }),
+      });
+      if (!res.ok) throw new Error('Failed to disconnect LinkedIn account');
+      return res.json();
+    },
+  },
+
+  posts: {
+    getMonitored: async (userId: number, limit = 50): Promise<MonitoredPost[]> => {
+      const res = await fetch(`${API_BASE}/posts/monitored/${userId}?limit=${limit}`);
+      if (!res.ok) throw new Error('Failed to fetch monitored posts');
+      return res.json();
+    },
+
+    analyze: async (data: {
+      userId: number;
+      linkedinAccountId: number;
+      postUrl: string;
+      content: string;
+      authorName: string;
+      authorTitle?: string;
+      userExpertise?: string[];
+    }): Promise<MonitoredPost> => {
+      const res = await fetch(`${API_BASE}/posts/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to analyze post');
+      return res.json();
+    },
   },
 };
+
+export interface LinkedinAccount {
+  id: number;
+  userId: number;
+  unipileAccountId: string;
+  linkedinUsername: string;
+  profileUrl: string | null;
+  avatar: string | null;
+  status: string;
+  connectedAt: string;
+}
+
+export interface MonitoredPost {
+  id: number;
+  userId: number;
+  linkedinAccountId: number;
+  postUrl: string;
+  authorName: string;
+  authorTitle: string | null;
+  content: string;
+  strategicFit: number;
+  discProfile: string;
+  topics: string[];
+  likes: number;
+  comments: number;
+  shares: number;
+  postedAt: string;
+  createdAt: string;
+}

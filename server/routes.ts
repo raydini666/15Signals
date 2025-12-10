@@ -7,7 +7,10 @@ import {
   listLinkedinAccounts, 
   disconnectLinkedinAccount,
   calculateStrategicFit,
-  detectDISCProfile
+  detectDISCProfile,
+  createHostedAuthLink,
+  getAccountStatus,
+  getOwnLinkedInProfile
 } from "./unipile";
 import { 
   insertLinkedinAccountSchema, 
@@ -98,8 +101,125 @@ export async function registerRoutes(
   app.delete("/api/linkedin/accounts/:accountId", async (req, res) => {
     try {
       const accountId = parseInt(req.params.accountId);
-      await disconnectLinkedinAccount(req.body.unipileAccountId);
+      const { unipileAccountId } = req.body;
+      
+      await disconnectLinkedinAccount(unipileAccountId);
+      
+      await storage.deleteLinkedinAccount(accountId);
+      
       res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/linkedin/hosted-auth", async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      
+      const result = await createHostedAuthLink({
+        userId,
+        successRedirectUrl: `${baseUrl}/settings?linkedin=connected`,
+        failureRedirectUrl: `${baseUrl}/settings?linkedin=failed`,
+        notifyUrl: `${baseUrl}/api/linkedin/webhook`,
+      });
+
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/linkedin/webhook", async (req, res) => {
+    try {
+      const { account_id, name, provider, status } = req.body;
+      
+      console.log('LinkedIn webhook received:', { account_id, name, provider, status });
+      
+      if (status === 'OK' && account_id && name) {
+        const userId = parseInt(name);
+        
+        if (!isNaN(userId)) {
+          const existingAccount = await storage.getLinkedinAccountByUnipileId(account_id);
+          if (existingAccount) {
+            console.log('LinkedIn account already exists for Unipile ID:', account_id);
+            return res.json({ received: true, skipped: true });
+          }
+
+          const user = await storage.getUser(userId);
+          if (!user) {
+            console.log('User not found:', userId);
+            return res.status(400).json({ error: 'Invalid user' });
+          }
+
+          try {
+            const profile = await getOwnLinkedInProfile(account_id);
+            
+            await storage.createLinkedinAccount({
+              userId,
+              unipileAccountId: account_id,
+              linkedinUsername: profile?.public_identifier || profile?.first_name || 'linkedin_user',
+              profileUrl: profile?.linkedin_url || null,
+              avatar: profile?.profile_picture_url || null,
+              status: 'OK',
+            });
+            
+            console.log('LinkedIn account created for user:', userId);
+          } catch (profileError: any) {
+            await storage.createLinkedinAccount({
+              userId,
+              unipileAccountId: account_id,
+              linkedinUsername: 'linkedin_user',
+              status: 'OK',
+            });
+            console.log('LinkedIn account created without profile for user:', userId);
+          }
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error: any) {
+      console.error('Webhook error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/status/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      const status = await getAccountStatus(accountId);
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/linkedin/sync/:accountId", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      
+      const dbAccount = await storage.getLinkedinAccountByUnipileId(accountId);
+      if (!dbAccount) {
+        return res.status(404).json({ error: "LinkedIn account not found" });
+      }
+
+      const profile = await getOwnLinkedInProfile(accountId);
+      
+      res.json({ 
+        synced: true, 
+        profile: {
+          name: `${profile.first_name || ''} ${profile.last_name || ''}`.trim(),
+          headline: profile.headline,
+          profilePicture: profile.profile_picture_url,
+          publicIdentifier: profile.public_identifier,
+        }
+      });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

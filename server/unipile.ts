@@ -4,11 +4,11 @@ if (!process.env.UNIPILE_DSN || !process.env.UNIPILE_API_KEY) {
   console.warn('Warning: UNIPILE_DSN or UNIPILE_API_KEY not set. Unipile features will be disabled.');
 }
 
-export const unipileClient = process.env.UNIPILE_DSN && process.env.UNIPILE_API_KEY
-  ? new UnipileClient(
-      process.env.UNIPILE_DSN,
-      process.env.UNIPILE_API_KEY
-    )
+export const UNIPILE_DSN = process.env.UNIPILE_DSN || '';
+export const UNIPILE_API_KEY = process.env.UNIPILE_API_KEY || '';
+
+export const unipileClient = UNIPILE_DSN && UNIPILE_API_KEY
+  ? new UnipileClient(UNIPILE_DSN, UNIPILE_API_KEY)
   : null;
 
 export interface LinkedinAuthCredentials {
@@ -135,4 +135,80 @@ export function detectDISCProfile(content: string): string {
   }
   
   return 'Balanced';
+}
+
+export interface HostedAuthLinkOptions {
+  userId: number;
+  successRedirectUrl: string;
+  failureRedirectUrl: string;
+  notifyUrl?: string;
+}
+
+export interface HostedAuthLinkResponse {
+  url: string;
+  expiresAt: string;
+}
+
+export async function createHostedAuthLink(
+  options: HostedAuthLinkOptions
+): Promise<HostedAuthLinkResponse> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized. Please configure UNIPILE_DSN and UNIPILE_API_KEY.');
+  }
+
+  const expiresOn = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+
+  try {
+    const response = await (unipileClient.account as any).createHostedAuthLink({
+      type: 'create',
+      api_url: UNIPILE_DSN,
+      expiresOn,
+      providers: ['LINKEDIN'],
+      notify_url: options.notifyUrl,
+      name: options.userId.toString(),
+      success_redirect_url: options.successRedirectUrl,
+      failure_redirect_url: options.failureRedirectUrl,
+    });
+
+    return {
+      url: response.url,
+      expiresAt: response.expires_at || expiresOn,
+    };
+  } catch (error: any) {
+    throw new Error(`Failed to create hosted auth link: ${error.message}`);
+  }
+}
+
+export async function getAccountStatus(accountId: string): Promise<{
+  status: string;
+  provider: string;
+  name?: string;
+}> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const account = await (unipileClient.account as any).get(accountId);
+    return {
+      status: account.connection_params?.status || account.status || 'UNKNOWN',
+      provider: account.provider || 'LINKEDIN',
+      name: account.name,
+    };
+  } catch (error: any) {
+    throw new Error(`Failed to get account status: ${error.message}`);
+  }
+}
+
+export async function getOwnLinkedInProfile(accountId: string): Promise<any> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const profile = await unipileClient.users.getOwnProfile(accountId);
+    return profile;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch own LinkedIn profile: ${error.message}`);
+  }
 }

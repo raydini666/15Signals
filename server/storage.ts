@@ -33,6 +33,7 @@ export interface IStorage {
   getLinkedinAccountByUnipileId(unipileAccountId: string): Promise<LinkedinAccount | undefined>;
   createLinkedinAccount(account: InsertLinkedinAccount): Promise<LinkedinAccount>;
   updateLinkedinAccountStatus(id: number, status: string): Promise<void>;
+  deleteLinkedinAccount(id: number): Promise<void>;
   
   getMonitoredPostsByUserId(userId: number, limit?: number): Promise<MonitoredPost[]>;
   createMonitoredPost(post: InsertMonitoredPost): Promise<MonitoredPost>;
@@ -89,6 +90,10 @@ export class DatabaseStorage implements IStorage {
 
   async updateLinkedinAccountStatus(id: number, status: string): Promise<void> {
     await db.update(linkedinAccounts).set({ status }).where(eq(linkedinAccounts.id, id));
+  }
+
+  async deleteLinkedinAccount(id: number): Promise<void> {
+    await db.delete(linkedinAccounts).where(eq(linkedinAccounts.id, id));
   }
 
   async getMonitoredPostsByUserId(userId: number, limit: number = 50): Promise<MonitoredPost[]> {
