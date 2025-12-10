@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowRight, Sparkles, TrendingUp, UserSearch, FileText, Loader2, Send } from "lucide-react";
+import { PiArrowRight, PiSparkle, PiTrendUp, PiUserFocus, PiFileText, PiSpinner, PiPaperPlaneRight } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 
 export default function SetupPage() {
@@ -24,10 +24,10 @@ export default function SetupPage() {
   };
 
   const quickActions = [
-    { icon: TrendingUp, label: "find new posts", query: "Analyze trending topics in B2B Sales" },
-    { icon: UserSearch, label: "Find new prospects", query: "Find VP Sales posting about attribution" },
-    { icon: FileText, label: "Draft a post", query: "Draft a thought leadership post about AI" },
-    { icon: Sparkles, label: "Analyze my profile", query: "Analyze my authority score" },
+    { icon: PiTrendUp, label: "find new posts", query: "Analyze trending topics in B2B Sales" },
+    { icon: PiUserFocus, label: "Find new prospects", query: "Find VP Sales posting about attribution" },
+    { icon: PiFileText, label: "Draft a post", query: "Draft a thought leadership post about AI" },
+    { icon: PiSparkle, label: "Analyze my profile", query: "Analyze my authority score" },
   ];
 
   return (
@@ -37,7 +37,7 @@ export default function SetupPage() {
         {/* Hero Section */}
         <div className="text-center space-y-4 mb-10 md:mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium mb-2">
-            <Sparkles className="w-3 h-3" />
+            <PiSparkle className="w-3 h-3" />
             <span>AI-Powered Authority Engine</span>
           </div>
           <h1 className="text-4xl md:text-5xl font-heading font-bold text-foreground tracking-tight">
@@ -71,9 +71,9 @@ export default function SetupPage() {
                 disabled={!query.trim() || isAnalyzing}
               >
                 {isAnalyzing ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <PiSpinner className="h-5 w-5 animate-spin" />
                 ) : (
-                  <ArrowRight className="h-5 w-5" />
+                  <PiArrowRight className="h-5 w-5" />
                 )}
               </Button>
             </div>

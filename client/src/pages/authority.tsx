@@ -7,20 +7,20 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { 
-  ShieldCheck, 
-  BarChart, 
-  PieChart, 
-  FileText, 
-  CheckCircle2, 
-  AlertCircle, 
-  Lightbulb, 
-  Layers, 
-  ArrowRight,
-  Search,
-  BookOpen,
-  Award,
-  RefreshCw
-} from "lucide-react";
+  PiShieldCheck, 
+  PiChartBar, 
+  PiChartPie, 
+  PiFileText, 
+  PiCheckCircle, 
+  PiWarningCircle, 
+  PiLightbulb, 
+  PiStack, 
+  PiArrowRight,
+  PiMagnifyingGlass,
+  PiBookOpen,
+  PiMedal,
+  PiArrowsClockwise
+} from "react-icons/pi";
 import { cn } from "@/lib/utils";
 
 export default function AuthorityPage() {
@@ -86,7 +86,7 @@ export default function AuthorityPage() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-heading font-bold text-primary flex items-center gap-3">
-              <ShieldCheck className="w-8 h-8 text-primary" />
+              <PiShieldCheck className="w-8 h-8 text-primary" />
               Authority Lab
             </h1>
             <p className="text-muted-foreground">
@@ -108,25 +108,25 @@ export default function AuthorityPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList>
-            <TabsTrigger value="eeat" className="gap-2"><ShieldCheck className="w-4 h-4" /> EEAT Scorecard</TabsTrigger>
-            <TabsTrigger value="research" className="gap-2"><PieChart className="w-4 h-4" /> Research Generator</TabsTrigger>
-            <TabsTrigger value="frameworks" className="gap-2"><Layers className="w-4 h-4" /> Framework Builder</TabsTrigger>
+            <TabsTrigger value="eeat" className="gap-2"><PiShieldCheck className="w-4 h-4" /> EEAT Scorecard</TabsTrigger>
+            <TabsTrigger value="research" className="gap-2"><PiChartPie className="w-4 h-4" /> Research Generator</TabsTrigger>
+            <TabsTrigger value="frameworks" className="gap-2"><PiStack className="w-4 h-4" /> Framework Builder</TabsTrigger>
           </TabsList>
 
           {/* EEAT Scorecard Tab */}
           <TabsContent value="eeat" className="space-y-6">
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <ScoreCard title="Experience" score={scores.experience} icon={BookOpen} color="text-blue-500" />
-              <ScoreCard title="Expertise" score={scores.expertise} icon={Lightbulb} color="text-yellow-500" />
-              <ScoreCard title="Authority" score={scores.authority} icon={Award} color="text-purple-500" warning={scores.authority < 50} />
-              <ScoreCard title="Trust" score={scores.trust} icon={ShieldCheck} color="text-green-500" />
+              <ScoreCard title="Experience" score={scores.experience} icon={PiBookOpen} color="text-blue-500" />
+              <ScoreCard title="Expertise" score={scores.expertise} icon={PiLightbulb} color="text-yellow-500" />
+              <ScoreCard title="Authority" score={scores.authority} icon={PiMedal} color="text-purple-500" warning={scores.authority < 50} />
+              <ScoreCard title="Trust" score={scores.trust} icon={PiShieldCheck} color="text-green-500" />
             </div>
 
             <div className="grid md:grid-cols-3 gap-6">
               <Card className="md:col-span-2">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-primary" />
+                    <PiCheckCircle className="w-5 h-5 text-primary" />
                     Interactive Diagnostic
                   </CardTitle>
                   <CardDescription>Check off items to simulate how improvements impact your EEAT score.</CardDescription>
@@ -134,7 +134,7 @@ export default function AuthorityPage() {
                 <CardContent className="grid md:grid-cols-2 gap-8">
                   <div className="space-y-4">
                     <h3 className="font-semibold text-sm uppercase tracking-wider text-blue-600 flex items-center gap-2">
-                      <BookOpen className="w-4 h-4" /> Experience
+                      <PiBookOpen className="w-4 h-4" /> Experience
                     </h3>
                     <div className="space-y-3">
                       <CheckItem 
@@ -158,7 +158,7 @@ export default function AuthorityPage() {
                     </div>
 
                     <h3 className="font-semibold text-sm uppercase tracking-wider text-purple-600 flex items-center gap-2 mt-6">
-                      <Award className="w-4 h-4" /> Authority
+                      <PiMedal className="w-4 h-4" /> Authority
                     </h3>
                     <div className="space-y-3">
                       <CheckItem 
@@ -184,7 +184,7 @@ export default function AuthorityPage() {
 
                   <div className="space-y-4">
                     <h3 className="font-semibold text-sm uppercase tracking-wider text-yellow-600 flex items-center gap-2">
-                      <Lightbulb className="w-4 h-4" /> Expertise
+                      <PiLightbulb className="w-4 h-4" /> Expertise
                     </h3>
                     <div className="space-y-3">
                       <CheckItem 
@@ -208,7 +208,7 @@ export default function AuthorityPage() {
                     </div>
 
                     <h3 className="font-semibold text-sm uppercase tracking-wider text-green-600 flex items-center gap-2 mt-6">
-                      <ShieldCheck className="w-4 h-4" /> Trustworthiness
+                      <PiShieldCheck className="w-4 h-4" /> Trustworthiness
                     </h3>
                     <div className="space-y-3">
                       <CheckItem 
@@ -245,7 +245,7 @@ export default function AuthorityPage() {
                      </p>
                      <Button variant="secondary" className="w-full text-primary font-bold">
                        Generate Authority Plan
-                       <ArrowRight className="w-4 h-4 ml-2" />
+                       <PiArrowRight className="w-4 h-4 ml-2" />
                      </Button>
                    </CardContent>
                 </Card>
@@ -321,7 +321,7 @@ export default function AuthorityPage() {
                   <Card className="hover:border-primary/50 transition-colors cursor-pointer">
                     <CardContent className="p-4 flex items-center gap-4">
                       <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
-                        <BarChart className="w-6 h-6" />
+                        <PiChartBar className="w-6 h-6" />
                       </div>
                       <div className="flex-1">
                         <h4 className="font-bold text-sm">SaaS Pricing Models 2025</h4>
@@ -420,9 +420,9 @@ export default function AuthorityPage() {
                     <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
                       <div className="flex items-center gap-1">
                          <div className="w-3 h-3 rounded-full bg-primary/30"></div>
-                         <ArrowRight className="w-4 h-4 text-primary" />
+                         <PiArrowRight className="w-4 h-4 text-primary" />
                          <div className="w-3 h-3 rounded-full bg-primary/60"></div>
-                         <ArrowRight className="w-4 h-4 text-primary" />
+                         <PiArrowRight className="w-4 h-4 text-primary" />
                          <div className="w-3 h-3 rounded-full bg-primary"></div>
                       </div>
                     </div>
@@ -448,7 +448,7 @@ function ScoreCard({ title, score, icon: Icon, color, warning }: any) {
           <p className="text-sm font-medium text-muted-foreground mb-1">{title}</p>
           <div className="flex items-center gap-2">
             <span className="text-3xl font-bold transition-all duration-500 ease-out">{score}</span>
-            {warning && <AlertCircle className="w-4 h-4 text-yellow-500 animate-pulse" />}
+            {warning && <PiWarningCircle className="w-4 h-4 text-yellow-500 animate-pulse" />}
           </div>
         </div>
         <div className={cn("w-12 h-12 rounded-full flex items-center justify-center bg-opacity-10 transition-colors", color.replace('text-', 'bg-'))}>

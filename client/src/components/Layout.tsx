@@ -1,24 +1,24 @@
 import { Link, useLocation } from "wouter";
 import { 
-  LayoutDashboard, 
-  Settings, 
-  MessageSquarePlus, 
-  BarChart2, 
-  UserCircle, 
-  Menu,
-  X,
-  Search,
-  PenTool,
-  LogOut,
-  TrendingUp,
-  Globe,
-  Brain,
-  Trophy,
-  Users,
-  ShieldCheck,
-  ChevronLeft,
-  ChevronRight
-} from "lucide-react";
+  PiSquaresFour, 
+  PiGear, 
+  PiChatCirclePlus, 
+  PiChartBar, 
+  PiUserCircle, 
+  PiList,
+  PiX,
+  PiMagnifyingGlass,
+  PiPenNib,
+  PiSignOut,
+  PiTrendUp,
+  PiGlobe,
+  PiStudent,
+  PiTrophy,
+  PiUsers,
+  PiShieldCheck,
+  PiCaretLeft,
+  PiCaretRight
+} from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,16 +32,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const navItems = [
-    { href: "/setup", label: "New Strategy", icon: MessageSquarePlus },
-    { href: "/monitor", label: "Monitor", icon: LayoutDashboard },
-    { href: "/trending", label: "Trending", icon: TrendingUp },
-    { href: "/engage", label: "Engage", icon: Globe },
-    { href: "/pod", label: "Pod", icon: Users },
-    { href: "/authority", label: "Authority Lab", icon: ShieldCheck },
-    { href: "/training", label: "Training", icon: Brain },
-    { href: "/performance", label: "Performance", icon: Trophy },
-    { href: "/analysis", label: "Saved Analysis", icon: BarChart2 },
-    { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/setup", label: "New Strategy", icon: PiChatCirclePlus },
+    { href: "/monitor", label: "Monitor", icon: PiSquaresFour },
+    { href: "/trending", label: "Trending", icon: PiTrendUp },
+    { href: "/engage", label: "Engage", icon: PiGlobe },
+    { href: "/pod", label: "Pod", icon: PiUsers },
+    { href: "/authority", label: "Authority Lab", icon: PiShieldCheck },
+    { href: "/training", label: "Training", icon: PiStudent },
+    { href: "/performance", label: "Performance", icon: PiTrophy },
+    { href: "/analysis", label: "Saved Analysis", icon: PiChartBar },
+    { href: "/settings", label: "Settings", icon: PiGear },
   ];
 
   const SidebarContent = () => (
@@ -64,13 +64,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         
         {!isCollapsed ? (
           <div className="relative mb-6">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-secondary-foreground/60" />
+            <PiMagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-secondary-foreground/60" />
             <Input placeholder="Search..." className="pl-9 bg-secondary-foreground/10 border-secondary-foreground/20 text-secondary-foreground placeholder:text-secondary-foreground/50 focus-visible:ring-secondary-foreground/30" />
           </div>
         ) : (
           <div className="mb-6 flex justify-center">
              <Button variant="ghost" size="icon" className="text-secondary-foreground hover:bg-secondary-foreground/10">
-               <Search className="h-5 w-5" />
+               <PiMagnifyingGlass className="h-5 w-5" />
              </Button>
           </div>
         )}
@@ -111,7 +111,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <p className="text-sm font-medium truncate text-secondary-foreground">Alex Rivera</p>
               <p className="text-xs text-secondary-foreground/70 truncate">alex@15signals.com</p>
             </div>
-            <LogOut className="w-4 h-4 text-secondary-foreground/70 hover:text-secondary-foreground" />
+            <PiSignOut className="w-4 h-4 text-secondary-foreground/70 hover:text-secondary-foreground" />
           </div>
         ) : (
            <div className="flex flex-col items-center gap-4 mb-2">
@@ -128,7 +128,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
              className="text-secondary-foreground/70 hover:text-secondary-foreground hover:bg-secondary-foreground/10"
              onClick={() => setIsCollapsed(!isCollapsed)}
            >
-             {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+             {isCollapsed ? <PiCaretRight className="w-4 h-4" /> : <PiCaretLeft className="w-4 h-4" />}
            </Button>
         </div>
       </div>
@@ -150,7 +150,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="icon" className="shadow-sm">
-              <Menu className="h-5 w-5" />
+              <PiList className="h-5 w-5" />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0 w-72">
