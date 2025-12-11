@@ -1263,34 +1263,39 @@ export async function registerRoutes(
     }
   });
 
-  // Quora content discovery via Apify
+  // Quora content discovery via Apify - supports custom topic or user's saved topics
   app.get("/api/discover/quora/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 20;
+      const customTopic = (req.query.topic as string || '').trim();
       
       const apifyToken = process.env.APIFY_API_TOKEN;
       if (!apifyToken) {
         return res.status(500).json({ error: "Apify API token not configured" });
       }
       
-      // Get user's topics for keyword search
-      const topics = await storage.getTopicsByUserId(userId);
-      const activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
+      let searchQuery: string;
+      let activeTopics: any[] = [];
       
-      if (activeTopics.length === 0) {
-        return res.json({ 
-          items: [], 
-          topics: [],
-          message: "No active topics configured. Add topics in the Training section." 
-        });
+      if (customTopic) {
+        searchQuery = customTopic;
+      } else {
+        const topics = await storage.getTopicsByUserId(userId);
+        activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
+        
+        if (activeTopics.length === 0) {
+          return res.json({ 
+            items: [], 
+            topics: [],
+            message: "No active topics configured. Add topics in the Training section." 
+          });
+        }
+        
+        const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
+        searchQuery = allKeywords.slice(0, 5).join(" OR ");
       }
       
-      // Combine all topic keywords for search
-      const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
-      const searchQuery = allKeywords.slice(0, 5).join(" OR ");
-      
-      // Call Apify Quora scraper
       const apifyUrl = `https://api.apify.com/v2/acts/fatihtahta~quora-scraper/run-sync-get-dataset-items?token=${apifyToken}`;
       
       const apifyResponse = await fetch(apifyUrl, {
@@ -1310,25 +1315,28 @@ export async function registerRoutes(
       }
       
       const quoraData = await apifyResponse.json();
+      const searchKeywords = customTopic ? customTopic.toLowerCase().split(/\s+/).filter((k: string) => k.length > 2) : [];
       
-      // Transform to our format and calculate relevance
       const items = (quoraData || []).map((item: any, index: number) => {
         const text = item.question || item.title || '';
         const answer = item.answer || item.answerText || '';
         const fullText = `${text} ${answer}`.toLowerCase();
         
-        // Calculate topic matches
-        const matchedTopics: string[] = [];
+        const matchedTopics: string[] = customTopic ? [customTopic] : [];
         const matchedKeywords: string[] = [];
         
-        for (const topic of activeTopics) {
-          for (const keyword of topic.keywords) {
-            if (fullText.includes(keyword.toLowerCase())) {
-              if (!matchedTopics.includes(topic.name)) {
-                matchedTopics.push(topic.name);
-              }
-              if (!matchedKeywords.includes(keyword)) {
-                matchedKeywords.push(keyword);
+        if (customTopic) {
+          for (const kw of searchKeywords) {
+            if (fullText.includes(kw) && !matchedKeywords.includes(kw)) {
+              matchedKeywords.push(kw);
+            }
+          }
+        } else {
+          for (const topic of activeTopics) {
+            for (const keyword of topic.keywords) {
+              if (fullText.includes(keyword.toLowerCase())) {
+                if (!matchedTopics.includes(topic.name)) matchedTopics.push(topic.name);
+                if (!matchedKeywords.includes(keyword)) matchedKeywords.push(keyword);
               }
             }
           }
@@ -1338,13 +1346,10 @@ export async function registerRoutes(
         
         return {
           id: `quora-${index}-${Date.now()}`,
-          text: text,
-          answer: answer,
+          text,
+          answer,
           share_url: item.url || item.questionUrl,
-          author: {
-            name: item.authorName || item.askedBy || 'Quora User',
-            headline: item.authorCredentials || '',
-          },
+          author: { name: item.authorName || item.askedBy || 'Quora User', headline: item.authorCredentials || '' },
           reaction_counter: item.upvotes || item.likes || 0,
           comment_counter: item.answerCount || 0,
           view_count: item.viewCount || 0,
@@ -1356,7 +1361,6 @@ export async function registerRoutes(
         };
       });
       
-      // Sort by relevance
       items.sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
       
       res.json({
@@ -1364,9 +1368,129 @@ export async function registerRoutes(
         topics: activeTopics.map((t: { id: number; name: string; keywords: string[] }) => ({ id: t.id, name: t.name, keywords: t.keywords })),
         totalResults: items.length,
         searchQuery,
+        searchTopic: customTopic || null,
       });
     } catch (error: any) {
       console.error("Error discovering Quora content:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reddit content discovery via Apify
+  app.get("/api/discover/reddit/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 20;
+      const customTopic = (req.query.topic as string || '').trim();
+      
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      if (!apifyToken) {
+        return res.status(500).json({ error: "Apify API token not configured" });
+      }
+      
+      let searchQuery: string;
+      let activeTopics: any[] = [];
+      
+      if (customTopic) {
+        searchQuery = customTopic;
+      } else {
+        const topics = await storage.getTopicsByUserId(userId);
+        activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
+        
+        if (activeTopics.length === 0) {
+          return res.json({ 
+            items: [], 
+            topics: [],
+            message: "No active topics configured. Add topics in the Training section." 
+          });
+        }
+        
+        const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
+        searchQuery = allKeywords.slice(0, 3).join(" ");
+      }
+      
+      // Use Apify Reddit scraper
+      const apifyUrl = `https://api.apify.com/v2/acts/trudax~reddit-scraper-lite/run-sync-get-dataset-items?token=${apifyToken}`;
+      
+      const apifyResponse = await fetch(apifyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          searchPosts: {
+            term: searchQuery,
+            sort: "relevance",
+            time: "week",
+          },
+          maxPostCount: limit,
+          maxComments: 0,
+          proxy: { useApifyProxy: true },
+        }),
+      });
+      
+      if (!apifyResponse.ok) {
+        const errorText = await apifyResponse.text();
+        console.error("Apify Reddit error:", errorText);
+        throw new Error(`Apify API error: ${apifyResponse.status}`);
+      }
+      
+      const redditData = await apifyResponse.json();
+      const searchKeywords = customTopic ? customTopic.toLowerCase().split(/\s+/).filter((k: string) => k.length > 2) : [];
+      
+      const items = (redditData || []).map((item: any, index: number) => {
+        const text = item.title || '';
+        const body = item.body || item.selftext || '';
+        const fullText = `${text} ${body}`.toLowerCase();
+        
+        const matchedTopics: string[] = customTopic ? [customTopic] : [];
+        const matchedKeywords: string[] = [];
+        
+        if (customTopic) {
+          for (const kw of searchKeywords) {
+            if (fullText.includes(kw) && !matchedKeywords.includes(kw)) {
+              matchedKeywords.push(kw);
+            }
+          }
+        } else {
+          for (const topic of activeTopics) {
+            for (const keyword of topic.keywords) {
+              if (fullText.includes(keyword.toLowerCase())) {
+                if (!matchedTopics.includes(topic.name)) matchedTopics.push(topic.name);
+                if (!matchedKeywords.includes(keyword)) matchedKeywords.push(keyword);
+              }
+            }
+          }
+        }
+        
+        const relevanceScore = matchedKeywords.length * 10 + (item.score || 0) + (item.numberOfComments || 0);
+        
+        return {
+          id: `reddit-${index}-${Date.now()}`,
+          text: text,
+          body: body,
+          share_url: item.url || `https://reddit.com${item.permalink}`,
+          subreddit: item.subreddit || item.communityName,
+          author: { name: item.author || item.username || 'Redditor', headline: item.subreddit ? `r/${item.subreddit}` : '' },
+          reaction_counter: item.score || item.upvotes || 0,
+          comment_counter: item.numberOfComments || item.numComments || 0,
+          matchedTopics,
+          matchedKeywords,
+          relevanceScore,
+          platform: 'reddit',
+          date: item.createdAt || item.created,
+        };
+      });
+      
+      items.sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
+      
+      res.json({
+        items,
+        topics: activeTopics.map((t: { id: number; name: string; keywords: string[] }) => ({ id: t.id, name: t.name, keywords: t.keywords })),
+        totalResults: items.length,
+        searchQuery,
+        searchTopic: customTopic || null,
+      });
+    } catch (error: any) {
+      console.error("Error discovering Reddit content:", error);
       res.status(500).json({ error: error.message });
     }
   });

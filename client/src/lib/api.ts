@@ -797,6 +797,35 @@ export interface QuoraDiscoveryResponse {
   topics: { id: number; name: string; keywords: string[] }[];
   totalResults?: number;
   searchQuery?: string;
+  searchTopic?: string;
+  message?: string;
+}
+
+export interface RedditPost {
+  id: string;
+  text: string;
+  body?: string;
+  share_url?: string;
+  subreddit?: string;
+  author?: {
+    name?: string;
+    headline?: string;
+  };
+  reaction_counter?: number;
+  comment_counter?: number;
+  matchedTopics: string[];
+  matchedKeywords: string[];
+  relevanceScore: number;
+  platform: string;
+  date?: string;
+}
+
+export interface RedditDiscoveryResponse {
+  items: RedditPost[];
+  topics: { id: number; name: string; keywords: string[] }[];
+  totalResults?: number;
+  searchQuery?: string;
+  searchTopic?: string;
   message?: string;
 }
 
@@ -816,11 +845,28 @@ export const discoveryApi = {
     return res.json();
   },
 
-  getQuoraPosts: async (userId: number, limit?: number): Promise<QuoraDiscoveryResponse> => {
-    const res = await fetch(`${API_BASE}/discover/quora/${userId}${limit ? `?limit=${limit}` : ''}`);
+  getQuoraPosts: async (userId: number, limit?: number, topic?: string): Promise<QuoraDiscoveryResponse> => {
+    const params = new URLSearchParams();
+    if (limit) params.append('limit', limit.toString());
+    if (topic) params.append('topic', topic);
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE}/discover/quora/${userId}${queryString}`);
     if (!res.ok) {
       const error = await res.json();
       throw new Error(error.error || 'Failed to discover Quora posts');
+    }
+    return res.json();
+  },
+
+  getRedditPosts: async (userId: number, limit?: number, topic?: string): Promise<RedditDiscoveryResponse> => {
+    const params = new URLSearchParams();
+    if (limit) params.append('limit', limit.toString());
+    if (topic) params.append('topic', topic);
+    const queryString = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE}/discover/reddit/${userId}${queryString}`);
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to discover Reddit posts');
     }
     return res.json();
   },
