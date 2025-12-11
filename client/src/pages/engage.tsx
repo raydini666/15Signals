@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
 
@@ -301,6 +302,7 @@ function LoadingState() {
 
 export default function EngagePage() {
   const [activeTab, setActiveTab] = useState("topics");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
@@ -344,12 +346,38 @@ export default function EngagePage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  const topicPosts = discoveryData?.items || [];
-  const feedPosts = feedData?.items || [];
-  const quoraPosts = quoraData?.items || [];
+  const allTopicPosts = discoveryData?.items || [];
+  const allFeedPosts = feedData?.items || [];
+  const allQuoraPosts = quoraData?.items || [];
   const topics = discoveryData?.topics || [];
   const hasNoTopics = discoveryData?.message?.includes('No active topics');
   const hasNoQuoraTopics = quoraData?.message?.includes('No active topics');
+
+  // Filter posts by search query
+  const filterPosts = (posts: DiscoveredPost[]): DiscoveredPost[] => {
+    if (!searchQuery.trim()) return posts;
+    const query = searchQuery.toLowerCase();
+    return posts.filter(post => {
+      const text = (post.text || '').toLowerCase();
+      const authorName = (post.author?.name || '').toLowerCase();
+      const headline = (post.author?.headline || '').toLowerCase();
+      return text.includes(query) || authorName.includes(query) || headline.includes(query);
+    });
+  };
+
+  const filterQuoraPosts = (posts: QuoraPost[]): QuoraPost[] => {
+    if (!searchQuery.trim()) return posts;
+    const query = searchQuery.toLowerCase();
+    return posts.filter(post => {
+      const text = (post.text || '').toLowerCase();
+      const authorName = (post.author?.name || '').toLowerCase();
+      return text.includes(query) || authorName.includes(query);
+    });
+  };
+
+  const topicPosts = filterPosts(allTopicPosts);
+  const feedPosts = filterPosts(allFeedPosts);
+  const quoraPosts = filterQuoraPosts(allQuoraPosts);
 
   const handleRefresh = () => {
     if (activeTab === 'topics') {
@@ -381,7 +409,26 @@ export default function EngagePage() {
               Find posts matching your topics and build authority through strategic engagement.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-center">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search posts..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-8 w-64"
+                data-testid="input-search-posts"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  data-testid="button-clear-search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
             <Button 
               variant="outline" 
               size="sm"
@@ -406,18 +453,27 @@ export default function EngagePage() {
           </div>
         )}
 
+        {searchQuery && (
+          <div className="text-sm text-muted-foreground bg-muted/50 px-3 py-2 rounded-md">
+            Showing results for "<span className="font-medium text-foreground">{searchQuery}</span>"
+            {activeTab === 'topics' && ` (${topicPosts.length} of ${allTopicPosts.length} posts)`}
+            {activeTab === 'quora' && ` (${quoraPosts.length} of ${allQuoraPosts.length} posts)`}
+            {activeTab === 'feed' && ` (${feedPosts.length} of ${allFeedPosts.length} posts)`}
+          </div>
+        )}
+
         <Tabs defaultValue="topics" onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-muted/50 p-1">
             <TabsTrigger value="topics" data-testid="tab-topics">
               <Target className="w-4 h-4 mr-2" />
-              LinkedIn ({topicPosts.length})
+              LinkedIn ({topicPosts.length}{searchQuery && allTopicPosts.length !== topicPosts.length ? `/${allTopicPosts.length}` : ''})
             </TabsTrigger>
             <TabsTrigger value="quora" data-testid="tab-quora" className="text-orange-600">
               <MessageSquare className="w-4 h-4 mr-2" />
-              Quora {quoraPosts.length > 0 ? `(${quoraPosts.length})` : ''}
+              Quora {allQuoraPosts.length > 0 ? `(${quoraPosts.length}${searchQuery && allQuoraPosts.length !== quoraPosts.length ? `/${allQuoraPosts.length}` : ''})` : ''}
             </TabsTrigger>
             <TabsTrigger value="feed" data-testid="tab-feed">
-              All Feed
+              All Feed ({feedPosts.length}{searchQuery && allFeedPosts.length !== feedPosts.length ? `/${allFeedPosts.length}` : ''})
             </TabsTrigger>
           </TabsList>
 
@@ -426,6 +482,19 @@ export default function EngagePage() {
               <LoadingState />
             ) : hasNoTopics ? (
               <EmptyTopicsState />
+            ) : topicPosts.length === 0 && searchQuery ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12 text-center">
+                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Results for "{searchQuery}"</h3>
+                  <p className="text-muted-foreground mb-4">
+                    No posts match your search. Try a different keyword.
+                  </p>
+                  <Button variant="outline" onClick={() => setSearchQuery("")}>
+                    Clear Search
+                  </Button>
+                </CardContent>
+              </Card>
             ) : topicPosts.length === 0 ? (
               <Card className="border-dashed">
                 <CardContent className="py-12 text-center">
