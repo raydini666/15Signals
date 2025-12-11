@@ -21,6 +21,7 @@ import {
   getLinkedInPostComments,
   getLinkedInCompanyProfile
 } from "./unipile";
+import { runFullSync, getSyncStatus, syncConnections, syncFollowers } from "./linkedin-sync";
 import { 
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
@@ -627,6 +628,112 @@ export async function registerRoutes(
       });
     } catch (error: any) {
       console.error('Sync accounts error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Sync endpoints for caching connections/followers locally
+  app.post("/api/linkedin/sync-relationships/:userId/:linkedinAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const account = userAccounts.find(a => a.id === linkedinAccountId);
+      if (!account) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      const result = await runFullSync(linkedinAccountId, account.unipileAccountId);
+      
+      res.json({
+        success: true,
+        connections: result.connections,
+        followers: result.followers,
+        durationMs: result.duration,
+      });
+    } catch (error: any) {
+      console.error('Sync relationships error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/sync-status/:userId/:linkedinAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.id === linkedinAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      const status = await getSyncStatus(linkedinAccountId);
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Cached connections endpoint (reads from local database)
+  app.get("/api/linkedin/cached-connections/:userId/:linkedinAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.id === linkedinAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      const [connections, total] = await Promise.all([
+        storage.getConnectionsByAccountId(linkedinAccountId, limit, offset),
+        storage.getConnectionsCount(linkedinAccountId),
+      ]);
+
+      res.json({
+        items: connections,
+        total,
+        limit,
+        offset,
+        hasMore: offset + connections.length < total,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Cached followers endpoint (reads from local database)
+  app.get("/api/linkedin/cached-followers/:userId/:linkedinAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.id === linkedinAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      const [followers, total] = await Promise.all([
+        storage.getFollowersByAccountId(linkedinAccountId, limit, offset),
+        storage.getFollowersCount(linkedinAccountId),
+      ]);
+
+      res.json({
+        items: followers,
+        total,
+        limit,
+        offset,
+        hasMore: offset + followers.length < total,
+      });
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
