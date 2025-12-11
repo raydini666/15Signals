@@ -1,8 +1,8 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, LinkedInConnection } from "@/lib/api";
+import { api, LinkedInConnection, CachedConnection, CachedFollower } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,10 @@ import {
   Buildings,
   Users,
   UserPlus,
-  Clock
+  Clock,
+  ArrowsClockwise,
+  Database,
+  CloudArrowDown
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -32,24 +35,58 @@ const DEFAULT_ICP_KEYWORDS = {
   industries: ['saas', 'b2b', 'software', 'tech', 'startup', 'consulting', 'agency', 'marketing'],
 };
 
-function matchesICP(connection: LinkedInConnection, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): boolean {
-  const headline = (connection.headline || '').toLowerCase();
-  const industry = (connection.industry || '').toLowerCase();
-  const company = (connection.company || '').toLowerCase();
+type ConnectionLike = LinkedInConnection | CachedConnection | CachedFollower;
+
+function getConnectionHeadline(item: ConnectionLike): string {
+  return (item.headline || '').toLowerCase();
+}
+
+function getConnectionName(item: ConnectionLike): string {
+  if ('name' in item && item.name) return item.name;
+  if ('firstName' in item || 'lastName' in item) {
+    return `${(item as any).firstName || ''} ${(item as any).lastName || ''}`.trim();
+  }
+  if ('first_name' in item || 'last_name' in item) {
+    return `${(item as any).first_name || ''} ${(item as any).last_name || ''}`.trim();
+  }
+  return 'Unknown';
+}
+
+function getConnectionProfilePicture(item: ConnectionLike): string | null {
+  if ('profilePictureUrl' in item) return item.profilePictureUrl;
+  if ('profile_picture_url' in item) return (item as any).profile_picture_url;
+  return null;
+}
+
+function getConnectionPublicId(item: ConnectionLike): string | null {
+  if ('publicIdentifier' in item) return item.publicIdentifier;
+  if ('public_identifier' in item) return (item as any).public_identifier;
+  return null;
+}
+
+function getConnectionLocation(item: ConnectionLike): string | null {
+  return (item as any).location || null;
+}
+
+function getConnectionKey(item: ConnectionLike): string {
+  if ('memberUrn' in item) return item.memberUrn;
+  if ('provider_id' in item) return (item as any).provider_id;
+  if ('id' in item && typeof item.id === 'string') return item.id;
+  return `${Date.now()}-${Math.random()}`;
+}
+
+function matchesICP(connection: ConnectionLike, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): boolean {
+  const headline = getConnectionHeadline(connection);
   
   const titleMatch = icpKeywords.titles.some(t => headline.includes(t));
-  const industryMatch = icpKeywords.industries.some(i => 
-    headline.includes(i) || industry.includes(i) || company.includes(i)
-  );
+  const industryMatch = icpKeywords.industries.some(i => headline.includes(i));
   
   return titleMatch || industryMatch;
 }
 
-function getICPScore(connection: LinkedInConnection, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): number {
+function getICPScore(connection: ConnectionLike, icpKeywords: typeof DEFAULT_ICP_KEYWORDS): number {
   let score = 0;
-  const headline = (connection.headline || '').toLowerCase();
-  const industry = (connection.industry || '').toLowerCase();
-  const company = (connection.company || '').toLowerCase();
+  const headline = getConnectionHeadline(connection);
   
   icpKeywords.titles.forEach(t => {
     if (headline.includes(t)) score += 30;
@@ -57,8 +94,6 @@ function getICPScore(connection: LinkedInConnection, icpKeywords: typeof DEFAULT
   
   icpKeywords.industries.forEach(i => {
     if (headline.includes(i)) score += 20;
-    if (industry.includes(i)) score += 15;
-    if (company.includes(i)) score += 10;
   });
   
   return Math.min(100, score);
@@ -80,7 +115,7 @@ function formatTimeAgo(dateString?: string): string {
 }
 
 interface PersonCardProps {
-  person: LinkedInConnection;
+  person: ConnectionLike;
   idx: number;
   icpKeywords: typeof DEFAULT_ICP_KEYWORDS;
   showIcpScore?: boolean;
@@ -89,7 +124,10 @@ interface PersonCardProps {
 function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCardProps) {
   const icpScore = getICPScore(person, icpKeywords);
   const isICP = matchesICP(person, icpKeywords);
-  const displayName = person.name || `${person.first_name || ''} ${person.last_name || ''}`.trim() || 'Unknown';
+  const displayName = getConnectionName(person);
+  const profilePicture = getConnectionProfilePicture(person);
+  const publicIdentifier = getConnectionPublicId(person);
+  const location = getConnectionLocation(person);
   
   return (
     <Card 
@@ -101,9 +139,9 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
     >
       <CardContent className="pt-6">
         <div className="flex items-start gap-3">
-          {person.profile_picture_url ? (
+          {profilePicture ? (
             <img 
-              src={person.profile_picture_url} 
+              src={profilePicture} 
               alt={displayName}
               className="w-12 h-12 rounded-full object-cover border"
             />
@@ -126,9 +164,9 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
             <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
               {person.headline || 'No headline'}
             </p>
-            {person.location && (
+            {location && (
               <p className="text-xs text-muted-foreground mt-2">
-                {person.location}
+                {location}
               </p>
             )}
             {showIcpScore && icpScore > 0 && (
@@ -144,9 +182,9 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
             )}
           </div>
         </div>
-        {person.public_identifier && (
+        {publicIdentifier && (
           <a 
-            href={`https://linkedin.com/in/${person.public_identifier}`}
+            href={`https://linkedin.com/in/${publicIdentifier}`}
             target="_blank"
             rel="noopener noreferrer"
             className="block mt-4"
@@ -170,6 +208,7 @@ export default function ConnectionsPage() {
   const [showIcpSettings, setShowIcpSettings] = useState(false);
   const [titleInput, setTitleInput] = useState('');
   const [industryInput, setIndustryInput] = useState('');
+  const queryClient = useQueryClient();
 
   const { data: linkedinAccounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
@@ -178,37 +217,56 @@ export default function ConnectionsPage() {
 
   const connectedAccount = linkedinAccounts.find(acc => acc.status === 'OK');
 
+  // Sync status to check if we have cached data
+  const { data: syncStatus, isLoading: syncStatusLoading } = useQuery({
+    queryKey: ['sync-status', connectedAccount?.id],
+    queryFn: () => api.linkedin.getSyncStatus(DEMO_USER_ID, connectedAccount!.id),
+    enabled: !!connectedAccount,
+  });
+
+  // Cached connections from local database
   const { data: connectionsData, isLoading: connectionsLoading, error: connectionsError } = useQuery({
-    queryKey: ['linkedin-connections', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getConnections(DEMO_USER_ID, connectedAccount!.unipileAccountId, 50),
-    enabled: !!connectedAccount,
+    queryKey: ['cached-connections', connectedAccount?.id],
+    queryFn: () => api.linkedin.getCachedConnections(DEMO_USER_ID, connectedAccount!.id, 200),
+    enabled: !!connectedAccount && syncStatus?.hasSyncedBefore,
   });
 
+  // Cached followers from local database
   const { data: followersData, isLoading: followersLoading, error: followersError } = useQuery({
-    queryKey: ['linkedin-followers', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getFollowers(DEMO_USER_ID, connectedAccount!.unipileAccountId, 50),
-    enabled: !!connectedAccount,
+    queryKey: ['cached-followers', connectedAccount?.id],
+    queryFn: () => api.linkedin.getCachedFollowers(DEMO_USER_ID, connectedAccount!.id, 200),
+    enabled: !!connectedAccount && syncStatus?.hasSyncedBefore,
   });
 
+  // Invitations still come from live API (no caching needed)
   const { data: invitationsData, isLoading: invitationsLoading, error: invitationsError } = useQuery({
     queryKey: ['linkedin-invitations', connectedAccount?.unipileAccountId],
     queryFn: () => api.linkedin.getPendingInvitations(DEMO_USER_ID, connectedAccount!.unipileAccountId),
     enabled: !!connectedAccount,
   });
 
+  // Sync mutation
+  const syncMutation = useMutation({
+    mutationFn: () => api.linkedin.syncRelationships(DEMO_USER_ID, connectedAccount!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      queryClient.invalidateQueries({ queryKey: ['cached-connections'] });
+      queryClient.invalidateQueries({ queryKey: ['cached-followers'] });
+    },
+  });
+
   const connections = connectionsData?.items || [];
   const followers = followersData?.items || [];
   const invitations = invitationsData?.items || [];
 
-  const filterAndSort = (items: LinkedInConnection[]) => {
+  const filterAndSort = (items: ConnectionLike[]) => {
     return items
       .filter(item => {
         if (searchQuery) {
           const query = searchQuery.toLowerCase();
-          const name = `${item.first_name || ''} ${item.last_name || ''}`.toLowerCase();
-          const headline = (item.headline || '').toLowerCase();
-          const company = (item.company || '').toLowerCase();
-          return name.includes(query) || headline.includes(query) || company.includes(query);
+          const name = getConnectionName(item).toLowerCase();
+          const headline = getConnectionHeadline(item);
+          return name.includes(query) || headline.includes(query);
         }
         return true;
       })
@@ -223,6 +281,8 @@ export default function ConnectionsPage() {
 
   const filteredConnections = useMemo(() => filterAndSort(connections), [connections, searchQuery, showICPOnly, icpKeywords]);
   const filteredFollowers = useMemo(() => filterAndSort(followers), [followers, searchQuery, showICPOnly, icpKeywords]);
+  
+  const needsInitialSync = connectedAccount && !syncStatus?.hasSyncedBefore && !syncStatusLoading;
 
   const icpMatches = connections.filter(c => matchesICP(c, icpKeywords)).length;
 
@@ -270,7 +330,23 @@ export default function ConnectionsPage() {
               Browse your LinkedIn network, followers, and pending invitations.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            {connectedAccount && (
+              <Button 
+                variant="outline" 
+                className="gap-2"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending || syncStatus?.syncInProgress}
+                data-testid="button-sync"
+              >
+                {syncMutation.isPending || syncStatus?.syncInProgress ? (
+                  <Spinner className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowsClockwise className="h-4 w-4" />
+                )}
+                {syncMutation.isPending || syncStatus?.syncInProgress ? 'Syncing...' : 'Sync Network'}
+              </Button>
+            )}
             <Button 
               variant={showIcpSettings ? "default" : "outline"} 
               className="gap-2"
@@ -282,6 +358,61 @@ export default function ConnectionsPage() {
             </Button>
           </div>
         </div>
+
+        {/* Sync status banner */}
+        {connectedAccount && syncStatus && (
+          <Card className="border-blue-200 bg-blue-50/50">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div className="flex items-center gap-3">
+                  <Database className="h-5 w-5 text-blue-600" />
+                  <div>
+                    <p className="text-sm font-medium">
+                      {syncStatus.hasSyncedBefore ? 'Data cached locally' : 'No cached data yet'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {syncStatus.hasSyncedBefore 
+                        ? `${syncStatus.connectionsCount} connections, ${syncStatus.followersCount} followers • Last sync: ${formatTimeAgo(syncStatus.lastSyncCompletedAt || undefined)}`
+                        : 'Click "Sync Network" to download your connections and followers for faster loading'}
+                    </p>
+                  </div>
+                </div>
+                {syncMutation.isSuccess && (
+                  <Badge variant="default" className="bg-green-500">
+                    <Check className="h-3 w-3 mr-1" />
+                    Synced
+                  </Badge>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Initial sync prompt */}
+        {needsInitialSync && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardContent className="py-8 text-center">
+              <CloudArrowDown className="h-12 w-12 text-primary mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Sync Your Network</h3>
+              <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+                Download your LinkedIn connections and followers to your local database for faster loading and offline access.
+              </p>
+              <Button 
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+                className="gap-2"
+                data-testid="button-initial-sync"
+              >
+                {syncMutation.isPending ? (
+                  <Spinner className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowsClockwise className="h-4 w-4" />
+                )}
+                {syncMutation.isPending ? 'Syncing...' : 'Start Sync'}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         {!connectedAccount ? (
           <Card className="border-amber-200 bg-amber-50">
@@ -504,7 +635,7 @@ export default function ConnectionsPage() {
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredConnections.map((conn, idx) => (
                       <PersonCard 
-                        key={conn.provider_id || idx} 
+                        key={getConnectionKey(conn)} 
                         person={conn} 
                         idx={idx} 
                         icpKeywords={icpKeywords} 
@@ -545,7 +676,7 @@ export default function ConnectionsPage() {
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredFollowers.map((follower, idx) => (
                       <PersonCard 
-                        key={follower.provider_id || idx} 
+                        key={getConnectionKey(follower)} 
                         person={follower} 
                         idx={idx} 
                         icpKeywords={icpKeywords} 

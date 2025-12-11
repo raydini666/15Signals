@@ -238,6 +238,34 @@ export const api = {
       if (!res.ok) throw new Error('Failed to sync accounts');
       return res.json();
     },
+
+    // Cached data endpoints (reads from local PostgreSQL)
+    getCachedConnections: async (userId: number, linkedinAccountId: number, limit = 50, offset = 0): Promise<CachedConnectionsResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/cached-connections/${userId}/${linkedinAccountId}?limit=${limit}&offset=${offset}`);
+      if (!res.ok) throw new Error('Failed to fetch cached connections');
+      return res.json();
+    },
+
+    getCachedFollowers: async (userId: number, linkedinAccountId: number, limit = 50, offset = 0): Promise<CachedFollowersResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/cached-followers/${userId}/${linkedinAccountId}?limit=${limit}&offset=${offset}`);
+      if (!res.ok) throw new Error('Failed to fetch cached followers');
+      return res.json();
+    },
+
+    getSyncStatus: async (userId: number, linkedinAccountId: number): Promise<SyncStatusResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/sync-status/${userId}/${linkedinAccountId}`);
+      if (!res.ok) throw new Error('Failed to fetch sync status');
+      return res.json();
+    },
+
+    syncRelationships: async (userId: number, linkedinAccountId: number): Promise<SyncRelationshipsResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/sync-relationships/${userId}/${linkedinAccountId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) throw new Error('Failed to sync relationships');
+      return res.json();
+    },
   },
 
   posts: {
@@ -370,4 +398,75 @@ export interface SyncAccountsResponse {
   newAccountsCount: number;
   totalAccounts: number;
   accounts: LinkedinAccount[];
+}
+
+export interface CachedConnection {
+  id: number;
+  linkedinAccountId: number;
+  memberUrn: string;
+  memberId: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  headline: string | null;
+  profilePictureUrl: string | null;
+  publicIdentifier: string | null;
+  publicProfileUrl: string | null;
+  location: string | null;
+  connectionUrn: string | null;
+  connectedAt: string | null;
+  isActive: boolean;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CachedFollower {
+  id: number;
+  linkedinAccountId: number;
+  memberUrn: string;
+  memberId: string | null;
+  name: string | null;
+  headline: string | null;
+  profilePictureUrl: string | null;
+  profileUrl: string | null;
+  isActive: boolean;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CachedConnectionsResponse {
+  items: CachedConnection[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface CachedFollowersResponse {
+  items: CachedFollower[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface SyncStatusResponse {
+  hasSyncedBefore: boolean;
+  syncInProgress: boolean;
+  lastSyncStartedAt: string | null;
+  lastSyncCompletedAt: string | null;
+  connectionsLastSync: string | null;
+  followersLastSync: string | null;
+  connectionsCount: number;
+  followersCount: number;
+  cachedConnections: number;
+  cachedFollowers: number;
+}
+
+export interface SyncRelationshipsResponse {
+  success: boolean;
+  connections: { synced: number; total: number };
+  followers: { synced: number; total: number };
+  durationMs: number;
 }
