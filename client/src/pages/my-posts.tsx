@@ -55,13 +55,13 @@ export default function MyPostsPage() {
 
   const { data: postsData, isLoading: postsLoading, error: postsError } = useQuery({
     queryKey: ['my-linkedin-posts', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getMyPosts(connectedAccount!.unipileAccountId, 30),
+    queryFn: () => api.linkedin.getMyPosts(DEMO_USER_ID, connectedAccount!.unipileAccountId, 30),
     enabled: !!connectedAccount,
   });
 
   const { data: profile } = useQuery({
     queryKey: ['linkedin-profile', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getProfile(connectedAccount!.unipileAccountId),
+    queryFn: () => api.linkedin.getProfile(DEMO_USER_ID, connectedAccount!.unipileAccountId),
     enabled: !!connectedAccount,
   });
 

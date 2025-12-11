@@ -162,29 +162,53 @@ export const api = {
       return res.json();
     },
 
-    getMyPosts: async (unipileAccountId: string, limit = 20): Promise<LinkedInPostsResponse> => {
-      const res = await fetch(`${API_BASE}/linkedin/my-posts/${unipileAccountId}?limit=${limit}`);
+    getMyPosts: async (userId: number, unipileAccountId: string, limit = 20): Promise<LinkedInPostsResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/my-posts/${userId}/${unipileAccountId}?limit=${limit}`);
       if (!res.ok) throw new Error('Failed to fetch my posts');
       return res.json();
     },
 
-    getConnections: async (unipileAccountId: string, limit = 100, cursor?: string): Promise<LinkedInConnectionsResponse> => {
-      let url = `${API_BASE}/linkedin/connections/${unipileAccountId}?limit=${limit}`;
+    getConnections: async (userId: number, unipileAccountId: string, limit = 100, cursor?: string): Promise<LinkedInConnectionsResponse> => {
+      let url = `${API_BASE}/linkedin/connections/${userId}/${unipileAccountId}?limit=${limit}`;
       if (cursor) url += `&cursor=${cursor}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to fetch connections');
       return res.json();
     },
 
-    getFeed: async (unipileAccountId: string, limit = 20): Promise<LinkedInFeedResponse> => {
-      const res = await fetch(`${API_BASE}/linkedin/feed/${unipileAccountId}?limit=${limit}`);
+    getFeed: async (userId: number, unipileAccountId: string, limit = 20): Promise<LinkedInFeedResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/feed/${userId}/${unipileAccountId}?limit=${limit}`);
       if (!res.ok) throw new Error('Failed to fetch feed');
       return res.json();
     },
 
-    getProfile: async (unipileAccountId: string): Promise<LinkedInProfile> => {
-      const res = await fetch(`${API_BASE}/linkedin/profile/${unipileAccountId}`);
+    getProfile: async (userId: number, unipileAccountId: string): Promise<LinkedInProfile> => {
+      const res = await fetch(`${API_BASE}/linkedin/profile/${userId}/${unipileAccountId}`);
       if (!res.ok) throw new Error('Failed to fetch profile');
+      return res.json();
+    },
+
+    getFollowers: async (userId: number, unipileAccountId: string, limit = 100, cursor?: string): Promise<any> => {
+      let url = `${API_BASE}/linkedin/followers/${userId}/${unipileAccountId}?limit=${limit}`;
+      if (cursor) url += `&cursor=${cursor}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch followers');
+      return res.json();
+    },
+
+    getFollowing: async (userId: number, unipileAccountId: string, limit = 100, cursor?: string): Promise<any> => {
+      let url = `${API_BASE}/linkedin/following/${userId}/${unipileAccountId}?limit=${limit}`;
+      if (cursor) url += `&cursor=${cursor}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch following');
+      return res.json();
+    },
+
+    getComments: async (userId: number, unipileAccountId: string, identifier: string, limit = 100, cursor?: string): Promise<any> => {
+      let url = `${API_BASE}/linkedin/comments/${userId}/${unipileAccountId}/${identifier}?limit=${limit}`;
+      if (cursor) url += `&cursor=${cursor}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Failed to fetch comments');
       return res.json();
     },
 

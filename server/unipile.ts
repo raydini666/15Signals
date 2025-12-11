@@ -92,14 +92,38 @@ export async function getLinkedinPosts(accountId: string, profileId: string, lim
   }
 }
 
-export async function listLinkedinAccounts() {
-  if (!unipileClient) {
-    throw new Error('Unipile client not initialized.');
+export async function listLinkedinAccounts(userId?: number): Promise<any[]> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized. Please configure UNIPILE_DSN and UNIPILE_API_KEY.');
   }
 
   try {
-    const accounts = await (unipileClient.account as any).list();
-    return accounts.filter((acc: any) => acc.provider === 'LINKEDIN');
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/accounts`, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    const data = await response.json();
+    const accounts = data.items || data || [];
+    
+    let linkedinAccounts = accounts.filter((acc: any) => acc.provider === 'LINKEDIN');
+    
+    if (userId !== undefined) {
+      linkedinAccounts = linkedinAccounts.filter((acc: any) => {
+        const accountName = acc.name || '';
+        return accountName === userId.toString() || accountName === String(userId);
+      });
+    }
+    
+    return linkedinAccounts;
   } catch (error: any) {
     throw new Error(`Failed to list LinkedIn accounts: ${error.message}`);
   }
@@ -321,5 +345,95 @@ export async function getLinkedInFeed(accountId: string, limit: number = 20): Pr
     return response.json();
   } catch (error: any) {
     throw new Error(`Failed to fetch LinkedIn feed: ${error.message}`);
+  }
+}
+
+export async function getLinkedInFollowers(accountId: string, limit: number = 100, cursor?: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    let url = `${UNIPILE_DSN}/api/v1/users/followers?account_id=${accountId}&limit=${limit}`;
+    if (cursor) {
+      url += `&cursor=${cursor}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn followers: ${error.message}`);
+  }
+}
+
+export async function getLinkedInFollowing(accountId: string, limit: number = 100, cursor?: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    let url = `${UNIPILE_DSN}/api/v1/users/following?account_id=${accountId}&limit=${limit}`;
+    if (cursor) {
+      url += `&cursor=${cursor}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn following: ${error.message}`);
+  }
+}
+
+export async function getLinkedInUserComments(accountId: string, identifier: string, limit: number = 100, cursor?: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    let url = `${UNIPILE_DSN}/api/v1/users/${identifier}/comments?account_id=${accountId}&limit=${limit}`;
+    if (cursor) {
+      url += `&cursor=${cursor}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch LinkedIn user comments: ${error.message}`);
   }
 }

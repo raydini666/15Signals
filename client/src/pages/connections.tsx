@@ -77,7 +77,7 @@ export default function ConnectionsPage() {
 
   const { data: connectionsData, isLoading, error } = useQuery({
     queryKey: ['linkedin-connections', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getConnections(connectedAccount!.unipileAccountId, 200),
+    queryFn: () => api.linkedin.getConnections(DEMO_USER_ID, connectedAccount!.unipileAccountId, 200),
     enabled: !!connectedAccount,
   });
 

@@ -13,7 +13,10 @@ import {
   getOwnLinkedInProfile,
   getMyLinkedInPosts,
   getLinkedInConnections,
-  getLinkedInFeed
+  getLinkedInFeed,
+  getLinkedInFollowers,
+  getLinkedInFollowing,
+  getLinkedInUserComments
 } from "./unipile";
 import { 
   insertLinkedinAccountSchema, 
@@ -370,10 +373,17 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/linkedin/my-posts/:unipileAccountId", async (req, res) => {
+  app.get("/api/linkedin/my-posts/:userId/:unipileAccountId", async (req, res) => {
     try {
+      const userId = parseInt(req.params.userId);
       const { unipileAccountId } = req.params;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
       
       const posts = await getMyLinkedInPosts(unipileAccountId, limit);
       res.json(posts);
@@ -382,11 +392,18 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/linkedin/connections/:unipileAccountId", async (req, res) => {
+  app.get("/api/linkedin/connections/:userId/:unipileAccountId", async (req, res) => {
     try {
+      const userId = parseInt(req.params.userId);
       const { unipileAccountId } = req.params;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
       const cursor = req.query.cursor as string | undefined;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
       
       const connections = await getLinkedInConnections(unipileAccountId, limit, cursor);
       res.json(connections);
@@ -395,10 +412,17 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/linkedin/feed/:unipileAccountId", async (req, res) => {
+  app.get("/api/linkedin/feed/:userId/:unipileAccountId", async (req, res) => {
     try {
+      const userId = parseInt(req.params.userId);
       const { unipileAccountId } = req.params;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
       
       const feed = await getLinkedInFeed(unipileAccountId, limit);
       res.json(feed);
@@ -407,9 +431,76 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/linkedin/profile/:unipileAccountId", async (req, res) => {
+  app.get("/api/linkedin/followers/:userId/:unipileAccountId", async (req, res) => {
     try {
+      const userId = parseInt(req.params.userId);
       const { unipileAccountId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const cursor = req.query.cursor as string | undefined;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+      
+      const followers = await getLinkedInFollowers(unipileAccountId, limit, cursor);
+      res.json(followers);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/following/:userId/:unipileAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { unipileAccountId } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const cursor = req.query.cursor as string | undefined;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+      
+      const following = await getLinkedInFollowing(unipileAccountId, limit, cursor);
+      res.json(following);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/comments/:userId/:unipileAccountId/:identifier", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { unipileAccountId, identifier } = req.params;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const cursor = req.query.cursor as string | undefined;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+      
+      const comments = await getLinkedInUserComments(unipileAccountId, identifier, limit, cursor);
+      res.json(comments);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/linkedin/profile/:userId/:unipileAccountId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { unipileAccountId } = req.params;
+      
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
       
       const profile = await getOwnLinkedInProfile(unipileAccountId);
       res.json(profile);
@@ -427,14 +518,9 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      const unipileAccounts = await listLinkedinAccounts();
+      const userAccountsFromUnipile = await listLinkedinAccounts(userId);
       const existingAccounts = await storage.getLinkedinAccountsByUserId(userId);
       const existingUnipileIds = existingAccounts.map(a => a.unipileAccountId);
-      
-      const userAccountsFromUnipile = unipileAccounts.filter((account: any) => {
-        const accountName = account.name || '';
-        return accountName === userId.toString() || accountName === String(userId);
-      });
       
       const newAccounts = [];
       
