@@ -300,30 +300,18 @@ export async function getMyLinkedInPosts(accountId: string, limit: number = 20):
 }
 
 export async function getLinkedInConnections(accountId: string, limit: number = 100, cursor?: string): Promise<any> {
-  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+  if (!unipileClient) {
     throw new Error('Unipile client not initialized.');
   }
 
   try {
-    let url = `${UNIPILE_DSN}/api/v1/users/connections?account_id=${accountId}&limit=${limit}`;
+    const params: any = { account_id: accountId, limit };
     if (cursor) {
-      url += `&cursor=${cursor}`;
+      params.cursor = cursor;
     }
     
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'X-API-KEY': UNIPILE_API_KEY,
-        'Accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      throw new Error(`API error: ${response.status} - ${errorData}`);
-    }
-
-    return response.json();
+    const response = await unipileClient.users.getAllRelations(params);
+    return response;
   } catch (error: any) {
     throw new Error(`Failed to fetch LinkedIn connections: ${error.message}`);
   }

@@ -318,6 +318,7 @@ export interface LinkedInPostsResponse {
 export interface LinkedInConnection {
   id?: string;
   provider_id?: string;
+  name?: string;
   first_name?: string;
   last_name?: string;
   headline?: string;

@@ -89,6 +89,7 @@ interface PersonCardProps {
 function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCardProps) {
   const icpScore = getICPScore(person, icpKeywords);
   const isICP = matchesICP(person, icpKeywords);
+  const displayName = person.name || `${person.first_name || ''} ${person.last_name || ''}`.trim() || 'Unknown';
   
   return (
     <Card 
@@ -103,7 +104,7 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
           {person.profile_picture_url ? (
             <img 
               src={person.profile_picture_url} 
-              alt={`${person.first_name} ${person.last_name}`}
+              alt={displayName}
               className="w-12 h-12 rounded-full object-cover border"
             />
           ) : (
@@ -114,7 +115,7 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold truncate">
-                {person.first_name || ''} {person.last_name || ''}
+                {displayName}
               </h3>
               {isICP && showIcpScore && (
                 <Badge variant="default" className="bg-green-500 text-white flex-shrink-0">
@@ -179,13 +180,13 @@ export default function ConnectionsPage() {
 
   const { data: connectionsData, isLoading: connectionsLoading, error: connectionsError } = useQuery({
     queryKey: ['linkedin-connections', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getConnections(DEMO_USER_ID, connectedAccount!.unipileAccountId, 200),
+    queryFn: () => api.linkedin.getConnections(DEMO_USER_ID, connectedAccount!.unipileAccountId, 50),
     enabled: !!connectedAccount,
   });
 
   const { data: followersData, isLoading: followersLoading, error: followersError } = useQuery({
     queryKey: ['linkedin-followers', connectedAccount?.unipileAccountId],
-    queryFn: () => api.linkedin.getFollowers(DEMO_USER_ID, connectedAccount!.unipileAccountId, 200),
+    queryFn: () => api.linkedin.getFollowers(DEMO_USER_ID, connectedAccount!.unipileAccountId, 50),
     enabled: !!connectedAccount,
   });
 
