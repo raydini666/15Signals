@@ -915,5 +915,63 @@ export async function registerRoutes(
     }
   });
 
+  // Link Preview - Fetch Open Graph metadata from URL
+  app.get("/api/link-preview", async (req, res) => {
+    try {
+      const url = req.query.url as string;
+      if (!url) {
+        return res.status(400).json({ error: "URL is required" });
+      }
+
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)',
+          'Accept': 'text/html,application/xhtml+xml',
+        },
+        redirect: 'follow',
+      });
+
+      if (!response.ok) {
+        return res.status(response.status).json({ error: "Failed to fetch URL" });
+      }
+
+      const html = await response.text();
+      
+      const getMetaContent = (property: string): string | null => {
+        const patterns = [
+          new RegExp(`<meta[^>]*property=["']${property}["'][^>]*content=["']([^"']+)["']`, 'i'),
+          new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*property=["']${property}["']`, 'i'),
+          new RegExp(`<meta[^>]*name=["']${property}["'][^>]*content=["']([^"']+)["']`, 'i'),
+          new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*name=["']${property}["']`, 'i'),
+        ];
+        for (const pattern of patterns) {
+          const match = html.match(pattern);
+          if (match) return match[1];
+        }
+        return null;
+      };
+
+      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+      const title = getMetaContent('og:title') || getMetaContent('twitter:title') || (titleMatch ? titleMatch[1] : null);
+      const description = getMetaContent('og:description') || getMetaContent('twitter:description') || getMetaContent('description');
+      const image = getMetaContent('og:image') || getMetaContent('twitter:image');
+      const siteName = getMetaContent('og:site_name');
+      
+      const urlObj = new URL(url);
+      const domain = urlObj.hostname.replace(/^www\./, '');
+
+      res.json({
+        url,
+        title: title || domain,
+        description,
+        image,
+        siteName: siteName || domain,
+        domain,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, LinkedInPost } from "@/lib/api";
+import { api, LinkedInPost, linkPreviewApi, LinkPreviewData } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,8 @@ import {
   Eye,
   CaretDown,
   CaretUp,
-  UserCircle
+  UserCircle,
+  LinkSimple
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,85 @@ function getEngagementRate(post: LinkedInPost): number {
   const comments = post.comments_count || 0;
   const shares = post.shares_count || 0;
   return likes + comments * 2 + shares * 3;
+}
+
+function extractUrls(text: string): string[] {
+  const urlRegex = /https?:\/\/[^\s<>"{}|\\^`\[\]]+/gi;
+  const matches = text.match(urlRegex) || [];
+  return Array.from(new Set(matches));
+}
+
+interface LinkPreviewProps {
+  url: string;
+}
+
+function LinkPreview({ url }: LinkPreviewProps) {
+  const { data: preview, isLoading, error } = useQuery({
+    queryKey: ['link-preview', url],
+    queryFn: () => linkPreviewApi.get(url),
+    staleTime: 1000 * 60 * 60,
+    retry: 1,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="border rounded-lg p-4 bg-muted/30 animate-pulse flex gap-4 mt-3">
+        <div className="w-24 h-24 bg-muted rounded shrink-0" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 bg-muted rounded w-3/4" />
+          <div className="h-3 bg-muted rounded w-1/2" />
+          <div className="h-3 bg-muted rounded w-1/4" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !preview) {
+    return null;
+  }
+
+  return (
+    <a 
+      href={preview.url} 
+      target="_blank" 
+      rel="noopener noreferrer"
+      className="block border rounded-lg overflow-hidden hover:shadow-md transition-shadow mt-3 bg-card"
+      data-testid="link-preview"
+    >
+      <div className="flex">
+        {preview.image ? (
+          <div className="w-28 h-28 shrink-0 bg-muted">
+            <img 
+              src={preview.image} 
+              alt={preview.title}
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          </div>
+        ) : (
+          <div className="w-28 h-28 shrink-0 bg-muted flex items-center justify-center">
+            <LinkSimple className="w-8 h-8 text-muted-foreground" />
+          </div>
+        )}
+        <div className="flex-1 p-3 min-w-0">
+          <h4 className="font-semibold text-sm line-clamp-2 text-foreground">
+            {preview.title}
+          </h4>
+          {preview.description && (
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+              {preview.description}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+            <LinkSimple className="w-3 h-3" />
+            {preview.domain}
+          </p>
+        </div>
+      </div>
+    </a>
+  );
 }
 
 interface PostCommentsProps {
@@ -354,6 +434,11 @@ export default function MyPostsPage() {
                       <p className="text-sm text-foreground/90 line-clamp-4 whitespace-pre-wrap">
                         {post.text || 'No content'}
                       </p>
+                      
+                      {post.text && extractUrls(post.text).slice(0, 1).map((url) => (
+                        <LinkPreview key={url} url={url} />
+                      ))}
+                      
                       <div className="flex items-center gap-6 mt-4 pt-4 border-t">
                         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
                           <ThumbsUp className="h-4 w-4" />

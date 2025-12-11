@@ -521,6 +521,23 @@ export interface SidekickPostExample {
   createdAt: string;
 }
 
+export interface LinkPreviewData {
+  url: string;
+  title: string;
+  description: string | null;
+  image: string | null;
+  siteName: string;
+  domain: string;
+}
+
+export const linkPreviewApi = {
+  get: async (url: string): Promise<LinkPreviewData> => {
+    const res = await fetch(`${API_BASE}/link-preview?url=${encodeURIComponent(url)}`);
+    if (!res.ok) throw new Error('Failed to fetch link preview');
+    return res.json();
+  },
+};
+
 export const sidekickApi = {
   topics: {
     list: async (userId: number): Promise<SidekickTopic[]> => {
