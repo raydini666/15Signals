@@ -1193,6 +1193,114 @@ export async function registerRoutes(
     }
   });
 
+  // Quora content discovery via Apify
+  app.get("/api/discover/quora/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      if (!apifyToken) {
+        return res.status(500).json({ error: "Apify API token not configured" });
+      }
+      
+      // Get user's topics for keyword search
+      const topics = await storage.getTopicsByUserId(userId);
+      const activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
+      
+      if (activeTopics.length === 0) {
+        return res.json({ 
+          items: [], 
+          topics: [],
+          message: "No active topics configured. Add topics in the Training section." 
+        });
+      }
+      
+      // Combine all topic keywords for search
+      const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
+      const searchQuery = allKeywords.slice(0, 5).join(" OR ");
+      
+      // Call Apify Quora scraper
+      const apifyUrl = `https://api.apify.com/v2/acts/fatihtahta~quora-scraper/run-sync-get-dataset-items?token=${apifyToken}`;
+      
+      const apifyResponse = await fetch(apifyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          searchTerms: [searchQuery],
+          maxResults: limit,
+          scrapeAnswers: true,
+        }),
+      });
+      
+      if (!apifyResponse.ok) {
+        const errorText = await apifyResponse.text();
+        console.error("Apify error:", errorText);
+        throw new Error(`Apify API error: ${apifyResponse.status}`);
+      }
+      
+      const quoraData = await apifyResponse.json();
+      
+      // Transform to our format and calculate relevance
+      const items = (quoraData || []).map((item: any, index: number) => {
+        const text = item.question || item.title || '';
+        const answer = item.answer || item.answerText || '';
+        const fullText = `${text} ${answer}`.toLowerCase();
+        
+        // Calculate topic matches
+        const matchedTopics: string[] = [];
+        const matchedKeywords: string[] = [];
+        
+        for (const topic of activeTopics) {
+          for (const keyword of topic.keywords) {
+            if (fullText.includes(keyword.toLowerCase())) {
+              if (!matchedTopics.includes(topic.name)) {
+                matchedTopics.push(topic.name);
+              }
+              if (!matchedKeywords.includes(keyword)) {
+                matchedKeywords.push(keyword);
+              }
+            }
+          }
+        }
+        
+        const relevanceScore = matchedKeywords.length * 10 + (item.answerCount || 0) + (item.viewCount ? Math.floor(item.viewCount / 100) : 0);
+        
+        return {
+          id: `quora-${index}-${Date.now()}`,
+          text: text,
+          answer: answer,
+          share_url: item.url || item.questionUrl,
+          author: {
+            name: item.authorName || item.askedBy || 'Quora User',
+            headline: item.authorCredentials || '',
+          },
+          reaction_counter: item.upvotes || item.likes || 0,
+          comment_counter: item.answerCount || 0,
+          view_count: item.viewCount || 0,
+          matchedTopics,
+          matchedKeywords,
+          relevanceScore,
+          platform: 'quora',
+          date: item.dateAsked || item.createdAt,
+        };
+      });
+      
+      // Sort by relevance
+      items.sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
+      
+      res.json({
+        items,
+        topics: activeTopics.map((t: { id: number; name: string; keywords: string[] }) => ({ id: t.id, name: t.name, keywords: t.keywords })),
+        totalResults: items.length,
+        searchQuery,
+      });
+    } catch (error: any) {
+      console.error("Error discovering Quora content:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // AI Analysis of connection posts - identify themes and topics
   app.post("/api/discover/analyze-posts", async (req, res) => {
     try {

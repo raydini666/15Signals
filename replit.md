@@ -34,6 +34,12 @@ Core features include:
 - **Multi-tenant Engagement Analysis**: Fixed per-account progress tracking
   - Progress stored in Map keyed by linkedinAccountId
   - API endpoint updated: GET /api/engagement/progress/:linkedinAccountId
+- **Quora Content Discovery**: Find Quora questions matching your Sidekick topics
+  - API endpoint: GET /api/discover/quora/:userId - searches Quora via Apify actor
+  - Uses fatihtahta~quora-scraper actor with user's topic keywords
+  - Relevance scoring based on keyword matches and engagement metrics
+  - Quora tab added to Engage page with orange-themed cards
+  - Requires APIFY_API_TOKEN secret
 - **AI Sidekick Training System**: New feature for training AI to identify engagement opportunities
   - Database tables: sidekick_topics, sidekick_profile_criteria, sidekick_profile_examples, sidekick_post_examples
   - Classification tables: profile_classifications, content_snapshots, topic_metrics, agent_runs

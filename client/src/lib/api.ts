@@ -773,6 +773,33 @@ export interface DiscoveryResponse {
   message?: string;
 }
 
+export interface QuoraPost {
+  id: string;
+  text: string;
+  answer?: string;
+  share_url?: string;
+  author?: {
+    name?: string;
+    headline?: string;
+  };
+  reaction_counter?: number;
+  comment_counter?: number;
+  view_count?: number;
+  matchedTopics: string[];
+  matchedKeywords: string[];
+  relevanceScore: number;
+  platform: string;
+  date?: string;
+}
+
+export interface QuoraDiscoveryResponse {
+  items: QuoraPost[];
+  topics: { id: number; name: string; keywords: string[] }[];
+  totalResults?: number;
+  searchQuery?: string;
+  message?: string;
+}
+
 export const discoveryApi = {
   getTopicPosts: async (userId: number, limit?: number): Promise<DiscoveryResponse> => {
     const res = await fetch(`${API_BASE}/discover/posts/${userId}${limit ? `?limit=${limit}` : ''}`);
@@ -786,6 +813,15 @@ export const discoveryApi = {
   getFeed: async (userId: number, limit?: number): Promise<{ items: DiscoveredPost[] }> => {
     const res = await fetch(`${API_BASE}/discover/feed/${userId}${limit ? `?limit=${limit}` : ''}`);
     if (!res.ok) throw new Error('Failed to fetch feed');
+    return res.json();
+  },
+
+  getQuoraPosts: async (userId: number, limit?: number): Promise<QuoraDiscoveryResponse> => {
+    const res = await fetch(`${API_BASE}/discover/quora/${userId}${limit ? `?limit=${limit}` : ''}`);
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to discover Quora posts');
+    }
     return res.json();
   },
 

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, api } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, api } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
 
@@ -132,6 +132,108 @@ function PostCard({ post }: { post: DiscoveredPost }) {
   );
 }
 
+function QuoraPostCard({ post }: { post: QuoraPost }) {
+  const authorName = post.author?.name || 'Quora User';
+  const text = post.text || '';
+  const answer = post.answer || '';
+  const truncatedText = text.length > 200 ? text.substring(0, 200) + '...' : text;
+  const truncatedAnswer = answer.length > 150 ? answer.substring(0, 150) + '...' : answer;
+  
+  return (
+    <Card 
+      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-orange-500 cursor-pointer group flex flex-col h-full"
+      data-testid={`card-quora-${post.id}`}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start mb-2">
+          <Badge variant="outline" className="bg-orange-100 text-orange-700 border-orange-200 font-semibold">
+            Quora
+          </Badge>
+          <span className="text-xs text-muted-foreground">{formatTimeAgo(post.date)}</span>
+        </div>
+        {post.matchedTopics.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {post.matchedTopics.map((topic, i) => (
+              <Badge key={i} variant="secondary" className="text-xs bg-orange-500/10 text-orange-700">
+                <Target className="w-3 h-3 mr-1" />
+                {topic}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </CardHeader>
+      
+      <CardContent className="pb-4 flex-1">
+        <p className="text-sm font-medium leading-relaxed text-foreground mb-3">
+          {truncatedText}
+        </p>
+        {truncatedAnswer && (
+          <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{authorName}:</span> {truncatedAnswer}
+          </div>
+        )}
+        {post.matchedKeywords.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-3">
+            {post.matchedKeywords.slice(0, 4).map((kw, i) => (
+              <Badge key={i} variant="outline" className="text-xs">
+                {kw}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="bg-muted/30 py-3 flex justify-between items-center border-t mt-auto">
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <ThumbsUp className="w-3 h-3" />
+            {post.reaction_counter || 0}
+          </span>
+          <span className="flex items-center gap-1">
+            <MessageSquare className="w-3 h-3" /> 
+            {post.comment_counter || 0} answers
+          </span>
+          {post.view_count && post.view_count > 0 && (
+            <span className="flex items-center gap-1">
+              <Eye className="w-3 h-3" /> 
+              {post.view_count}
+            </span>
+          )}
+          <span className="flex items-center gap-1 text-orange-600 font-medium">
+            <Sparkles className="w-3 h-3" />
+            {post.relevanceScore}
+          </span>
+        </div>
+        
+        <div className="flex gap-2">
+          {post.share_url && (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="h-8 px-2"
+              asChild
+              data-testid={`button-view-quora-${post.id}`}
+            >
+              <a href={post.share_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </Button>
+          )}
+          <Button 
+            size="sm" 
+            variant="ghost" 
+            className="hover:text-orange-600 hover:bg-orange-50 h-8 px-2"
+            data-testid={`button-answer-quora-${post.id}`}
+          >
+            Answer
+            <MessageCircle className="ml-2 h-3 w-3" />
+          </Button>
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
+
 function EmptyTopicsState() {
   return (
     <Card className="border-dashed">
@@ -230,14 +332,30 @@ export default function EngagePage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const { 
+    data: quoraData, 
+    isLoading: loadingQuora,
+    refetch: refetchQuora,
+    isRefetching: isRefetchingQuora,
+  } = useQuery({
+    queryKey: ['discover-quora', DEMO_USER_ID],
+    queryFn: () => discoveryApi.getQuoraPosts(DEMO_USER_ID, 20),
+    enabled: activeTab === 'quora',
+    staleTime: 10 * 60 * 1000,
+  });
+
   const topicPosts = discoveryData?.items || [];
   const feedPosts = feedData?.items || [];
+  const quoraPosts = quoraData?.items || [];
   const topics = discoveryData?.topics || [];
   const hasNoTopics = discoveryData?.message?.includes('No active topics');
+  const hasNoQuoraTopics = quoraData?.message?.includes('No active topics');
 
   const handleRefresh = () => {
     if (activeTab === 'topics') {
       refetchDiscovery();
+    } else if (activeTab === 'quora') {
+      refetchQuora();
     } else {
       refetchFeed();
     }
@@ -292,7 +410,11 @@ export default function EngagePage() {
           <TabsList className="bg-muted/50 p-1">
             <TabsTrigger value="topics" data-testid="tab-topics">
               <Target className="w-4 h-4 mr-2" />
-              Topic Matches ({topicPosts.length})
+              LinkedIn ({topicPosts.length})
+            </TabsTrigger>
+            <TabsTrigger value="quora" data-testid="tab-quora" className="text-orange-600">
+              <MessageSquare className="w-4 h-4 mr-2" />
+              Quora {quoraPosts.length > 0 ? `(${quoraPosts.length})` : ''}
             </TabsTrigger>
             <TabsTrigger value="feed" data-testid="tab-feed">
               All Feed
@@ -325,6 +447,43 @@ export default function EngagePage() {
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {topicPosts.map((post) => (
                     <PostCard key={post.id} post={post} />
+                  ))}
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="quora" className="space-y-6">
+            {loadingQuora || isRefetchingQuora ? (
+              <LoadingState />
+            ) : hasNoQuoraTopics ? (
+              <EmptyTopicsState />
+            ) : quoraPosts.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12 text-center">
+                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Quora Questions Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    We searched Quora but didn't find questions matching your topics.
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Try adding more keywords to your topics or check back later.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="text-sm text-muted-foreground">
+                  Found {quoraPosts.length} Quora questions matching your topics
+                  {quoraData?.searchQuery && (
+                    <span className="ml-2 text-xs">
+                      (searched: "{quoraData.searchQuery}")
+                    </span>
+                  )}
+                </div>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {quoraPosts.map((post) => (
+                    <QuoraPostCard key={post.id} post={post} />
                   ))}
                 </div>
               </>
