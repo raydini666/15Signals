@@ -17,6 +17,12 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **PostgreSQL Caching System**: Implemented local caching for LinkedIn connections and followers
+  - New tables: linkedin_connections, linkedin_followers, linkedin_sync_state
+  - Sync service with pagination, incremental updates, and inactive marking
+  - Frontend loads from cached database instead of live API calls for faster loading
+  - Sync status indicator showing last sync time and cached counts
+  - Manual "Sync Network" button to refresh data on-demand
 - Added Connections page with 3 tabs: Connections, Followers, and Pending Invitations
 - My Posts page shows posts with engagement metrics and clickable links to originals
 - Added Post Comments viewer with expandable sections showing comment details
