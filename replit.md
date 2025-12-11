@@ -1,16 +1,28 @@
-# Strategic Authority Engagement Platform
+# 15signals - Strategic Authority Engagement Platform
 
 ## Overview
 
-A LinkedIn authority-building platform that automates identification, scoring, and analysis of high-leverage engagement opportunities. The application helps founders, B2B sales professionals, and consultants build their personal brand through strategic commenting and engagement.
+A LinkedIn personal branding and thought leadership platform that helps founders, B2B professionals, and consultants build their authority through strategic engagement. Focus is on personal branding and thought leadership, NOT sales.
 
 Core features include:
 - LinkedIn account connection via Unipile API
-- Post monitoring with strategic fit scoring
+- My Posts page with engagement metrics and clickable links to originals
+- Connections page with tabs for Connections, Followers, and Pending Invitations
+- Post comments viewer (expandable comments on each post)
+- Analytics dashboard with engagement trends and top performing posts
 - DISC personality profile analysis for optimized engagement
 - Engagement pod system for collaborative growth
 - AI-powered comment drafting
 - Gamification with XP, levels, and achievements
+
+## Recent Changes (December 2024)
+
+- Added Connections page with 3 tabs: Connections, Followers, and Pending Invitations
+- My Posts page shows posts with engagement metrics and clickable links to originals
+- Added Post Comments viewer with expandable sections showing comment details
+- Created Analytics dashboard with engagement trends charts and top performing posts
+- Added API routes for pending invitations, post comments, company profiles
+- Saved Unipile SDK documentation to docs/unipile-api.md for future reference
 
 ## User Preferences
 
