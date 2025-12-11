@@ -740,3 +740,78 @@ export const sidekickApi = {
     },
   },
 };
+
+export interface DiscoveredPost {
+  id: string;
+  social_id?: string;
+  text?: string;
+  title?: string;
+  date?: string;
+  parsed_datetime?: string;
+  share_url?: string;
+  reaction_counter?: number;
+  comment_counter?: number;
+  repost_counter?: number;
+  author?: {
+    id?: string;
+    name?: string;
+    public_identifier?: string;
+    headline?: string;
+    is_company?: boolean;
+  };
+  matchedTopics: string[];
+  matchedKeywords: string[];
+  relevanceScore: number;
+  platform: string;
+}
+
+export interface DiscoveryResponse {
+  items: DiscoveredPost[];
+  topics: { id: number; name: string; keywords: string[] }[];
+  totalFeedPosts?: number;
+  matchedPosts?: number;
+  message?: string;
+}
+
+export const discoveryApi = {
+  getTopicPosts: async (userId: number, limit?: number): Promise<DiscoveryResponse> => {
+    const res = await fetch(`${API_BASE}/discover/posts/${userId}${limit ? `?limit=${limit}` : ''}`);
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to discover posts');
+    }
+    return res.json();
+  },
+
+  getFeed: async (userId: number, limit?: number): Promise<{ items: DiscoveredPost[] }> => {
+    const res = await fetch(`${API_BASE}/discover/feed/${userId}${limit ? `?limit=${limit}` : ''}`);
+    if (!res.ok) throw new Error('Failed to fetch feed');
+    return res.json();
+  },
+
+  getUserPosts: async (accountId: string, identifier: string, limit?: number): Promise<{ items: any[] }> => {
+    const res = await fetch(`${API_BASE}/discover/user-posts/${accountId}/${encodeURIComponent(identifier)}${limit ? `?limit=${limit}` : ''}`);
+    if (!res.ok) throw new Error('Failed to fetch user posts');
+    return res.json();
+  },
+
+  analyzePosts: async (posts: any[], personName?: string): Promise<PostAnalysis> => {
+    const res = await fetch(`${API_BASE}/discover/analyze-posts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ posts, personName }),
+    });
+    if (!res.ok) throw new Error('Failed to analyze posts');
+    return res.json();
+  },
+};
+
+export interface PostAnalysis {
+  topics: string[];
+  industries: string[];
+  contentStyle: string;
+  themes: string[];
+  expertise: string[];
+  summary: string;
+  engagementOpportunities?: string[];
+}

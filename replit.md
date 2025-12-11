@@ -17,6 +17,23 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Topic-Based Post Discovery (Engage Page)**: Find LinkedIn posts matching your Sidekick topics
+  - API endpoint: GET /api/discover/posts/:userId - fetches feed and filters by topic keywords
+  - API endpoint: GET /api/discover/feed/:userId - get raw LinkedIn feed posts
+  - Relevance scoring based on keyword matches and engagement metrics
+  - Real-time feed discovery replacing mock data
+- **Connection Post Drill-Down**: View posts from any connection or follower
+  - API endpoint: GET /api/discover/user-posts/:accountId/:identifier
+  - Expandable posts section in PersonCard on Connections page
+  - Shows post content, reactions, comments, and links to original
+- **AI Post Analysis**: Analyze a connection's posts to understand their themes
+  - API endpoint: POST /api/discover/analyze-posts
+  - Identifies topics, expertise, content style, and engagement opportunities
+  - Uses OpenAI via Replit AI Integrations (gpt-4o-mini)
+  - Displayed in PersonCard with expandable analysis section
+- **Multi-tenant Engagement Analysis**: Fixed per-account progress tracking
+  - Progress stored in Map keyed by linkedinAccountId
+  - API endpoint updated: GET /api/engagement/progress/:linkedinAccountId
 - **AI Sidekick Training System**: New feature for training AI to identify engagement opportunities
   - Database tables: sidekick_topics, sidekick_profile_criteria, sidekick_profile_examples, sidekick_post_examples
   - Classification tables: profile_classifications, content_snapshots, topic_metrics, agent_runs

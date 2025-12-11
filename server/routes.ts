@@ -19,7 +19,9 @@ import {
   getLinkedInUserComments,
   getLinkedInPendingInvitations,
   getLinkedInPostComments,
-  getLinkedInCompanyProfile
+  getLinkedInCompanyProfile,
+  UNIPILE_DSN,
+  UNIPILE_API_KEY
 } from "./unipile";
 import { runFullSync, getSyncStatus, syncConnections, syncFollowers } from "./linkedin-sync";
 import { startEngagementAnalysis, getAnalysisProgress } from "./engagement-analysis";
@@ -1050,6 +1052,217 @@ export async function registerRoutes(
         domain,
       });
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Topic Discovery - Get feed posts matching user's sidekick topics
+  app.get("/api/discover/posts/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const topics = await storage.getTopicsByUserId(userId);
+      const activeTopics = topics.filter(t => t.isActive);
+      
+      if (activeTopics.length === 0) {
+        return res.json({ items: [], topics: [], message: "No active topics defined. Add topics in the Training section." });
+      }
+      
+      const allKeywords = activeTopics.flatMap(t => t.keywords || []);
+      
+      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      const posts = feedData?.items || [];
+      
+      const scoredPosts = posts.map((post: any) => {
+        const text = (post.text || '').toLowerCase();
+        const title = (post.title || '').toLowerCase();
+        const content = text + ' ' + title;
+        
+        const matchedTopics: string[] = [];
+        const matchedKeywords: string[] = [];
+        let relevanceScore = 0;
+        
+        for (const topic of activeTopics) {
+          const topicKeywords = topic.keywords || [];
+          let topicMatches = 0;
+          
+          for (const keyword of topicKeywords) {
+            if (content.includes(keyword.toLowerCase())) {
+              topicMatches++;
+              matchedKeywords.push(keyword);
+            }
+          }
+          
+          if (topicMatches > 0) {
+            matchedTopics.push(topic.name);
+            relevanceScore += topicMatches * topic.priority;
+          }
+        }
+        
+        if (post.reaction_counter > 50) relevanceScore += 5;
+        if (post.reaction_counter > 200) relevanceScore += 10;
+        if (post.comment_counter > 10) relevanceScore += 5;
+        if (post.comment_counter > 50) relevanceScore += 10;
+        
+        return {
+          ...post,
+          matchedTopics,
+          matchedKeywords: Array.from(new Set(matchedKeywords)),
+          relevanceScore,
+          platform: 'LinkedIn',
+        };
+      });
+      
+      const relevantPosts = scoredPosts
+        .filter((p: any) => p.relevanceScore > 0)
+        .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
+      
+      res.json({
+        items: relevantPosts,
+        topics: activeTopics.map(t => ({ id: t.id, name: t.name, keywords: t.keywords })),
+        totalFeedPosts: posts.length,
+        matchedPosts: relevantPosts.length,
+      });
+    } catch (error: any) {
+      console.error("Error discovering posts:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get all feed posts (unfiltered) for user
+  app.get("/api/discover/feed/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 30;
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      const posts = (feedData?.items || []).map((post: any) => ({
+        ...post,
+        platform: 'LinkedIn',
+      }));
+      
+      res.json({ items: posts });
+    } catch (error: any) {
+      console.error("Error fetching feed:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get posts from a specific user/connection
+  app.get("/api/discover/user-posts/:accountId/:identifier", async (req, res) => {
+    try {
+      const accountId = req.params.accountId;
+      const identifier = decodeURIComponent(req.params.identifier);
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const url = `${UNIPILE_DSN}/api/v1/users/${identifier}/posts?account_id=${accountId}&limit=${limit}`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'X-API-KEY': UNIPILE_API_KEY,
+          'Accept': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.text();
+        throw new Error(`API error: ${response.status} - ${errorData}`);
+      }
+      
+      const data = await response.json();
+      res.json(data);
+    } catch (error: any) {
+      console.error("Error fetching user posts:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // AI Analysis of connection posts - identify themes and topics
+  app.post("/api/discover/analyze-posts", async (req, res) => {
+    try {
+      const { posts, personName } = req.body;
+      
+      if (!posts || !Array.isArray(posts) || posts.length === 0) {
+        return res.status(400).json({ error: "Posts array is required" });
+      }
+      
+      const openaiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+      const openaiApiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+      
+      if (!openaiBaseUrl || !openaiApiKey) {
+        return res.status(500).json({ error: "AI integration not configured" });
+      }
+      
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        baseURL: openaiBaseUrl,
+        apiKey: openaiApiKey,
+      });
+      
+      const postTexts = posts
+        .slice(0, 15)
+        .map((p: any) => p.text || p.title || '')
+        .filter((t: string) => t.length > 20)
+        .join('\n\n---\n\n');
+      
+      if (postTexts.length < 50) {
+        return res.json({
+          topics: [],
+          industries: [],
+          contentStyle: "unknown",
+          themes: [],
+          summary: "Not enough content to analyze",
+          expertise: [],
+          bestTimesToEngage: [],
+        });
+      }
+      
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You analyze LinkedIn posts to understand what topics and themes someone writes about.
+Return a JSON object with:
+- topics: array of 3-7 main topics/themes they write about
+- industries: array of 1-3 industries they focus on
+- contentStyle: one of "thought leadership", "educational", "promotional", "personal stories", "news commentary", "mixed"
+- themes: array of recurring themes or messages in their content
+- expertise: array of areas where they demonstrate knowledge/expertise
+- summary: 2-3 sentence summary of their content focus and style
+- engagementOpportunities: array of 2-3 suggestions for how to engage with their content strategically`
+          },
+          {
+            role: "user",
+            content: `Analyze these ${posts.length} LinkedIn posts from ${personName || 'a connection'}:
+
+${postTexts}`
+          }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.3,
+      });
+      
+      const result = JSON.parse(response.choices[0]?.message?.content || "{}");
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error analyzing posts:", error);
       res.status(500).json({ error: error.message });
     }
   });

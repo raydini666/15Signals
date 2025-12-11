@@ -2,12 +2,13 @@ import { useState, useMemo } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, LinkedInConnection, CachedConnection, CachedFollower } from "@/lib/api";
+import { api, LinkedInConnection, CachedConnection, CachedFollower, discoveryApi, PostAnalysis } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
   LinkedinLogo,
   Spinner,
@@ -24,7 +25,15 @@ import {
   Clock,
   ArrowsClockwise,
   Database,
-  CloudArrowDown
+  CloudArrowDown,
+  CaretDown,
+  CaretUp,
+  Article,
+  ThumbsUp,
+  ChatCircle,
+  Sparkle,
+  Brain,
+  Lightbulb
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -119,15 +128,34 @@ interface PersonCardProps {
   idx: number;
   icpKeywords: typeof DEFAULT_ICP_KEYWORDS;
   showIcpScore?: boolean;
+  unipileAccountId?: string;
 }
 
-function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCardProps) {
+function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAccountId }: PersonCardProps) {
+  const [showPosts, setShowPosts] = useState(false);
+  const [showAnalysis, setShowAnalysis] = useState(false);
   const icpScore = getICPScore(person, icpKeywords);
   const isICP = matchesICP(person, icpKeywords);
   const displayName = getConnectionName(person);
   const profilePicture = getConnectionProfilePicture(person);
   const publicIdentifier = getConnectionPublicId(person);
   const location = getConnectionLocation(person);
+  
+  const identifier = publicIdentifier || (person as any).provider_id || (person as any).memberId;
+  
+  const { data: postsData, isLoading: postsLoading, error: postsError } = useQuery({
+    queryKey: ['user-posts', unipileAccountId, identifier],
+    queryFn: () => discoveryApi.getUserPosts(unipileAccountId!, identifier, 10),
+    enabled: (showPosts || showAnalysis) && !!unipileAccountId && !!identifier,
+  });
+  
+  const posts = postsData?.items || [];
+  
+  const { data: analysisData, isLoading: analysisLoading, refetch: runAnalysis, isFetching: analysisFetching } = useQuery({
+    queryKey: ['post-analysis', unipileAccountId, identifier],
+    queryFn: () => discoveryApi.analyzePosts(posts, displayName),
+    enabled: false,
+  });
   
   return (
     <Card 
@@ -182,18 +210,195 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCar
             )}
           </div>
         </div>
-        {publicIdentifier && (
-          <a 
-            href={`https://linkedin.com/in/${publicIdentifier}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block mt-4"
-          >
-            <Button variant="outline" size="sm" className="w-full gap-2">
-              <LinkedinLogo weight="fill" className="h-4 w-4" />
-              View Profile
+        
+        <div className="flex gap-2 mt-4">
+          {publicIdentifier && (
+            <a 
+              href={`https://linkedin.com/in/${publicIdentifier}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1"
+            >
+              <Button variant="outline" size="sm" className="w-full gap-2">
+                <LinkedinLogo weight="fill" className="h-4 w-4" />
+                Profile
+              </Button>
+            </a>
+          )}
+          {unipileAccountId && identifier && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="flex-1 gap-2"
+              onClick={() => setShowPosts(!showPosts)}
+              data-testid={`button-view-posts-${idx}`}
+            >
+              <Article className="h-4 w-4" />
+              Posts
+              {showPosts ? <CaretUp className="h-3 w-3" /> : <CaretDown className="h-3 w-3" />}
             </Button>
-          </a>
+          )}
+          {unipileAccountId && identifier && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="flex-1 gap-2"
+              onClick={() => {
+                setShowAnalysis(!showAnalysis);
+              }}
+              data-testid={`button-analyze-${idx}`}
+            >
+              <Brain className="h-4 w-4" />
+              Analyze
+              {showAnalysis ? <CaretUp className="h-3 w-3" /> : <CaretDown className="h-3 w-3" />}
+            </Button>
+          )}
+        </div>
+        
+        {showPosts && (
+          <div className="mt-4 pt-4 border-t">
+            {postsLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Spinner className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : postsError ? (
+              <div className="text-center py-4 text-sm text-muted-foreground">
+                <Warning className="h-5 w-5 mx-auto mb-2" />
+                Could not load posts
+              </div>
+            ) : posts.length === 0 ? (
+              <p className="text-center py-4 text-sm text-muted-foreground">
+                No recent posts found
+              </p>
+            ) : (
+              <div className="space-y-3 max-h-80 overflow-y-auto">
+                <p className="text-xs text-muted-foreground font-medium">Recent Posts ({posts.length})</p>
+                {posts.map((post: any, i: number) => (
+                  <div key={post.id || i} className="bg-muted/50 rounded-lg p-3 text-sm">
+                    <p className="line-clamp-3">{post.text || 'No content'}</p>
+                    <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <ThumbsUp className="h-3 w-3" />
+                        {post.reaction_counter || 0}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <ChatCircle className="h-3 w-3" />
+                        {post.comment_counter || 0}
+                      </span>
+                      {post.parsed_datetime && (
+                        <span>{formatTimeAgo(post.parsed_datetime)}</span>
+                      )}
+                    </div>
+                    {post.share_url && (
+                      <a 
+                        href={post.share_url} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline mt-2 inline-block"
+                      >
+                        View on LinkedIn →
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        
+        {showAnalysis && (
+          <div className="mt-4 pt-4 border-t">
+            {postsLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Spinner className="h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="ml-2 text-sm text-muted-foreground">Loading posts for analysis...</span>
+              </div>
+            ) : posts.length === 0 ? (
+              <p className="text-center py-4 text-sm text-muted-foreground">
+                No posts to analyze
+              </p>
+            ) : analysisFetching || analysisLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Spinner className="h-5 w-5 animate-spin text-primary" />
+                <span className="ml-2 text-sm text-muted-foreground">Analyzing with AI...</span>
+              </div>
+            ) : analysisData ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-primary" />
+                  <h4 className="font-medium text-sm">AI Analysis</h4>
+                </div>
+                
+                {analysisData.summary && (
+                  <p className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+                    {analysisData.summary}
+                  </p>
+                )}
+                
+                {analysisData.topics && analysisData.topics.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground mb-2">Topics</p>
+                    <div className="flex flex-wrap gap-1">
+                      {analysisData.topics.map((topic, i) => (
+                        <Badge key={i} variant="secondary" className="text-xs">
+                          {topic}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {analysisData.expertise && analysisData.expertise.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground mb-2">Expertise Areas</p>
+                    <div className="flex flex-wrap gap-1">
+                      {analysisData.expertise.map((exp, i) => (
+                        <Badge key={i} variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
+                          {exp}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {analysisData.contentStyle && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Content Style:</span>
+                    <Badge variant="outline">{analysisData.contentStyle}</Badge>
+                  </div>
+                )}
+                
+                {analysisData.engagementOpportunities && analysisData.engagementOpportunities.length > 0 && (
+                  <div className="bg-primary/5 rounded-lg p-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Lightbulb className="h-4 w-4 text-primary" />
+                      <p className="text-xs font-medium">Engagement Opportunities</p>
+                    </div>
+                    <ul className="text-xs text-muted-foreground space-y-1">
+                      {analysisData.engagementOpportunities.map((opp, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="text-primary">•</span>
+                          {opp}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <Button 
+                  size="sm" 
+                  onClick={() => runAnalysis()}
+                  disabled={posts.length === 0}
+                  className="gap-2"
+                >
+                  <Sparkle className="h-4 w-4" />
+                  Analyze Posts with AI
+                </Button>
+              </div>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -638,7 +843,8 @@ export default function ConnectionsPage() {
                         key={getConnectionKey(conn)} 
                         person={conn} 
                         idx={idx} 
-                        icpKeywords={icpKeywords} 
+                        icpKeywords={icpKeywords}
+                        unipileAccountId={connectedAccount?.unipileAccountId}
                       />
                     ))}
                   </div>
@@ -679,7 +885,8 @@ export default function ConnectionsPage() {
                         key={getConnectionKey(follower)} 
                         person={follower} 
                         idx={idx} 
-                        icpKeywords={icpKeywords} 
+                        icpKeywords={icpKeywords}
+                        unipileAccountId={connectedAccount?.unipileAccountId}
                       />
                     ))}
                   </div>

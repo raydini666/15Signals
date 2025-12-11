@@ -1,117 +1,356 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { MOCK_ENGAGE_POSTS } from "@/lib/mock-data";
+import { discoveryApi, DiscoveredPost, api } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, Filter, MessageSquare, ThumbsUp, ArrowUpRight, ExternalLink, MessageCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Link } from "wouter";
+
+const DEMO_USER_ID = 1;
+
+function formatTimeAgo(dateString?: string): string {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+  
+  if (diffDays > 0) return `${diffDays}d ago`;
+  if (diffHours > 0) return `${diffHours}h ago`;
+  if (diffMins > 0) return `${diffMins}m ago`;
+  return 'Just now';
+}
+
+function PostCard({ post }: { post: DiscoveredPost }) {
+  const authorName = post.author?.name || 'Unknown';
+  const headline = post.author?.headline || '';
+  const text = post.text || '';
+  const truncatedText = text.length > 300 ? text.substring(0, 300) + '...' : text;
+  
+  return (
+    <Card 
+      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-primary cursor-pointer group flex flex-col h-full"
+      data-testid={`card-post-${post.id}`}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start mb-2">
+          <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200 font-semibold">
+            LinkedIn
+          </Badge>
+          <span className="text-xs text-muted-foreground">{formatTimeAgo(post.parsed_datetime || post.date)}</span>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-medium text-foreground">{authorName}</span>
+          {headline && (
+            <>
+              <span className="text-muted-foreground">•</span>
+              <span className="text-xs text-muted-foreground truncate max-w-48">{headline}</span>
+            </>
+          )}
+        </div>
+        {post.matchedTopics.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {post.matchedTopics.map((topic, i) => (
+              <Badge key={i} variant="secondary" className="text-xs bg-primary/10 text-primary">
+                <Target className="w-3 h-3 mr-1" />
+                {topic}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </CardHeader>
+      
+      <CardContent className="pb-4 flex-1">
+        <p className="text-sm leading-relaxed text-muted-foreground line-clamp-5">
+          {truncatedText}
+        </p>
+        {post.matchedKeywords.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-3">
+            {post.matchedKeywords.slice(0, 5).map((kw, i) => (
+              <Badge key={i} variant="outline" className="text-xs">
+                {kw}
+              </Badge>
+            ))}
+            {post.matchedKeywords.length > 5 && (
+              <Badge variant="outline" className="text-xs">
+                +{post.matchedKeywords.length - 5} more
+              </Badge>
+            )}
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="bg-muted/30 py-3 flex justify-between items-center border-t mt-auto">
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <ThumbsUp className="w-3 h-3" />
+            {post.reaction_counter || 0}
+          </span>
+          <span className="flex items-center gap-1">
+            <MessageSquare className="w-3 h-3" /> 
+            {post.comment_counter || 0}
+          </span>
+          <span className="flex items-center gap-1 text-primary font-medium">
+            <Sparkles className="w-3 h-3" />
+            {post.relevanceScore}
+          </span>
+        </div>
+        
+        <div className="flex gap-2">
+          {post.share_url && (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="h-8 px-2"
+              asChild
+              data-testid={`button-view-post-${post.id}`}
+            >
+              <a href={post.share_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </Button>
+          )}
+          <Button 
+            size="sm" 
+            variant="ghost" 
+            className="hover:text-primary hover:bg-primary/10 h-8 px-2"
+            data-testid={`button-draft-reply-${post.id}`}
+          >
+            Draft Reply
+            <MessageCircle className="ml-2 h-3 w-3" />
+          </Button>
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function EmptyTopicsState() {
+  return (
+    <Card className="border-dashed">
+      <CardContent className="py-12 text-center">
+        <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+        <h3 className="text-lg font-semibold mb-2">No Topics Configured</h3>
+        <p className="text-muted-foreground mb-6">
+          Set up your topics in the Training section to discover relevant posts for engagement.
+        </p>
+        <Button asChild>
+          <Link href="/training">
+            <Target className="w-4 h-4 mr-2" />
+            Configure Topics
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function NoAccountState() {
+  return (
+    <Card className="border-dashed">
+      <CardContent className="py-12 text-center">
+        <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+        <h3 className="text-lg font-semibold mb-2">LinkedIn Not Connected</h3>
+        <p className="text-muted-foreground mb-6">
+          Connect your LinkedIn account to discover posts for engagement.
+        </p>
+        <Button asChild>
+          <Link href="/settings">
+            Connect LinkedIn
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <Card key={i} className="flex flex-col h-full">
+          <CardHeader className="pb-3">
+            <div className="flex justify-between">
+              <Skeleton className="h-5 w-20" />
+              <Skeleton className="h-4 w-16" />
+            </div>
+            <Skeleton className="h-4 w-40 mt-2" />
+          </CardHeader>
+          <CardContent className="pb-4 flex-1">
+            <Skeleton className="h-4 w-full mb-2" />
+            <Skeleton className="h-4 w-full mb-2" />
+            <Skeleton className="h-4 w-3/4" />
+          </CardContent>
+          <CardFooter className="bg-muted/30 py-3 border-t">
+            <Skeleton className="h-4 w-24" />
+          </CardFooter>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function EngagePage() {
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("topics");
 
-  const filteredPosts = activeTab === "all" 
-    ? MOCK_ENGAGE_POSTS 
-    : MOCK_ENGAGE_POSTS.filter(post => post.platform.toLowerCase() === activeTab);
+  const { data: accounts = [] } = useQuery({
+    queryKey: ['linkedin-accounts', DEMO_USER_ID],
+    queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
+  });
+  
+  const connectedAccount = accounts.find(a => a.status === 'OK');
 
-  const getPlatformColor = (platform: string) => {
-    switch(platform) {
-      case 'Reddit': return 'bg-orange-100 text-orange-700 border-orange-200';
-      case 'LinkedIn': return 'bg-blue-100 text-blue-700 border-blue-200';
-      case 'Quora': return 'bg-red-100 text-red-700 border-red-200';
-      default: return 'bg-gray-100 text-gray-700';
+  const { 
+    data: discoveryData, 
+    isLoading: loadingDiscovery, 
+    refetch: refetchDiscovery,
+    isRefetching 
+  } = useQuery({
+    queryKey: ['discover-posts', DEMO_USER_ID],
+    queryFn: () => discoveryApi.getTopicPosts(DEMO_USER_ID, 50),
+    enabled: !!connectedAccount,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { 
+    data: feedData, 
+    isLoading: loadingFeed,
+    refetch: refetchFeed,
+  } = useQuery({
+    queryKey: ['discover-feed', DEMO_USER_ID],
+    queryFn: () => discoveryApi.getFeed(DEMO_USER_ID, 30),
+    enabled: !!connectedAccount && activeTab === 'feed',
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const topicPosts = discoveryData?.items || [];
+  const feedPosts = feedData?.items || [];
+  const topics = discoveryData?.topics || [];
+  const hasNoTopics = discoveryData?.message?.includes('No active topics');
+
+  const handleRefresh = () => {
+    if (activeTab === 'topics') {
+      refetchDiscovery();
+    } else {
+      refetchFeed();
     }
   };
 
-  const getPlatformIcon = (platform: string) => {
-    // In a real app we'd import specific icons, using generic ones for now or text
-    return platform.charAt(0);
-  };
+  if (!connectedAccount && !loadingDiscovery) {
+    return (
+      <Layout>
+        <div className="max-w-4xl mx-auto p-4 md:p-8">
+          <NoAccountState />
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-heading font-bold text-primary">Cross-Platform Engage</h1>
+            <h1 className="text-3xl font-heading font-bold text-primary">Discover & Engage</h1>
             <p className="text-muted-foreground">
-              Build expertise by contributing to high-value discussions on Reddit, Quora, and LinkedIn.
+              Find posts matching your topics and build authority through strategic engagement.
             </p>
           </div>
-          <div className="flex gap-2 w-full md:w-auto">
-            <div className="relative flex-1 md:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search discussions..." className="pl-9 bg-card" />
-            </div>
-            <Button variant="outline" className="gap-2">
-              <Filter className="h-4 w-4" />
-              Topic
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefetching}
+              data-testid="button-refresh-posts"
+            >
+              <RefreshCw className={cn("h-4 w-4 mr-2", isRefetching && "animate-spin")} />
+              Refresh
             </Button>
           </div>
         </div>
 
-        <Tabs defaultValue="all" onValueChange={setActiveTab} className="space-y-6">
+        {topics.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <span className="text-sm text-muted-foreground">Active topics:</span>
+            {topics.map(topic => (
+              <Badge key={topic.id} variant="secondary" className="text-xs">
+                {topic.name} ({topic.keywords.length} keywords)
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        <Tabs defaultValue="topics" onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-muted/50 p-1">
-            <TabsTrigger value="all">All Platforms</TabsTrigger>
-            <TabsTrigger value="linkedin">LinkedIn</TabsTrigger>
-            <TabsTrigger value="reddit">Reddit</TabsTrigger>
-            <TabsTrigger value="quora">Quora</TabsTrigger>
+            <TabsTrigger value="topics" data-testid="tab-topics">
+              <Target className="w-4 h-4 mr-2" />
+              Topic Matches ({topicPosts.length})
+            </TabsTrigger>
+            <TabsTrigger value="feed" data-testid="tab-feed">
+              All Feed
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="space-y-6">
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredPosts.map((post) => (
-                <Card key={post.id} className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-primary cursor-pointer group flex flex-col h-full">
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between items-start mb-2">
-                      <Badge variant="outline" className={cn("font-semibold border", getPlatformColor(post.platform))}>
-                        {post.platform}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{post.postedAt}</span>
-                    </div>
-                    {post.title && (
-                      <h3 className="font-bold text-lg leading-tight group-hover:text-primary transition-colors mb-1">
-                        {post.title}
-                      </h3>
-                    )}
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">{post.author}</span>
-                      <span>•</span>
-                      <span>{post.topic}</span>
-                    </div>
-                  </CardHeader>
-                  
-                  <CardContent className="pb-4 flex-1">
-                    <p className="text-sm leading-relaxed text-muted-foreground line-clamp-4">
-                      {post.content}
-                    </p>
-                  </CardContent>
+          <TabsContent value="topics" className="space-y-6">
+            {loadingDiscovery ? (
+              <LoadingState />
+            ) : hasNoTopics ? (
+              <EmptyTopicsState />
+            ) : topicPosts.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12 text-center">
+                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Matching Posts Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    We scanned {discoveryData?.totalFeedPosts || 0} posts but didn't find matches for your topics.
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Try adding more keywords to your topics or check back later.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="text-sm text-muted-foreground">
+                  Found {topicPosts.length} posts matching your topics out of {discoveryData?.totalFeedPosts || 0} feed posts
+                </div>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {topicPosts.map((post) => (
+                    <PostCard key={post.id} post={post} />
+                  ))}
+                </div>
+              </>
+            )}
+          </TabsContent>
 
-                  <CardFooter className="bg-muted/30 py-3 flex justify-between items-center border-t mt-auto">
-                    <div className="flex gap-4 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        {post.platform === 'Reddit' || post.platform === 'Quora' ? (
-                          <ArrowUpRight className="w-3 h-3" /> 
-                        ) : (
-                          <ThumbsUp className="w-3 h-3" />
-                        )} 
-                        {post.engagement.upvotes || post.engagement.likes || 0}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MessageSquare className="w-3 h-3" /> {post.engagement.comments}
-                      </span>
-                    </div>
-                    
-                    <Button size="sm" variant="ghost" className="hover:text-primary hover:bg-primary/10 h-8 px-2">
-                      Draft Reply
-                      <MessageCircle className="ml-2 h-3 w-3" />
-                    </Button>
-                  </CardFooter>
-                </Card>
-              ))}
-            </div>
+          <TabsContent value="feed" className="space-y-6">
+            {loadingFeed ? (
+              <LoadingState />
+            ) : feedPosts.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12 text-center">
+                  <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Feed Posts</h3>
+                  <p className="text-muted-foreground">
+                    Could not load your LinkedIn feed. Try refreshing.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {feedPosts.map((post) => (
+                  <PostCard key={post.id} post={{...post, matchedTopics: [], matchedKeywords: [], relevanceScore: 0}} />
+                ))}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>
