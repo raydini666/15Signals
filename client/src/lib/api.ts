@@ -831,6 +831,15 @@ export const discoveryApi = {
     return res.json();
   },
 
+  searchByTopic: async (userId: number, topic: string, limit?: number): Promise<DiscoveryResponse & { searchTopic: string }> => {
+    const res = await fetch(`${API_BASE}/discover/search/${userId}?topic=${encodeURIComponent(topic)}${limit ? `&limit=${limit}` : ''}`);
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to search posts');
+    }
+    return res.json();
+  },
+
   analyzePosts: async (posts: any[], personName?: string): Promise<PostAnalysis> => {
     const res = await fetch(`${API_BASE}/discover/analyze-posts`, {
       method: 'POST',

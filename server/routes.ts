@@ -1137,6 +1137,76 @@ export async function registerRoutes(
     }
   });
 
+  // Search posts by custom topic/keyword
+  app.get("/api/discover/search/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const topic = (req.query.topic as string || '').trim();
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      if (!topic) {
+        return res.status(400).json({ error: "Topic is required" });
+      }
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      const posts = feedData?.items || [];
+      
+      // Split topic into keywords for matching
+      const keywords = topic.toLowerCase().split(/\s+/).filter(k => k.length > 2);
+      
+      const scoredPosts = posts.map((post: any) => {
+        const text = (post.text || '').toLowerCase();
+        const title = (post.title || '').toLowerCase();
+        const content = text + ' ' + title;
+        
+        const matchedKeywords: string[] = [];
+        let relevanceScore = 0;
+        
+        for (const keyword of keywords) {
+          if (content.includes(keyword)) {
+            matchedKeywords.push(keyword);
+            relevanceScore += 10;
+          }
+        }
+        
+        // Boost by engagement
+        if (post.reaction_counter > 50) relevanceScore += 5;
+        if (post.reaction_counter > 200) relevanceScore += 10;
+        if (post.comment_counter > 10) relevanceScore += 5;
+        if (post.comment_counter > 50) relevanceScore += 10;
+        
+        return {
+          ...post,
+          matchedTopics: relevanceScore > 0 ? [topic] : [],
+          matchedKeywords: Array.from(new Set(matchedKeywords)),
+          relevanceScore,
+          platform: 'LinkedIn',
+        };
+      });
+      
+      const relevantPosts = scoredPosts
+        .filter((p: any) => p.relevanceScore > 0)
+        .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
+      
+      res.json({
+        items: relevantPosts,
+        searchTopic: topic,
+        totalFeedPosts: posts.length,
+        matchedPosts: relevantPosts.length,
+      });
+    } catch (error: any) {
+      console.error("Error searching posts:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get all feed posts (unfiltered) for user
   app.get("/api/discover/feed/:userId", async (req, res) => {
     try {

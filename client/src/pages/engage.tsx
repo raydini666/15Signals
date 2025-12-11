@@ -302,7 +302,8 @@ function LoadingState() {
 
 export default function EngagePage() {
   const [activeTab, setActiveTab] = useState("topics");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [topicSearch, setTopicSearch] = useState("");
+  const [submittedTopic, setSubmittedTopic] = useState("");
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
@@ -346,38 +347,28 @@ export default function EngagePage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  const allTopicPosts = discoveryData?.items || [];
-  const allFeedPosts = feedData?.items || [];
-  const allQuoraPosts = quoraData?.items || [];
+  // Custom topic search
+  const { 
+    data: topicSearchData, 
+    isLoading: loadingTopicSearch,
+    isFetching: isFetchingTopicSearch,
+  } = useQuery({
+    queryKey: ['discover-search', DEMO_USER_ID, submittedTopic],
+    queryFn: () => discoveryApi.searchByTopic(DEMO_USER_ID, submittedTopic, 50),
+    enabled: !!connectedAccount && !!submittedTopic,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // If user has searched for a topic, show those results; otherwise show Sidekick topic posts
+  const topicPosts = submittedTopic 
+    ? (topicSearchData?.items || []) 
+    : (discoveryData?.items || []);
+  const feedPosts = feedData?.items || [];
+  const quoraPosts = quoraData?.items || [];
   const topics = discoveryData?.topics || [];
   const hasNoTopics = discoveryData?.message?.includes('No active topics');
   const hasNoQuoraTopics = quoraData?.message?.includes('No active topics');
-
-  // Filter posts by search query
-  const filterPosts = (posts: DiscoveredPost[]): DiscoveredPost[] => {
-    if (!searchQuery.trim()) return posts;
-    const query = searchQuery.toLowerCase();
-    return posts.filter(post => {
-      const text = (post.text || '').toLowerCase();
-      const authorName = (post.author?.name || '').toLowerCase();
-      const headline = (post.author?.headline || '').toLowerCase();
-      return text.includes(query) || authorName.includes(query) || headline.includes(query);
-    });
-  };
-
-  const filterQuoraPosts = (posts: QuoraPost[]): QuoraPost[] => {
-    if (!searchQuery.trim()) return posts;
-    const query = searchQuery.toLowerCase();
-    return posts.filter(post => {
-      const text = (post.text || '').toLowerCase();
-      const authorName = (post.author?.name || '').toLowerCase();
-      return text.includes(query) || authorName.includes(query);
-    });
-  };
-
-  const topicPosts = filterPosts(allTopicPosts);
-  const feedPosts = filterPosts(allFeedPosts);
-  const quoraPosts = filterQuoraPosts(allQuoraPosts);
+  const isSearching = loadingTopicSearch || isFetchingTopicSearch;
 
   const handleRefresh = () => {
     if (activeTab === 'topics') {
@@ -409,27 +400,51 @@ export default function EngagePage() {
               Find posts matching your topics and build authority through strategic engagement.
             </p>
           </div>
-          <div className="flex gap-2 items-center">
+          <form 
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSubmittedTopic(topicSearch.trim());
+            }}
+            className="flex gap-2 items-center"
+          >
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Target className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search posts..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-8 w-64"
-                data-testid="input-search-posts"
+                placeholder="Enter topic to find posts..."
+                value={topicSearch}
+                onChange={(e) => setTopicSearch(e.target.value)}
+                className="pl-9 pr-8 w-72"
+                data-testid="input-topic-search"
               />
-              {searchQuery && (
+              {topicSearch && (
                 <button
-                  onClick={() => setSearchQuery("")}
+                  type="button"
+                  onClick={() => {
+                    setTopicSearch("");
+                    setSubmittedTopic("");
+                  }}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  data-testid="button-clear-search"
+                  data-testid="button-clear-topic"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
             <Button 
+              type="submit"
+              size="sm"
+              disabled={!topicSearch.trim() || isSearching}
+              data-testid="button-find-posts"
+            >
+              {isSearching ? (
+                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4 mr-2" />
+              )}
+              Find Posts
+            </Button>
+            <Button 
+              type="button"
               variant="outline" 
               size="sm"
               onClick={handleRefresh}
@@ -439,7 +454,7 @@ export default function EngagePage() {
               <RefreshCw className={cn("h-4 w-4 mr-2", isRefetching && "animate-spin")} />
               Refresh
             </Button>
-          </div>
+          </form>
         </div>
 
         {topics.length > 0 && (
@@ -453,12 +468,19 @@ export default function EngagePage() {
           </div>
         )}
 
-        {searchQuery && (
-          <div className="text-sm text-muted-foreground bg-muted/50 px-3 py-2 rounded-md">
-            Showing results for "<span className="font-medium text-foreground">{searchQuery}</span>"
-            {activeTab === 'topics' && ` (${topicPosts.length} of ${allTopicPosts.length} posts)`}
-            {activeTab === 'quora' && ` (${quoraPosts.length} of ${allQuoraPosts.length} posts)`}
-            {activeTab === 'feed' && ` (${feedPosts.length} of ${allFeedPosts.length} posts)`}
+        {submittedTopic && (
+          <div className="text-sm text-muted-foreground bg-primary/10 px-3 py-2 rounded-md flex items-center justify-between">
+            <span>
+              Showing posts for topic: "<span className="font-medium text-primary">{submittedTopic}</span>"
+              {topicSearchData && ` (${topicPosts.length} of ${topicSearchData.totalFeedPosts || 0} feed posts)`}
+            </span>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => { setTopicSearch(""); setSubmittedTopic(""); }}
+            >
+              <X className="h-4 w-4 mr-1" /> Clear
+            </Button>
           </div>
         )}
 
@@ -466,32 +488,32 @@ export default function EngagePage() {
           <TabsList className="bg-muted/50 p-1">
             <TabsTrigger value="topics" data-testid="tab-topics">
               <Target className="w-4 h-4 mr-2" />
-              LinkedIn ({topicPosts.length}{searchQuery && allTopicPosts.length !== topicPosts.length ? `/${allTopicPosts.length}` : ''})
+              LinkedIn ({topicPosts.length})
             </TabsTrigger>
             <TabsTrigger value="quora" data-testid="tab-quora" className="text-orange-600">
               <MessageSquare className="w-4 h-4 mr-2" />
-              Quora {allQuoraPosts.length > 0 ? `(${quoraPosts.length}${searchQuery && allQuoraPosts.length !== quoraPosts.length ? `/${allQuoraPosts.length}` : ''})` : ''}
+              Quora ({quoraPosts.length})
             </TabsTrigger>
             <TabsTrigger value="feed" data-testid="tab-feed">
-              All Feed ({feedPosts.length}{searchQuery && allFeedPosts.length !== feedPosts.length ? `/${allFeedPosts.length}` : ''})
+              All Feed ({feedPosts.length})
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="topics" className="space-y-6">
-            {loadingDiscovery ? (
+            {(loadingDiscovery || isSearching) ? (
               <LoadingState />
-            ) : hasNoTopics ? (
+            ) : !submittedTopic && hasNoTopics ? (
               <EmptyTopicsState />
-            ) : topicPosts.length === 0 && searchQuery ? (
+            ) : topicPosts.length === 0 && submittedTopic ? (
               <Card className="border-dashed">
                 <CardContent className="py-12 text-center">
                   <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Results for "{searchQuery}"</h3>
+                  <h3 className="text-lg font-semibold mb-2">No Posts Found for "{submittedTopic}"</h3>
                   <p className="text-muted-foreground mb-4">
-                    No posts match your search. Try a different keyword.
+                    We scanned {topicSearchData?.totalFeedPosts || 0} posts but didn't find matches for this topic.
                   </p>
-                  <Button variant="outline" onClick={() => setSearchQuery("")}>
-                    Clear Search
+                  <Button variant="outline" onClick={() => { setTopicSearch(""); setSubmittedTopic(""); }}>
+                    Clear Topic
                   </Button>
                 </CardContent>
               </Card>
