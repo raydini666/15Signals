@@ -538,6 +538,102 @@ export const linkPreviewApi = {
   },
 };
 
+export interface EngagementPattern {
+  id: number;
+  linkedinAccountId: number;
+  memberUrn: string;
+  topics: string[];
+  industries: string[];
+  contentTypes: string[];
+  engagementFrequency: string | null;
+  avgCommentLength: number | null;
+  commentCount: number;
+  engagementScore: number;
+  summary: string | null;
+  lastAnalyzedAt: string;
+}
+
+export interface ConnectionComment {
+  id: number;
+  linkedinAccountId: number;
+  memberUrn: string;
+  commentId: string;
+  postId: string | null;
+  postAuthorName: string | null;
+  postContent: string | null;
+  commentText: string;
+  commentedAt: string | null;
+  fetchedAt: string;
+}
+
+export interface AnalysisProgress {
+  runId?: number;
+  status: "idle" | "running" | "completed" | "failed";
+  totalConnections: number;
+  processedConnections: number;
+  failedConnections: number;
+  currentConnection?: string;
+  error?: string;
+}
+
+export interface AnalysisRun {
+  id: number;
+  linkedinAccountId: number;
+  status: string;
+  totalConnections: number;
+  processedConnections: number;
+  failedConnections: number;
+  currentMemberUrn: string | null;
+  error: string | null;
+  startedAt: string;
+  completedAt: string | null;
+}
+
+export const engagementApi = {
+  startAnalysis: async (linkedinAccountId: number, unipileAccountId: string, batchSize?: number): Promise<AnalysisProgress> => {
+    const res = await fetch(`${API_BASE}/engagement/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linkedinAccountId, unipileAccountId, batchSize }),
+    });
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to start analysis');
+    }
+    return res.json();
+  },
+
+  getProgress: async (linkedinAccountId: number): Promise<AnalysisProgress> => {
+    const res = await fetch(`${API_BASE}/engagement/progress/${linkedinAccountId}`);
+    if (!res.ok) throw new Error('Failed to get progress');
+    return res.json();
+  },
+
+  getPatterns: async (linkedinAccountId: number, limit?: number): Promise<EngagementPattern[]> => {
+    const res = await fetch(`${API_BASE}/engagement/patterns/${linkedinAccountId}${limit ? `?limit=${limit}` : ''}`);
+    if (!res.ok) throw new Error('Failed to fetch patterns');
+    return res.json();
+  },
+
+  getPattern: async (linkedinAccountId: number, memberUrn: string): Promise<EngagementPattern> => {
+    const res = await fetch(`${API_BASE}/engagement/pattern/${linkedinAccountId}/${encodeURIComponent(memberUrn)}`);
+    if (!res.ok) throw new Error('Failed to fetch pattern');
+    return res.json();
+  },
+
+  getComments: async (linkedinAccountId: number, memberUrn: string): Promise<ConnectionComment[]> => {
+    const res = await fetch(`${API_BASE}/engagement/comments/${linkedinAccountId}/${encodeURIComponent(memberUrn)}`);
+    if (!res.ok) throw new Error('Failed to fetch comments');
+    return res.json();
+  },
+
+  getLatestRun: async (linkedinAccountId: number): Promise<AnalysisRun | null> => {
+    const res = await fetch(`${API_BASE}/engagement/latest-run/${linkedinAccountId}`);
+    if (!res.ok) throw new Error('Failed to fetch latest run');
+    return res.json();
+  },
+};
+
 export const sidekickApi = {
   topics: {
     list: async (userId: number): Promise<SidekickTopic[]> => {

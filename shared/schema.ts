@@ -265,6 +265,54 @@ export const agentRuns = pgTable("agent_runs", {
   completedAt: timestamp("completed_at"),
 });
 
+// Connection comments - Cached comments made by connections on other posts
+export const connectionComments = pgTable("connection_comments", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  commentId: text("comment_id").notNull(),
+  postId: text("post_id"),
+  postAuthorName: text("post_author_name"),
+  postContent: text("post_content"),
+  commentText: text("comment_text").notNull(),
+  commentedAt: timestamp("commented_at"),
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("connection_comments_idx").on(table.linkedinAccountId, table.memberUrn, table.commentId),
+]);
+
+// Connection engagement patterns - AI-analyzed patterns for each connection
+export const connectionEngagementPatterns = pgTable("connection_engagement_patterns", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  topics: text("topics").array().notNull().default(sql`'{}'::text[]`),
+  industries: text("industries").array().notNull().default(sql`'{}'::text[]`),
+  contentTypes: text("content_types").array().notNull().default(sql`'{}'::text[]`),
+  engagementFrequency: text("engagement_frequency"),
+  avgCommentLength: integer("avg_comment_length"),
+  commentCount: integer("comment_count").notNull().default(0),
+  engagementScore: integer("engagement_score").notNull().default(0),
+  summary: text("summary"),
+  lastAnalyzedAt: timestamp("last_analyzed_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("connection_engagement_patterns_idx").on(table.linkedinAccountId, table.memberUrn),
+]);
+
+// Engagement analysis runs - Track batch analysis progress
+export const engagementAnalysisRuns = pgTable("engagement_analysis_runs", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending"),
+  totalConnections: integer("total_connections").notNull().default(0),
+  processedConnections: integer("processed_connections").notNull().default(0),
+  failedConnections: integer("failed_connections").notNull().default(0),
+  currentMemberUrn: text("current_member_urn"),
+  error: text("error"),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
 export const usersRelations = relations(users, ({ one, many }) => ({
   linkedinAccounts: many(linkedinAccounts),
   monitoredPosts: many(monitoredPosts),
@@ -396,6 +444,9 @@ export const insertProfileClassificationSchema = createInsertSchema(profileClass
 export const insertContentSnapshotSchema = createInsertSchema(contentSnapshots).omit({ id: true, fetchedAt: true });
 export const insertTopicMetricSchema = createInsertSchema(topicMetrics).omit({ id: true, lastCalculatedAt: true });
 export const insertAgentRunSchema = createInsertSchema(agentRuns).omit({ id: true, startedAt: true });
+export const insertConnectionCommentSchema = createInsertSchema(connectionComments).omit({ id: true, fetchedAt: true });
+export const insertConnectionEngagementPatternSchema = createInsertSchema(connectionEngagementPatterns).omit({ id: true, lastAnalyzedAt: true });
+export const insertEngagementAnalysisRunSchema = createInsertSchema(engagementAnalysisRuns).omit({ id: true, startedAt: true });
 
 export type InsertSidekickTopic = z.infer<typeof insertSidekickTopicSchema>;
 export type SidekickTopic = typeof sidekickTopics.$inferSelect;
@@ -413,3 +464,9 @@ export type InsertTopicMetric = z.infer<typeof insertTopicMetricSchema>;
 export type TopicMetric = typeof topicMetrics.$inferSelect;
 export type InsertAgentRun = z.infer<typeof insertAgentRunSchema>;
 export type AgentRun = typeof agentRuns.$inferSelect;
+export type InsertConnectionComment = z.infer<typeof insertConnectionCommentSchema>;
+export type ConnectionComment = typeof connectionComments.$inferSelect;
+export type InsertConnectionEngagementPattern = z.infer<typeof insertConnectionEngagementPatternSchema>;
+export type ConnectionEngagementPattern = typeof connectionEngagementPatterns.$inferSelect;
+export type InsertEngagementAnalysisRun = z.infer<typeof insertEngagementAnalysisRunSchema>;
+export type EngagementAnalysisRun = typeof engagementAnalysisRuns.$inferSelect;

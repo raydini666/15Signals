@@ -22,6 +22,7 @@ import {
   getLinkedInCompanyProfile
 } from "./unipile";
 import { runFullSync, getSyncStatus, syncConnections, syncFollowers } from "./linkedin-sync";
+import { startEngagementAnalysis, getAnalysisProgress } from "./engagement-analysis";
 import { 
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
@@ -910,6 +911,86 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       await storage.deletePostExample(id);
       res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Engagement Analysis Routes
+  app.post("/api/engagement/analyze", async (req, res) => {
+    try {
+      const { linkedinAccountId, unipileAccountId, batchSize } = req.body;
+      
+      if (!linkedinAccountId || !unipileAccountId) {
+        return res.status(400).json({ error: "linkedinAccountId and unipileAccountId required" });
+      }
+
+      const progress = await startEngagementAnalysis(
+        linkedinAccountId,
+        unipileAccountId,
+        batchSize || 20
+      );
+      
+      res.json(progress);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/engagement/progress/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const progress = getAnalysisProgress(linkedinAccountId);
+      res.json(progress || { status: "idle", totalConnections: 0, processedConnections: 0, failedConnections: 0 });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/engagement/patterns/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const patterns = await storage.getEngagementPatterns(linkedinAccountId, limit);
+      res.json(patterns);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/engagement/pattern/:linkedinAccountId/:memberUrn", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const memberUrn = decodeURIComponent(req.params.memberUrn);
+      
+      const pattern = await storage.getEngagementPattern(linkedinAccountId, memberUrn);
+      if (!pattern) {
+        return res.status(404).json({ error: "Pattern not found" });
+      }
+      res.json(pattern);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/engagement/comments/:linkedinAccountId/:memberUrn", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const memberUrn = decodeURIComponent(req.params.memberUrn);
+      
+      const comments = await storage.getConnectionComments(linkedinAccountId, memberUrn);
+      res.json(comments);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/engagement/latest-run/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const run = await storage.getLatestAnalysisRun(linkedinAccountId);
+      res.json(run || null);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

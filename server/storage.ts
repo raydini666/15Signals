@@ -17,6 +17,9 @@ import {
   contentSnapshots,
   topicMetrics,
   agentRuns,
+  connectionComments,
+  connectionEngagementPatterns,
+  engagementAnalysisRuns,
   type User,
   type InsertUser,
   type LinkedinAccount,
@@ -53,6 +56,12 @@ import {
   type InsertTopicMetric,
   type AgentRun,
   type InsertAgentRun,
+  type ConnectionComment,
+  type InsertConnectionComment,
+  type ConnectionEngagementPattern,
+  type InsertConnectionEngagementPattern,
+  type EngagementAnalysisRun,
+  type InsertEngagementAnalysisRun,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -125,6 +134,21 @@ export interface IStorage {
   getPostExamplesByUserId(userId: number): Promise<SidekickPostExample[]>;
   createPostExample(example: InsertSidekickPostExample): Promise<SidekickPostExample>;
   deletePostExample(id: number): Promise<void>;
+
+  // Connection Comments
+  getConnectionComments(linkedinAccountId: number, memberUrn: string): Promise<ConnectionComment[]>;
+  upsertConnectionComments(comments: InsertConnectionComment[]): Promise<void>;
+  getConnectionsWithComments(linkedinAccountId: number): Promise<string[]>;
+
+  // Engagement Patterns
+  getEngagementPattern(linkedinAccountId: number, memberUrn: string): Promise<ConnectionEngagementPattern | undefined>;
+  getEngagementPatterns(linkedinAccountId: number, limit?: number): Promise<ConnectionEngagementPattern[]>;
+  upsertEngagementPattern(pattern: InsertConnectionEngagementPattern): Promise<ConnectionEngagementPattern>;
+
+  // Engagement Analysis Runs
+  getLatestAnalysisRun(linkedinAccountId: number): Promise<EngagementAnalysisRun | undefined>;
+  createAnalysisRun(run: InsertEngagementAnalysisRun): Promise<EngagementAnalysisRun>;
+  updateAnalysisRun(id: number, updates: Partial<EngagementAnalysisRun>): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -517,6 +541,111 @@ export class DatabaseStorage implements IStorage {
 
   async deletePostExample(id: number): Promise<void> {
     await db.delete(sidekickPostExamples).where(eq(sidekickPostExamples.id, id));
+  }
+
+  // Connection Comments
+  async getConnectionComments(linkedinAccountId: number, memberUrn: string): Promise<ConnectionComment[]> {
+    return await db
+      .select()
+      .from(connectionComments)
+      .where(and(
+        eq(connectionComments.linkedinAccountId, linkedinAccountId),
+        eq(connectionComments.memberUrn, memberUrn)
+      ))
+      .orderBy(desc(connectionComments.commentedAt));
+  }
+
+  async upsertConnectionComments(comments: InsertConnectionComment[]): Promise<void> {
+    if (comments.length === 0) return;
+    
+    for (const comment of comments) {
+      await db
+        .insert(connectionComments)
+        .values(comment)
+        .onConflictDoUpdate({
+          target: [connectionComments.linkedinAccountId, connectionComments.memberUrn, connectionComments.commentId],
+          set: {
+            postContent: comment.postContent,
+            postAuthorName: comment.postAuthorName,
+            commentText: comment.commentText,
+            fetchedAt: new Date(),
+          },
+        });
+    }
+  }
+
+  async getConnectionsWithComments(linkedinAccountId: number): Promise<string[]> {
+    const result = await db
+      .selectDistinct({ memberUrn: connectionComments.memberUrn })
+      .from(connectionComments)
+      .where(eq(connectionComments.linkedinAccountId, linkedinAccountId));
+    return result.map(r => r.memberUrn);
+  }
+
+  // Engagement Patterns
+  async getEngagementPattern(linkedinAccountId: number, memberUrn: string): Promise<ConnectionEngagementPattern | undefined> {
+    const [pattern] = await db
+      .select()
+      .from(connectionEngagementPatterns)
+      .where(and(
+        eq(connectionEngagementPatterns.linkedinAccountId, linkedinAccountId),
+        eq(connectionEngagementPatterns.memberUrn, memberUrn)
+      ));
+    return pattern || undefined;
+  }
+
+  async getEngagementPatterns(linkedinAccountId: number, limit: number = 50): Promise<ConnectionEngagementPattern[]> {
+    return await db
+      .select()
+      .from(connectionEngagementPatterns)
+      .where(eq(connectionEngagementPatterns.linkedinAccountId, linkedinAccountId))
+      .orderBy(desc(connectionEngagementPatterns.engagementScore))
+      .limit(limit);
+  }
+
+  async upsertEngagementPattern(pattern: InsertConnectionEngagementPattern): Promise<ConnectionEngagementPattern> {
+    const [result] = await db
+      .insert(connectionEngagementPatterns)
+      .values(pattern)
+      .onConflictDoUpdate({
+        target: [connectionEngagementPatterns.linkedinAccountId, connectionEngagementPatterns.memberUrn],
+        set: {
+          topics: pattern.topics,
+          industries: pattern.industries,
+          contentTypes: pattern.contentTypes,
+          engagementFrequency: pattern.engagementFrequency,
+          avgCommentLength: pattern.avgCommentLength,
+          commentCount: pattern.commentCount,
+          engagementScore: pattern.engagementScore,
+          summary: pattern.summary,
+          lastAnalyzedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  // Engagement Analysis Runs
+  async getLatestAnalysisRun(linkedinAccountId: number): Promise<EngagementAnalysisRun | undefined> {
+    const [run] = await db
+      .select()
+      .from(engagementAnalysisRuns)
+      .where(eq(engagementAnalysisRuns.linkedinAccountId, linkedinAccountId))
+      .orderBy(desc(engagementAnalysisRuns.startedAt))
+      .limit(1);
+    return run || undefined;
+  }
+
+  async createAnalysisRun(run: InsertEngagementAnalysisRun): Promise<EngagementAnalysisRun> {
+    const [newRun] = await db.insert(engagementAnalysisRuns).values(run).returning();
+    return newRun;
+  }
+
+  async updateAnalysisRun(id: number, updates: Partial<EngagementAnalysisRun>): Promise<void> {
+    await db
+      .update(engagementAnalysisRuns)
+      .set(updates)
+      .where(eq(engagementAnalysisRuns.id, id));
   }
 }
 

@@ -16,6 +16,7 @@ import PodPage from "@/pages/pod";
 import MyPostsPage from "@/pages/my-posts";
 import ConnectionsPage from "@/pages/connections";
 import AnalyticsPage from "@/pages/analytics";
+import EngagementAnalysisPage from "@/pages/engagement-analysis";
 
 function Router() {
   return (
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/my-posts" component={MyPostsPage} />
       <Route path="/connections" component={ConnectionsPage} />
       <Route path="/analytics" component={AnalyticsPage} />
+      <Route path="/engagement-analysis" component={EngagementAnalysisPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
       {/* Default redirect to setup for the prototype flow */}
