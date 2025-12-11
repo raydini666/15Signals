@@ -418,5 +418,66 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/linkedin/sync-accounts/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const unipileAccounts = await listLinkedinAccounts();
+      const existingAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const existingUnipileIds = existingAccounts.map(a => a.unipileAccountId);
+      
+      const userAccountsFromUnipile = unipileAccounts.filter((account: any) => {
+        const accountName = account.name || '';
+        return accountName === userId.toString() || accountName === String(userId);
+      });
+      
+      const newAccounts = [];
+      
+      for (const account of userAccountsFromUnipile) {
+        if (!existingUnipileIds.includes(account.id)) {
+          try {
+            const profile = await getOwnLinkedInProfile(account.id);
+            
+            const newAccount = await storage.createLinkedinAccount({
+              userId,
+              unipileAccountId: account.id,
+              linkedinUsername: profile?.public_identifier || profile?.first_name || 'linkedin_user',
+              profileUrl: profile?.linkedin_url || null,
+              avatar: profile?.profile_picture_url || null,
+              status: account.connection_params?.status || 'OK',
+            });
+            
+            newAccounts.push(newAccount);
+          } catch (profileError: any) {
+            const newAccount = await storage.createLinkedinAccount({
+              userId,
+              unipileAccountId: account.id,
+              linkedinUsername: 'linkedin_user',
+              status: account.connection_params?.status || 'OK',
+            });
+            newAccounts.push(newAccount);
+          }
+        }
+      }
+
+      const allAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      
+      res.json({ 
+        synced: true, 
+        newAccountsCount: newAccounts.length,
+        totalAccounts: allAccounts.length,
+        accounts: allAccounts
+      });
+    } catch (error: any) {
+      console.error('Sync accounts error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

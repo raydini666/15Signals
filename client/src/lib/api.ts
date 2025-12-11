@@ -187,6 +187,15 @@ export const api = {
       if (!res.ok) throw new Error('Failed to fetch profile');
       return res.json();
     },
+
+    syncAccounts: async (userId: number): Promise<SyncAccountsResponse> => {
+      const res = await fetch(`${API_BASE}/linkedin/sync-accounts/${userId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) throw new Error('Failed to sync accounts');
+      return res.json();
+    },
   },
 
   posts: {
@@ -311,4 +320,11 @@ export interface LinkedInProfile {
   public_identifier?: string;
   connections_count?: number;
   follower_count?: number;
+}
+
+export interface SyncAccountsResponse {
+  synced: boolean;
+  newAccountsCount: number;
+  totalAccounts: number;
+  accounts: LinkedinAccount[];
 }

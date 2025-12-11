@@ -17,7 +17,8 @@ import {
   LinkedinLogo, 
   ArrowSquareOut,
   Trash,
-  Warning
+  Warning,
+  ArrowsClockwise
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -54,6 +55,24 @@ export default function SettingsPage() {
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to disconnect account");
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: () => api.linkedin.syncAccounts(DEMO_USER_ID),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['linkedin-accounts'] });
+      if (data.newAccountsCount > 0) {
+        toast.success(`Found and imported ${data.newAccountsCount} LinkedIn account(s)!`);
+        setIsConnecting(false);
+      } else if (data.totalAccounts > 0) {
+        toast.info("Your accounts are already synced.");
+      } else {
+        toast.info("No connected accounts found. Complete the LinkedIn authorization first.");
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to sync accounts");
     },
   });
 
@@ -207,11 +226,48 @@ export default function SettingsPage() {
               )}
 
               {isConnecting && !hasConnectedAccount && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
-                  <Warning weight="fill" className="h-4 w-4" />
-                  <span className="text-sm">
-                    Complete the LinkedIn authorization in the new tab. This page will update automatically.
-                  </span>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                  <div className="flex items-center gap-2">
+                    <Warning weight="fill" className="h-4 w-4" />
+                    <span className="text-sm">
+                      Complete the LinkedIn authorization in the new tab, then click Sync.
+                    </span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => syncMutation.mutate()}
+                    disabled={syncMutation.isPending}
+                    className="gap-2 border-amber-300 hover:bg-amber-100"
+                    data-testid="button-sync-accounts"
+                  >
+                    {syncMutation.isPending ? (
+                      <Spinner className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ArrowsClockwise className="h-4 w-4" />
+                    )}
+                    Sync Accounts
+                  </Button>
+                </div>
+              )}
+
+              {!hasConnectedAccount && !isConnecting && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => syncMutation.mutate()}
+                    disabled={syncMutation.isPending}
+                    className="gap-2 text-muted-foreground"
+                    data-testid="button-manual-sync"
+                  >
+                    {syncMutation.isPending ? (
+                      <Spinner className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ArrowsClockwise className="h-4 w-4" />
+                    )}
+                    Already authorized? Click to sync
+                  </Button>
                 </div>
               )}
             </CardContent>
