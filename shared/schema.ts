@@ -144,10 +144,137 @@ export const linkedinSyncState = pgTable("linkedin_sync_state", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// AI Sidekick - Training & Classification Tables
+
+// Training topics - What topics/themes the user cares about
+export const sidekickTopics = pgTable("sidekick_topics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  description: text("description"),
+  priority: integer("priority").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Profile criteria - What makes someone a good fit
+export const sidekickProfileCriteria = pgTable("sidekick_profile_criteria", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  titleKeywords: text("title_keywords").array().notNull().default(sql`'{}'::text[]`),
+  industryKeywords: text("industry_keywords").array().notNull().default(sql`'{}'::text[]`),
+  companyKeywords: text("company_keywords").array().notNull().default(sql`'{}'::text[]`),
+  headlineKeywords: text("headline_keywords").array().notNull().default(sql`'{}'::text[]`),
+  excludeKeywords: text("exclude_keywords").array().notNull().default(sql`'{}'::text[]`),
+  weight: integer("weight").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Example profiles - Positive/negative training samples
+export const sidekickProfileExamples = pgTable("sidekick_profile_examples", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn"),
+  name: text("name").notNull(),
+  headline: text("headline"),
+  isPositive: boolean("is_positive").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Example posts - Positive/negative content training samples
+export const sidekickPostExamples = pgTable("sidekick_post_examples", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  postUrl: text("post_url"),
+  content: text("content").notNull(),
+  authorName: text("author_name"),
+  isPositive: boolean("is_positive").notNull(),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Profile classifications - AI analysis results for each profile
+export const profileClassifications = pgTable("profile_classifications", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  fitScore: integer("fit_score").notNull().default(0),
+  opportunityScore: integer("opportunity_score").notNull().default(0),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  rationale: text("rationale"),
+  suggestedActions: text("suggested_actions").array().notNull().default(sql`'{}'::text[]`),
+  isManualOverride: boolean("is_manual_override").notNull().default(false),
+  classifiedAt: timestamp("classified_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("profile_classifications_account_member_idx").on(table.linkedinAccountId, table.memberUrn),
+]);
+
+// Content snapshots - Posts from connections for analysis
+export const contentSnapshots = pgTable("content_snapshots", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  postId: text("post_id").notNull(),
+  postUrl: text("post_url"),
+  content: text("content").notNull(),
+  likes: integer("likes").notNull().default(0),
+  comments: integer("comments").notNull().default(0),
+  shares: integer("shares").notNull().default(0),
+  postedAt: timestamp("posted_at"),
+  topics: text("topics").array().notNull().default(sql`'{}'::text[]`),
+  relevanceScore: integer("relevance_score"),
+  isOpportunity: boolean("is_opportunity").notNull().default(false),
+  opportunityReason: text("opportunity_reason"),
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("content_snapshots_post_idx").on(table.linkedinAccountId, table.postId),
+]);
+
+// Topic metrics - Trending topic tracking
+export const topicMetrics = pgTable("topic_metrics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  topicName: text("topic_name").notNull(),
+  postCount7d: integer("post_count_7d").notNull().default(0),
+  postCount30d: integer("post_count_30d").notNull().default(0),
+  engagementTotal7d: integer("engagement_total_7d").notNull().default(0),
+  engagementTotal30d: integer("engagement_total_30d").notNull().default(0),
+  trendDirection: text("trend_direction").notNull().default("stable"),
+  isEmerging: boolean("is_emerging").notNull().default(false),
+  lastCalculatedAt: timestamp("last_calculated_at").defaultNow().notNull(),
+});
+
+// AI agent runs - Audit trail for AI operations
+export const agentRuns = pgTable("agent_runs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  runType: text("run_type").notNull(),
+  itemsProcessed: integer("items_processed").notNull().default(0),
+  tokensUsed: integer("tokens_used").notNull().default(0),
+  modelUsed: text("model_used"),
+  status: text("status").notNull().default("pending"),
+  error: text("error"),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
 export const usersRelations = relations(users, ({ one, many }) => ({
   linkedinAccounts: many(linkedinAccounts),
   monitoredPosts: many(monitoredPosts),
   performance: one(userPerformance),
+  sidekickTopics: many(sidekickTopics),
+  sidekickProfileCriteria: many(sidekickProfileCriteria),
+  sidekickProfileExamples: many(sidekickProfileExamples),
+  sidekickPostExamples: many(sidekickPostExamples),
+  topicMetrics: many(topicMetrics),
+  agentRuns: many(agentRuns),
 }));
 
 export const linkedinAccountsRelations = relations(linkedinAccounts, ({ one, many }) => ({
@@ -259,3 +386,30 @@ export type InsertLinkedinFollower = z.infer<typeof insertLinkedinFollowerSchema
 export type LinkedinFollower = typeof linkedinFollowers.$inferSelect;
 export type InsertLinkedinSyncState = z.infer<typeof insertLinkedinSyncStateSchema>;
 export type LinkedinSyncState = typeof linkedinSyncState.$inferSelect;
+
+// AI Sidekick schemas and types
+export const insertSidekickTopicSchema = createInsertSchema(sidekickTopics).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSidekickProfileCriteriaSchema = createInsertSchema(sidekickProfileCriteria).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSidekickProfileExampleSchema = createInsertSchema(sidekickProfileExamples).omit({ id: true, createdAt: true });
+export const insertSidekickPostExampleSchema = createInsertSchema(sidekickPostExamples).omit({ id: true, createdAt: true });
+export const insertProfileClassificationSchema = createInsertSchema(profileClassifications).omit({ id: true, classifiedAt: true, updatedAt: true });
+export const insertContentSnapshotSchema = createInsertSchema(contentSnapshots).omit({ id: true, fetchedAt: true });
+export const insertTopicMetricSchema = createInsertSchema(topicMetrics).omit({ id: true, lastCalculatedAt: true });
+export const insertAgentRunSchema = createInsertSchema(agentRuns).omit({ id: true, startedAt: true });
+
+export type InsertSidekickTopic = z.infer<typeof insertSidekickTopicSchema>;
+export type SidekickTopic = typeof sidekickTopics.$inferSelect;
+export type InsertSidekickProfileCriteria = z.infer<typeof insertSidekickProfileCriteriaSchema>;
+export type SidekickProfileCriteria = typeof sidekickProfileCriteria.$inferSelect;
+export type InsertSidekickProfileExample = z.infer<typeof insertSidekickProfileExampleSchema>;
+export type SidekickProfileExample = typeof sidekickProfileExamples.$inferSelect;
+export type InsertSidekickPostExample = z.infer<typeof insertSidekickPostExampleSchema>;
+export type SidekickPostExample = typeof sidekickPostExamples.$inferSelect;
+export type InsertProfileClassification = z.infer<typeof insertProfileClassificationSchema>;
+export type ProfileClassification = typeof profileClassifications.$inferSelect;
+export type InsertContentSnapshot = z.infer<typeof insertContentSnapshotSchema>;
+export type ContentSnapshot = typeof contentSnapshots.$inferSelect;
+export type InsertTopicMetric = z.infer<typeof insertTopicMetricSchema>;
+export type TopicMetric = typeof topicMetrics.$inferSelect;
+export type InsertAgentRun = z.infer<typeof insertAgentRunSchema>;
+export type AgentRun = typeof agentRuns.$inferSelect;
