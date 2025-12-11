@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, api } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -235,6 +235,101 @@ function QuoraPostCard({ post }: { post: QuoraPost }) {
   );
 }
 
+function RedditPostCard({ post }: { post: RedditPost }) {
+  const title = post.title || '';
+  const body = post.selftext || '';
+  const truncatedTitle = title.length > 150 ? title.substring(0, 150) + '...' : title;
+  const truncatedBody = body.length > 200 ? body.substring(0, 200) + '...' : body;
+  
+  return (
+    <Card 
+      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-red-500 cursor-pointer group flex flex-col h-full"
+      data-testid={`card-reddit-${post.id}`}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start mb-2">
+          <Badge variant="outline" className="bg-red-100 text-red-700 border-red-200 font-semibold">
+            r/{post.subreddit || 'reddit'}
+          </Badge>
+          <span className="text-xs text-muted-foreground">{formatTimeAgo(post.created_utc)}</span>
+        </div>
+        {post.matchedTopics && post.matchedTopics.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {post.matchedTopics.map((topic, i) => (
+              <Badge key={i} variant="secondary" className="text-xs bg-red-500/10 text-red-700">
+                <Target className="w-3 h-3 mr-1" />
+                {topic}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </CardHeader>
+      
+      <CardContent className="pb-4 flex-1">
+        <p className="text-sm font-medium leading-relaxed text-foreground mb-2">
+          {truncatedTitle}
+        </p>
+        {truncatedBody && (
+          <p className="text-xs text-muted-foreground">
+            {truncatedBody}
+          </p>
+        )}
+        {post.matchedKeywords && post.matchedKeywords.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-3">
+            {post.matchedKeywords.slice(0, 4).map((kw, i) => (
+              <Badge key={i} variant="outline" className="text-xs">
+                {kw}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="bg-muted/30 py-3 flex justify-between items-center border-t mt-auto">
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <ThumbsUp className="w-3 h-3" />
+            {post.score || 0}
+          </span>
+          <span className="flex items-center gap-1">
+            <MessageSquare className="w-3 h-3" /> 
+            {post.num_comments || 0}
+          </span>
+          <span className="flex items-center gap-1 text-red-600 font-medium">
+            <Sparkles className="w-3 h-3" />
+            {post.relevanceScore || 0}
+          </span>
+        </div>
+        
+        <div className="flex gap-2">
+          {post.url && (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="h-8 px-2"
+              asChild
+              data-testid={`button-view-reddit-${post.id}`}
+            >
+              <a href={post.url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </Button>
+          )}
+          <Button 
+            size="sm" 
+            variant="ghost" 
+            className="hover:text-red-600 hover:bg-red-50 h-8 px-2"
+            data-testid={`button-comment-reddit-${post.id}`}
+          >
+            Comment
+            <MessageCircle className="ml-2 h-3 w-3" />
+          </Button>
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
+
 function EmptyTopicsState() {
   return (
     <Card className="border-dashed">
@@ -335,19 +430,33 @@ export default function EngagePage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Quora search - uses submitted topic if available
   const { 
     data: quoraData, 
     isLoading: loadingQuora,
     refetch: refetchQuora,
     isRefetching: isRefetchingQuora,
   } = useQuery({
-    queryKey: ['discover-quora', DEMO_USER_ID],
-    queryFn: () => discoveryApi.getQuoraPosts(DEMO_USER_ID, 20),
+    queryKey: ['discover-quora', DEMO_USER_ID, submittedTopic],
+    queryFn: () => discoveryApi.getQuoraPosts(DEMO_USER_ID, 20, submittedTopic || undefined),
     enabled: activeTab === 'quora',
     staleTime: 10 * 60 * 1000,
   });
 
-  // Custom topic search
+  // Reddit search - uses submitted topic if available
+  const { 
+    data: redditData, 
+    isLoading: loadingReddit,
+    refetch: refetchReddit,
+    isRefetching: isRefetchingReddit,
+  } = useQuery({
+    queryKey: ['discover-reddit', DEMO_USER_ID, submittedTopic],
+    queryFn: () => discoveryApi.getRedditPosts(DEMO_USER_ID, 20, submittedTopic || undefined),
+    enabled: activeTab === 'reddit',
+    staleTime: 10 * 60 * 1000,
+  });
+
+  // LinkedIn topic search
   const { 
     data: topicSearchData, 
     isLoading: loadingTopicSearch,
@@ -355,7 +464,7 @@ export default function EngagePage() {
   } = useQuery({
     queryKey: ['discover-search', DEMO_USER_ID, submittedTopic],
     queryFn: () => discoveryApi.searchByTopic(DEMO_USER_ID, submittedTopic, 50),
-    enabled: !!connectedAccount && !!submittedTopic,
+    enabled: !!connectedAccount && !!submittedTopic && activeTab === 'topics',
     staleTime: 5 * 60 * 1000,
   });
 
@@ -365,9 +474,11 @@ export default function EngagePage() {
     : (discoveryData?.items || []);
   const feedPosts = feedData?.items || [];
   const quoraPosts = quoraData?.items || [];
+  const redditPosts = redditData?.items || [];
   const topics = discoveryData?.topics || [];
-  const hasNoTopics = discoveryData?.message?.includes('No active topics');
-  const hasNoQuoraTopics = quoraData?.message?.includes('No active topics');
+  const hasNoTopics = !submittedTopic && discoveryData?.message?.includes('No active topics');
+  const hasNoQuoraTopics = !submittedTopic && quoraData?.message?.includes('No active topics');
+  const hasNoRedditTopics = !submittedTopic && redditData?.message?.includes('No active topics');
   const isSearching = loadingTopicSearch || isFetchingTopicSearch;
 
   const handleRefresh = () => {
@@ -375,6 +486,8 @@ export default function EngagePage() {
       refetchDiscovery();
     } else if (activeTab === 'quora') {
       refetchQuora();
+    } else if (activeTab === 'reddit') {
+      refetchReddit();
     } else {
       refetchFeed();
     }
@@ -494,8 +607,9 @@ export default function EngagePage() {
               <MessageSquare className="w-4 h-4 mr-2" />
               Quora ({quoraPosts.length})
             </TabsTrigger>
-            <TabsTrigger value="feed" data-testid="tab-feed">
-              All Feed ({feedPosts.length})
+            <TabsTrigger value="reddit" data-testid="tab-reddit" className="text-red-500">
+              <MessageCircle className="w-4 h-4 mr-2" />
+              Reddit ({redditPosts.length})
             </TabsTrigger>
           </TabsList>
 
@@ -581,25 +695,39 @@ export default function EngagePage() {
             )}
           </TabsContent>
 
-          <TabsContent value="feed" className="space-y-6">
-            {loadingFeed ? (
+          <TabsContent value="reddit" className="space-y-6">
+            {loadingReddit || isRefetchingReddit ? (
               <LoadingState />
-            ) : feedPosts.length === 0 ? (
+            ) : hasNoRedditTopics ? (
+              <EmptyTopicsState />
+            ) : redditPosts.length === 0 ? (
               <Card className="border-dashed">
                 <CardContent className="py-12 text-center">
-                  <AlertCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Feed Posts</h3>
-                  <p className="text-muted-foreground">
-                    Could not load your LinkedIn feed. Try refreshing.
+                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Reddit Posts Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    {submittedTopic 
+                      ? `We searched Reddit but didn't find posts matching "${submittedTopic}".`
+                      : "Enter a topic above to search Reddit for relevant posts."}
                   </p>
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {feedPosts.map((post) => (
-                  <PostCard key={post.id} post={{...post, matchedTopics: [], matchedKeywords: [], relevanceScore: 0}} />
-                ))}
-              </div>
+              <>
+                <div className="text-sm text-muted-foreground">
+                  Found {redditPosts.length} Reddit posts matching your topic
+                  {redditData?.searchQuery && (
+                    <span className="ml-2 text-xs">
+                      (searched: "{redditData.searchQuery}")
+                    </span>
+                  )}
+                </div>
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {redditPosts.map((post) => (
+                    <RedditPostCard key={post.id} post={post} />
+                  ))}
+                </div>
+              </>
             )}
           </TabsContent>
         </Tabs>

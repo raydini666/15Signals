@@ -40,6 +40,17 @@ Core features include:
   - Relevance scoring based on keyword matches and engagement metrics
   - Quora tab added to Engage page with orange-themed cards
   - Requires APIFY_API_TOKEN secret
+- **Reddit Content Discovery**: Find Reddit posts matching your topics
+  - API endpoint: GET /api/discover/reddit/:userId - searches Reddit via Apify actor
+  - Uses trudax/reddit-scraper-lite actor
+  - Relevance scoring based on keyword matches and engagement (score, comments)
+  - Reddit tab added to Engage page with red-themed cards
+  - Requires APIFY_API_TOKEN secret
+- **Multi-Platform Topic Search**: Search for any topic across LinkedIn, Quora, AND Reddit
+  - Topic input field on Engage page to search by custom topics
+  - All three platforms support ad-hoc topic search (not just saved Sidekick topics)
+  - LinkedIn uses Unipile search API (/api/v1/search/posts)
+  - Quora and Reddit use respective Apify scrapers with topic as search query
 - **AI Sidekick Training System**: New feature for training AI to identify engagement opportunities
   - Database tables: sidekick_topics, sidekick_profile_criteria, sidekick_profile_examples, sidekick_post_examples
   - Classification tables: profile_classifications, content_snapshots, topic_metrics, agent_runs

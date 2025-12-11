@@ -318,27 +318,46 @@ export async function getLinkedInConnections(accountId: string, limit: number = 
 }
 
 export async function getLinkedInFeed(accountId: string, limit: number = 20): Promise<any> {
+  // This function is deprecated - use searchLinkedInPosts instead
+  // Returns empty items to prevent errors in existing code
+  console.warn('getLinkedInFeed is deprecated. Use searchLinkedInPosts for topic-based discovery.');
+  return { items: [] };
+}
+
+// Search LinkedIn posts by keyword/topic
+export async function searchLinkedInPosts(accountId: string, query: string, limit: number = 20): Promise<any> {
   if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
     throw new Error('Unipile client not initialized.');
   }
 
   try {
-    const response = await fetch(`${UNIPILE_DSN}/api/v1/posts?account_id=${accountId}&limit=${limit}`, {
-      method: 'GET',
+    // Use Unipile's LinkedIn search API to find posts by keyword
+    const searchUrl = `${UNIPILE_DSN}/api/v1/linkedin/search`;
+    
+    const response = await fetch(searchUrl, {
+      method: 'POST',
       headers: {
         'X-API-KEY': UNIPILE_API_KEY,
         'Accept': 'application/json',
+        'Content-Type': 'application/json',
       },
+      body: JSON.stringify({
+        account_id: accountId,
+        api: 'classic',
+        category: 'posts',
+        query: query,
+        limit: limit,
+      }),
     });
 
     if (!response.ok) {
       const errorData = await response.text();
-      throw new Error(`API error: ${response.status} - ${errorData}`);
+      throw new Error(`Search API error: ${response.status} - ${errorData}`);
     }
 
     return response.json();
   } catch (error: any) {
-    throw new Error(`Failed to fetch LinkedIn feed: ${error.message}`);
+    throw new Error(`Failed to search LinkedIn posts: ${error.message}`);
   }
 }
 

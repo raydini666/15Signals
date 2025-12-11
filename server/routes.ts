@@ -14,6 +14,7 @@ import {
   getMyLinkedInPosts,
   getLinkedInConnections,
   getLinkedInFeed,
+  searchLinkedInPosts,
   getLinkedInFollowers,
   getLinkedInFollowing,
   getLinkedInUserComments,
@@ -1077,8 +1078,9 @@ export async function registerRoutes(
       }
       
       const allKeywords = activeTopics.flatMap(t => t.keywords || []);
+      const searchQuery = allKeywords.slice(0, 5).join(" OR ");
       
-      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, searchQuery, limit);
       const posts = feedData?.items || [];
       
       const scoredPosts = posts.map((post: any) => {
@@ -1155,7 +1157,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No connected LinkedIn account" });
       }
       
-      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, topic, limit);
       const posts = feedData?.items || [];
       
       // Split topic into keywords for matching
@@ -1207,11 +1209,12 @@ export async function registerRoutes(
     }
   });
 
-  // Get all feed posts (unfiltered) for user
+  // Get all feed posts (requires topic search now)
   app.get("/api/discover/feed/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 30;
+      const topic = (req.query.topic as string || '').trim();
       
       const accounts = await storage.getLinkedinAccountsByUserId(userId);
       const connectedAccount = accounts.find(a => a.status === 'OK');
@@ -1220,13 +1223,24 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No connected LinkedIn account" });
       }
       
-      const feedData = await getLinkedInFeed(connectedAccount.unipileAccountId, limit);
+      if (!topic) {
+        // No topic provided - return empty with message
+        return res.json({ 
+          items: [], 
+          message: "Enter a topic to search LinkedIn posts" 
+        });
+      }
+      
+      const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, topic, limit);
       const posts = (feedData?.items || []).map((post: any) => ({
         ...post,
         platform: 'LinkedIn',
+        matchedTopics: [topic],
+        matchedKeywords: [],
+        relevanceScore: (post.reaction_counter || 0) + (post.comment_counter || 0),
       }));
       
-      res.json({ items: posts });
+      res.json({ items: posts, searchTopic: topic });
     } catch (error: any) {
       console.error("Error fetching feed:", error);
       res.status(500).json({ error: error.message });
