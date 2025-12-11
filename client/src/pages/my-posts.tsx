@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, LinkedinAccount, LinkedInPost } from "@/lib/api";
+import { api, LinkedInPost } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
   LinkedinLogo,
   Spinner,
@@ -15,7 +16,10 @@ import {
   ShareNetwork,
   ArrowSquareOut,
   ChartLineUp,
-  Eye
+  Eye,
+  CaretDown,
+  CaretUp,
+  UserCircle
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +45,103 @@ function getEngagementRate(post: LinkedInPost): number {
   const comments = post.comments_count || 0;
   const shares = post.shares_count || 0;
   return likes + comments * 2 + shares * 3;
+}
+
+interface PostCommentsProps {
+  postId: string;
+  unipileAccountId: string;
+  commentsCount: number;
+}
+
+function PostComments({ postId, unipileAccountId, commentsCount }: PostCommentsProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const { data: commentsData, isLoading, error } = useQuery({
+    queryKey: ['post-comments', postId],
+    queryFn: () => api.linkedin.getPostComments(DEMO_USER_ID, unipileAccountId, postId),
+    enabled: isOpen && !!postId && !!unipileAccountId,
+  });
+
+  const comments = commentsData?.items || [];
+
+  if (commentsCount === 0) {
+    return null;
+  }
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleTrigger asChild>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="w-full justify-between mt-2 text-muted-foreground hover:text-foreground"
+          data-testid={`button-toggle-comments-${postId}`}
+        >
+          <span className="flex items-center gap-2">
+            <ChatCircle className="h-4 w-4" />
+            View {commentsCount} comment{commentsCount !== 1 ? 's' : ''}
+          </span>
+          {isOpen ? <CaretUp className="h-4 w-4" /> : <CaretDown className="h-4 w-4" />}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="mt-3 space-y-3 border-t pt-3">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-4">
+              <Spinner className="h-5 w-5 animate-spin text-muted-foreground" />
+            </div>
+          ) : error ? (
+            <div className="text-center py-4 text-sm text-muted-foreground">
+              Unable to load comments
+            </div>
+          ) : comments.length === 0 ? (
+            <div className="text-center py-4 text-sm text-muted-foreground">
+              No comments found
+            </div>
+          ) : (
+            comments.map((comment: any, idx: number) => (
+              <div 
+                key={comment.id || idx} 
+                className="flex gap-3 p-3 bg-muted/50 rounded-lg"
+                data-testid={`comment-${postId}-${idx}`}
+              >
+                {comment.author?.profile_picture_url || comment.author_profile_picture ? (
+                  <img 
+                    src={comment.author?.profile_picture_url || comment.author_profile_picture}
+                    alt={comment.author?.name || comment.author_name || 'Commenter'}
+                    className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                    <UserCircle className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-sm">
+                      {comment.author?.name || comment.author_name || 'Unknown'}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatTimeAgo(comment.created_at)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground/80 mt-1 whitespace-pre-wrap">
+                    {comment.text || comment.content || 'No content'}
+                  </p>
+                  {(comment.likes_count > 0) && (
+                    <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                      <ThumbsUp className="h-3 w-3" />
+                      <span>{comment.likes_count}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 export default function MyPostsPage() {
@@ -278,6 +379,14 @@ export default function MyPostsPage() {
                           {getEngagementRate(post)} engagement score
                         </Badge>
                       </div>
+                      
+                      {connectedAccount && post.id && (
+                        <PostComments 
+                          postId={post.id} 
+                          unipileAccountId={connectedAccount.unipileAccountId}
+                          commentsCount={post.comments_count || 0}
+                        />
+                      )}
                     </CardContent>
                   </Card>
                 ))}

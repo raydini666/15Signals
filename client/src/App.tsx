@@ -15,6 +15,7 @@ import PerformancePage from "@/pages/performance";
 import PodPage from "@/pages/pod";
 import MyPostsPage from "@/pages/my-posts";
 import ConnectionsPage from "@/pages/connections";
+import AnalyticsPage from "@/pages/analytics";
 
 function Router() {
   return (
@@ -29,6 +30,7 @@ function Router() {
       <Route path="/settings" component={SettingsPage} />
       <Route path="/my-posts" component={MyPostsPage} />
       <Route path="/connections" component={ConnectionsPage} />
+      <Route path="/analytics" component={AnalyticsPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
       {/* Default redirect to setup for the prototype flow */}

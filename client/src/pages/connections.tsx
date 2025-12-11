@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   LinkedinLogo,
   Spinner,
@@ -17,7 +18,10 @@ import {
   Target,
   Check,
   X,
-  Buildings
+  Buildings,
+  Users,
+  UserPlus,
+  Clock
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +64,105 @@ function getICPScore(connection: LinkedInConnection, icpKeywords: typeof DEFAULT
   return Math.min(100, score);
 }
 
+function formatTimeAgo(dateString?: string): string {
+  if (!dateString) return 'Recently';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMins / 60);
+  const diffDays = Math.floor(diffHours / 24);
+  
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString();
+}
+
+interface PersonCardProps {
+  person: LinkedInConnection;
+  idx: number;
+  icpKeywords: typeof DEFAULT_ICP_KEYWORDS;
+  showIcpScore?: boolean;
+}
+
+function PersonCard({ person, idx, icpKeywords, showIcpScore = true }: PersonCardProps) {
+  const icpScore = getICPScore(person, icpKeywords);
+  const isICP = matchesICP(person, icpKeywords);
+  
+  return (
+    <Card 
+      className={cn(
+        "hover:shadow-md transition-all",
+        isICP && showIcpScore && "border-l-4 border-l-green-500"
+      )}
+      data-testid={`card-person-${idx}`}
+    >
+      <CardContent className="pt-6">
+        <div className="flex items-start gap-3">
+          {person.profile_picture_url ? (
+            <img 
+              src={person.profile_picture_url} 
+              alt={`${person.first_name} ${person.last_name}`}
+              className="w-12 h-12 rounded-full object-cover border"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+              <UserCircle className="h-6 w-6 text-muted-foreground" />
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold truncate">
+                {person.first_name || ''} {person.last_name || ''}
+              </h3>
+              {isICP && showIcpScore && (
+                <Badge variant="default" className="bg-green-500 text-white flex-shrink-0">
+                  ICP
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+              {person.headline || 'No headline'}
+            </p>
+            {person.location && (
+              <p className="text-xs text-muted-foreground mt-2">
+                {person.location}
+              </p>
+            )}
+            {showIcpScore && icpScore > 0 && (
+              <div className="mt-3 flex items-center gap-2">
+                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-green-500 rounded-full transition-all"
+                    style={{ width: `${icpScore}%` }}
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground">{icpScore}%</span>
+              </div>
+            )}
+          </div>
+        </div>
+        {person.public_identifier && (
+          <a 
+            href={`https://linkedin.com/in/${person.public_identifier}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block mt-4"
+          >
+            <Button variant="outline" size="sm" className="w-full gap-2">
+              <LinkedinLogo weight="fill" className="h-4 w-4" />
+              View Profile
+            </Button>
+          </a>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function ConnectionsPage() {
+  const [activeTab, setActiveTab] = useState("connections");
   const [searchQuery, setSearchQuery] = useState("");
   const [showICPOnly, setShowICPOnly] = useState(false);
   const [icpKeywords, setIcpKeywords] = useState(DEFAULT_ICP_KEYWORDS);
@@ -75,34 +177,51 @@ export default function ConnectionsPage() {
 
   const connectedAccount = linkedinAccounts.find(acc => acc.status === 'OK');
 
-  const { data: connectionsData, isLoading, error } = useQuery({
+  const { data: connectionsData, isLoading: connectionsLoading, error: connectionsError } = useQuery({
     queryKey: ['linkedin-connections', connectedAccount?.unipileAccountId],
     queryFn: () => api.linkedin.getConnections(DEMO_USER_ID, connectedAccount!.unipileAccountId, 200),
     enabled: !!connectedAccount,
   });
 
+  const { data: followersData, isLoading: followersLoading, error: followersError } = useQuery({
+    queryKey: ['linkedin-followers', connectedAccount?.unipileAccountId],
+    queryFn: () => api.linkedin.getFollowers(DEMO_USER_ID, connectedAccount!.unipileAccountId, 200),
+    enabled: !!connectedAccount,
+  });
+
+  const { data: invitationsData, isLoading: invitationsLoading, error: invitationsError } = useQuery({
+    queryKey: ['linkedin-invitations', connectedAccount?.unipileAccountId],
+    queryFn: () => api.linkedin.getPendingInvitations(DEMO_USER_ID, connectedAccount!.unipileAccountId),
+    enabled: !!connectedAccount,
+  });
+
   const connections = connectionsData?.items || [];
-  
-  const filteredConnections = useMemo(() => {
-    return connections
-      .filter(conn => {
+  const followers = followersData?.items || [];
+  const invitations = invitationsData?.items || [];
+
+  const filterAndSort = (items: LinkedInConnection[]) => {
+    return items
+      .filter(item => {
         if (searchQuery) {
           const query = searchQuery.toLowerCase();
-          const name = `${conn.first_name || ''} ${conn.last_name || ''}`.toLowerCase();
-          const headline = (conn.headline || '').toLowerCase();
-          const company = (conn.company || '').toLowerCase();
+          const name = `${item.first_name || ''} ${item.last_name || ''}`.toLowerCase();
+          const headline = (item.headline || '').toLowerCase();
+          const company = (item.company || '').toLowerCase();
           return name.includes(query) || headline.includes(query) || company.includes(query);
         }
         return true;
       })
-      .filter(conn => {
+      .filter(item => {
         if (showICPOnly) {
-          return matchesICP(conn, icpKeywords);
+          return matchesICP(item, icpKeywords);
         }
         return true;
       })
       .sort((a, b) => getICPScore(b, icpKeywords) - getICPScore(a, icpKeywords));
-  }, [connections, searchQuery, showICPOnly, icpKeywords]);
+  };
+
+  const filteredConnections = useMemo(() => filterAndSort(connections), [connections, searchQuery, showICPOnly, icpKeywords]);
+  const filteredFollowers = useMemo(() => filterAndSort(followers), [followers, searchQuery, showICPOnly, icpKeywords]);
 
   const icpMatches = connections.filter(c => matchesICP(c, icpKeywords)).length;
 
@@ -133,16 +252,21 @@ export default function ConnectionsPage() {
     }));
   };
 
+  const isLoading = activeTab === 'connections' ? connectionsLoading : 
+                    activeTab === 'followers' ? followersLoading : invitationsLoading;
+  const error = activeTab === 'connections' ? connectionsError : 
+                activeTab === 'followers' ? followersError : invitationsError;
+
   return (
     <Layout>
       <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-3xl font-heading font-bold text-primary" data-testid="text-page-title">
-              Connections
+              Network
             </h1>
             <p className="text-muted-foreground">
-              Browse your LinkedIn network and find connections that match your ideal customer profile.
+              Browse your LinkedIn network, followers, and pending invitations.
             </p>
           </div>
           <div className="flex gap-2">
@@ -162,7 +286,7 @@ export default function ConnectionsPage() {
           <Card className="border-amber-200 bg-amber-50">
             <CardContent className="py-12 text-center">
               <Warning weight="fill" className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">Connect LinkedIn to See Your Connections</h3>
+              <h3 className="text-lg font-semibold mb-2">Connect LinkedIn to See Your Network</h3>
               <p className="text-muted-foreground mb-6">
                 Link your LinkedIn account to browse your network and identify ICP matches.
               </p>
@@ -238,192 +362,277 @@ export default function ConnectionsPage() {
               </Card>
             )}
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                      <UserCircle className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{connections.length}</p>
-                      <p className="text-xs text-muted-foreground">Total Connections</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-                      <Target className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{icpMatches}</p>
-                      <p className="text-xs text-muted-foreground">ICP Matches</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
-                      <Buildings className="h-5 w-5 text-purple-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">
-                        {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
-                      </p>
-                      <p className="text-xs text-muted-foreground">Match Rate</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-                      <Check className="h-5 w-5 text-orange-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{filteredConnections.length}</p>
-                      <p className="text-xs text-muted-foreground">Showing</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+              <TabsList className="grid w-full max-w-md grid-cols-3">
+                <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
+                  <Users className="h-4 w-4" />
+                  Connections
+                  <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
+                  <UserCircle className="h-4 w-4" />
+                  Followers
+                  <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
+                  <UserPlus className="h-4 w-4" />
+                  Invitations
+                  <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
+                </TabsTrigger>
+              </TabsList>
 
-            <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between border-b pb-4">
-              <div className="flex gap-2 w-full md:w-auto">
-                <div className="relative flex-1 md:w-64">
-                  <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    placeholder="Search by name, title, company..." 
-                    className="pl-9 bg-card"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    data-testid="input-search"
-                  />
-                </div>
-                <Button 
-                  variant={showICPOnly ? "default" : "outline"} 
-                  className="gap-2"
-                  onClick={() => setShowICPOnly(!showICPOnly)}
-                  data-testid="button-filter-icp"
-                >
-                  <Funnel className="h-4 w-4" />
-                  {showICPOnly ? 'Showing ICP Only' : 'Show ICP Only'}
-                </Button>
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <Spinner className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : error ? (
-              <Card className="border-red-200 bg-red-50">
-                <CardContent className="py-8 text-center">
-                  <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">Unable to Load Connections</h3>
-                  <p className="text-muted-foreground">
-                    There was an issue fetching your LinkedIn connections. Please try again later.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : filteredConnections.length === 0 ? (
-              <Card>
-                <CardContent className="py-12 text-center">
-                  <UserCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Connections Found</h3>
-                  <p className="text-muted-foreground">
-                    {searchQuery || showICPOnly 
-                      ? "Try adjusting your search or filters"
-                      : "Your LinkedIn connection data will appear here once synced."}
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredConnections.map((conn, idx) => {
-                  const icpScore = getICPScore(conn, icpKeywords);
-                  const isICP = matchesICP(conn, icpKeywords);
-                  
-                  return (
-                    <Card 
-                      key={conn.provider_id || idx} 
-                      className={cn(
-                        "hover:shadow-md transition-all",
-                        isICP && "border-l-4 border-l-green-500"
-                      )}
-                      data-testid={`card-connection-${idx}`}
-                    >
+              {activeTab !== 'invitations' && (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card>
                       <CardContent className="pt-6">
-                        <div className="flex items-start gap-3">
-                          {conn.profile_picture_url ? (
-                            <img 
-                              src={conn.profile_picture_url} 
-                              alt={`${conn.first_name} ${conn.last_name}`}
-                              className="w-12 h-12 rounded-full object-cover border"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
-                              <UserCircle className="h-6 w-6 text-muted-foreground" />
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold truncate">
-                                {conn.first_name || ''} {conn.last_name || ''}
-                              </h3>
-                              {isICP && (
-                                <Badge variant="default" className="bg-green-500 text-white flex-shrink-0">
-                                  ICP
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
-                              {conn.headline || 'No headline'}
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                            <UserCircle className="h-5 w-5 text-blue-600" />
+                          </div>
+                          <div>
+                            <p className="text-2xl font-bold">
+                              {activeTab === 'connections' ? connections.length : followers.length}
                             </p>
-                            {conn.location && (
-                              <p className="text-xs text-muted-foreground mt-2">
-                                {conn.location}
-                              </p>
-                            )}
-                            {icpScore > 0 && (
-                              <div className="mt-3 flex items-center gap-2">
-                                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                                  <div 
-                                    className="h-full bg-green-500 rounded-full transition-all"
-                                    style={{ width: `${icpScore}%` }}
-                                  />
-                                </div>
-                                <span className="text-xs text-muted-foreground">{icpScore}%</span>
-                              </div>
-                            )}
+                            <p className="text-xs text-muted-foreground">
+                              Total {activeTab === 'connections' ? 'Connections' : 'Followers'}
+                            </p>
                           </div>
                         </div>
-                        {conn.public_identifier && (
-                          <a 
-                            href={`https://linkedin.com/in/${conn.public_identifier}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block mt-4"
-                          >
-                            <Button variant="outline" size="sm" className="w-full gap-2">
-                              <LinkedinLogo weight="fill" className="h-4 w-4" />
-                              View Profile
-                            </Button>
-                          </a>
-                        )}
                       </CardContent>
                     </Card>
-                  );
-                })}
-              </div>
-            )}
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                            <Target className="h-5 w-5 text-green-600" />
+                          </div>
+                          <div>
+                            <p className="text-2xl font-bold">{icpMatches}</p>
+                            <p className="text-xs text-muted-foreground">ICP Matches</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                            <Buildings className="h-5 w-5 text-purple-600" />
+                          </div>
+                          <div>
+                            <p className="text-2xl font-bold">
+                              {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
+                            </p>
+                            <p className="text-xs text-muted-foreground">Match Rate</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                            <Check className="h-5 w-5 text-orange-600" />
+                          </div>
+                          <div>
+                            <p className="text-2xl font-bold">
+                              {activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Showing</p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between border-b pb-4">
+                    <div className="flex gap-2 w-full md:w-auto">
+                      <div className="relative flex-1 md:w-64">
+                        <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                          placeholder="Search by name, title, company..." 
+                          className="pl-9 bg-card"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          data-testid="input-search"
+                        />
+                      </div>
+                      <Button 
+                        variant={showICPOnly ? "default" : "outline"} 
+                        className="gap-2"
+                        onClick={() => setShowICPOnly(!showICPOnly)}
+                        data-testid="button-filter-icp"
+                      >
+                        <Funnel className="h-4 w-4" />
+                        {showICPOnly ? 'Showing ICP Only' : 'Show ICP Only'}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <TabsContent value="connections" className="mt-0">
+                {connectionsLoading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <Spinner className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : connectionsError ? (
+                  <Card className="border-red-200 bg-red-50">
+                    <CardContent className="py-8 text-center">
+                      <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">Unable to Load Connections</h3>
+                      <p className="text-muted-foreground">
+                        There was an issue fetching your LinkedIn connections. Please try again later.
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : filteredConnections.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-12 text-center">
+                      <UserCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Connections Found</h3>
+                      <p className="text-muted-foreground">
+                        {searchQuery || showICPOnly 
+                          ? "Try adjusting your search or filters"
+                          : "Your LinkedIn connection data will appear here once synced."}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredConnections.map((conn, idx) => (
+                      <PersonCard 
+                        key={conn.provider_id || idx} 
+                        person={conn} 
+                        idx={idx} 
+                        icpKeywords={icpKeywords} 
+                      />
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="followers" className="mt-0">
+                {followersLoading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <Spinner className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : followersError ? (
+                  <Card className="border-red-200 bg-red-50">
+                    <CardContent className="py-8 text-center">
+                      <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">Unable to Load Followers</h3>
+                      <p className="text-muted-foreground">
+                        There was an issue fetching your LinkedIn followers. Please try again later.
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : filteredFollowers.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-12 text-center">
+                      <UserCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Followers Found</h3>
+                      <p className="text-muted-foreground">
+                        {searchQuery || showICPOnly 
+                          ? "Try adjusting your search or filters"
+                          : "Your LinkedIn follower data will appear here once synced."}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredFollowers.map((follower, idx) => (
+                      <PersonCard 
+                        key={follower.provider_id || idx} 
+                        person={follower} 
+                        idx={idx} 
+                        icpKeywords={icpKeywords} 
+                      />
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="invitations" className="mt-0">
+                {invitationsLoading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <Spinner className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : invitationsError ? (
+                  <Card className="border-red-200 bg-red-50">
+                    <CardContent className="py-8 text-center">
+                      <Warning weight="fill" className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">Unable to Load Invitations</h3>
+                      <p className="text-muted-foreground">
+                        There was an issue fetching your pending invitations. Please try again later.
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : invitations.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-12 text-center">
+                      <UserPlus className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Pending Invitations</h3>
+                      <p className="text-muted-foreground">
+                        You don't have any pending connection invitations.
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {invitations.map((invitation: any, idx: number) => (
+                      <Card 
+                        key={invitation.id || idx}
+                        className="hover:shadow-md transition-all"
+                        data-testid={`card-invitation-${idx}`}
+                      >
+                        <CardContent className="pt-6">
+                          <div className="flex items-start gap-3">
+                            {invitation.profile_picture_url ? (
+                              <img 
+                                src={invitation.profile_picture_url} 
+                                alt={`${invitation.first_name} ${invitation.last_name}`}
+                                className="w-12 h-12 rounded-full object-cover border"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                                <UserCircle className="h-6 w-6 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-semibold truncate">
+                                {invitation.first_name || ''} {invitation.last_name || ''}
+                              </h3>
+                              <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                                {invitation.headline || 'No headline'}
+                              </p>
+                              <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                <span>Sent {formatTimeAgo(invitation.sent_at || invitation.created_at)}</span>
+                              </div>
+                            </div>
+                          </div>
+                          {invitation.public_identifier && (
+                            <a 
+                              href={`https://linkedin.com/in/${invitation.public_identifier}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block mt-4"
+                            >
+                              <Button variant="outline" size="sm" className="w-full gap-2">
+                                <LinkedinLogo weight="fill" className="h-4 w-4" />
+                                View Profile
+                              </Button>
+                            </a>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
           </>
         )}
       </div>

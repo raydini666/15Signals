@@ -19,7 +19,8 @@ import {
   PiCaretLeft,
   PiCaretRight,
   PiNotePencil,
-  PiAddressBook
+  PiAddressBook,
+  PiChartLineUp
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -38,6 +39,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/monitor", label: "Monitor", icon: PiSquaresFour },
     { href: "/my-posts", label: "My Posts", icon: PiNotePencil },
     { href: "/connections", label: "Connections", icon: PiAddressBook },
+    { href: "/analytics", label: "Analytics", icon: PiChartLineUp },
     { href: "/trending", label: "Trending", icon: PiTrendUp },
     { href: "/engage", label: "Engage", icon: PiGlobe },
     { href: "/pod", label: "Pod", icon: PiUsers },
