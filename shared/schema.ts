@@ -89,6 +89,57 @@ export const userPerformance = pgTable("user_performance", {
   lastActivityAt: timestamp("last_activity_at"),
 });
 
+export const linkedinConnections = pgTable("linkedin_connections", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  memberId: text("member_id"),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  headline: text("headline"),
+  profilePictureUrl: text("profile_picture_url"),
+  publicIdentifier: text("public_identifier"),
+  publicProfileUrl: text("public_profile_url"),
+  location: text("location"),
+  connectionUrn: text("connection_urn"),
+  connectedAt: timestamp("connected_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  lastSeenAt: timestamp("last_seen_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const linkedinFollowers = pgTable("linkedin_followers", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  memberUrn: text("member_urn").notNull(),
+  memberId: text("member_id"),
+  name: text("name"),
+  headline: text("headline"),
+  profilePictureUrl: text("profile_picture_url"),
+  profileUrl: text("profile_url"),
+  isActive: boolean("is_active").notNull().default(true),
+  lastSeenAt: timestamp("last_seen_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const linkedinSyncState = pgTable("linkedin_sync_state", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }).unique(),
+  connectionsCursor: text("connections_cursor"),
+  followersCursor: text("followers_cursor"),
+  connectionsLastFullSync: timestamp("connections_last_full_sync"),
+  followersLastFullSync: timestamp("followers_last_full_sync"),
+  connectionsCount: integer("connections_count").default(0),
+  followersCount: integer("followers_count").default(0),
+  syncInProgress: boolean("sync_in_progress").default(false),
+  lastSyncStartedAt: timestamp("last_sync_started_at"),
+  lastSyncCompletedAt: timestamp("last_sync_completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const usersRelations = relations(users, ({ one, many }) => ({
   linkedinAccounts: many(linkedinAccounts),
   monitoredPosts: many(monitoredPosts),
@@ -101,6 +152,30 @@ export const linkedinAccountsRelations = relations(linkedinAccounts, ({ one, man
     references: [users.id],
   }),
   monitoredPosts: many(monitoredPosts),
+  connections: many(linkedinConnections),
+  followers: many(linkedinFollowers),
+  syncState: one(linkedinSyncState),
+}));
+
+export const linkedinConnectionsRelations = relations(linkedinConnections, ({ one }) => ({
+  linkedinAccount: one(linkedinAccounts, {
+    fields: [linkedinConnections.linkedinAccountId],
+    references: [linkedinAccounts.id],
+  }),
+}));
+
+export const linkedinFollowersRelations = relations(linkedinFollowers, ({ one }) => ({
+  linkedinAccount: one(linkedinAccounts, {
+    fields: [linkedinFollowers.linkedinAccountId],
+    references: [linkedinAccounts.id],
+  }),
+}));
+
+export const linkedinSyncStateRelations = relations(linkedinSyncState, ({ one }) => ({
+  linkedinAccount: one(linkedinAccounts, {
+    fields: [linkedinSyncState.linkedinAccountId],
+    references: [linkedinAccounts.id],
+  }),
 }));
 
 export const monitoredPostsRelations = relations(monitoredPosts, ({ one }) => ({
@@ -156,6 +231,9 @@ export const insertPodMemberSchema = createInsertSchema(podMembers).omit({ id: t
 export const insertPodRequestSchema = createInsertSchema(podRequests).omit({ id: true, postedAt: true });
 export const insertPodEngagementSchema = createInsertSchema(podEngagements).omit({ id: true, engagedAt: true });
 export const insertUserPerformanceSchema = createInsertSchema(userPerformance).omit({ id: true });
+export const insertLinkedinConnectionSchema = createInsertSchema(linkedinConnections).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertLinkedinFollowerSchema = createInsertSchema(linkedinFollowers).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertLinkedinSyncStateSchema = createInsertSchema(linkedinSyncState).omit({ id: true, createdAt: true, updatedAt: true });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -171,3 +249,9 @@ export type InsertPodEngagement = z.infer<typeof insertPodEngagementSchema>;
 export type PodEngagement = typeof podEngagements.$inferSelect;
 export type InsertUserPerformance = z.infer<typeof insertUserPerformanceSchema>;
 export type UserPerformance = typeof userPerformance.$inferSelect;
+export type InsertLinkedinConnection = z.infer<typeof insertLinkedinConnectionSchema>;
+export type LinkedinConnection = typeof linkedinConnections.$inferSelect;
+export type InsertLinkedinFollower = z.infer<typeof insertLinkedinFollowerSchema>;
+export type LinkedinFollower = typeof linkedinFollowers.$inferSelect;
+export type InsertLinkedinSyncState = z.infer<typeof insertLinkedinSyncStateSchema>;
+export type LinkedinSyncState = typeof linkedinSyncState.$inferSelect;
