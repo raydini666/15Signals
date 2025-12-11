@@ -6,6 +6,9 @@ import {
   podRequests,
   podEngagements,
   userPerformance,
+  linkedinConnections,
+  linkedinFollowers,
+  linkedinSyncState,
   type User,
   type InsertUser,
   type LinkedinAccount,
@@ -20,9 +23,15 @@ import {
   type InsertPodEngagement,
   type UserPerformance,
   type InsertUserPerformance,
+  type LinkedinConnection,
+  type InsertLinkedinConnection,
+  type LinkedinFollower,
+  type InsertLinkedinFollower,
+  type LinkedinSyncState,
+  type InsertLinkedinSyncState,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
@@ -53,6 +62,23 @@ export interface IStorage {
   createUserPerformance(performance: InsertUserPerformance): Promise<UserPerformance>;
   updateUserPerformance(userId: number, updates: Partial<UserPerformance>): Promise<void>;
   addXp(userId: number, xp: number): Promise<void>;
+
+  // LinkedIn Connections
+  getConnectionsByAccountId(linkedinAccountId: number, limit?: number, offset?: number): Promise<LinkedinConnection[]>;
+  getConnectionsCount(linkedinAccountId: number): Promise<number>;
+  upsertConnections(connections: InsertLinkedinConnection[]): Promise<void>;
+  markConnectionsInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void>;
+
+  // LinkedIn Followers
+  getFollowersByAccountId(linkedinAccountId: number, limit?: number, offset?: number): Promise<LinkedinFollower[]>;
+  getFollowersCount(linkedinAccountId: number): Promise<number>;
+  upsertFollowers(followers: InsertLinkedinFollower[]): Promise<void>;
+  markFollowersInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void>;
+
+  // Sync State
+  getSyncState(linkedinAccountId: number): Promise<LinkedinSyncState | undefined>;
+  upsertSyncState(syncState: InsertLinkedinSyncState): Promise<LinkedinSyncState>;
+  updateSyncState(linkedinAccountId: number, updates: Partial<LinkedinSyncState>): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -207,6 +233,158 @@ export class DatabaseStorage implements IStorage {
         })
         .where(eq(userPerformance.userId, userId));
     }
+  }
+
+  // LinkedIn Connections
+  async getConnectionsByAccountId(linkedinAccountId: number, limit: number = 50, offset: number = 0): Promise<LinkedinConnection[]> {
+    return await db
+      .select()
+      .from(linkedinConnections)
+      .where(and(
+        eq(linkedinConnections.linkedinAccountId, linkedinAccountId),
+        eq(linkedinConnections.isActive, true)
+      ))
+      .orderBy(desc(linkedinConnections.connectedAt))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getConnectionsCount(linkedinAccountId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(linkedinConnections)
+      .where(and(
+        eq(linkedinConnections.linkedinAccountId, linkedinAccountId),
+        eq(linkedinConnections.isActive, true)
+      ));
+    return result[0]?.count || 0;
+  }
+
+  async upsertConnections(connections: InsertLinkedinConnection[]): Promise<void> {
+    if (connections.length === 0) return;
+    
+    for (const connection of connections) {
+      await db
+        .insert(linkedinConnections)
+        .values(connection)
+        .onConflictDoUpdate({
+          target: [linkedinConnections.linkedinAccountId, linkedinConnections.memberUrn],
+          set: {
+            firstName: connection.firstName,
+            lastName: connection.lastName,
+            headline: connection.headline,
+            profilePictureUrl: connection.profilePictureUrl,
+            publicIdentifier: connection.publicIdentifier,
+            publicProfileUrl: connection.publicProfileUrl,
+            location: connection.location,
+            isActive: true,
+            lastSeenAt: new Date(),
+            updatedAt: new Date(),
+          },
+        });
+    }
+  }
+
+  async markConnectionsInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void> {
+    if (activeUrns.length === 0) return;
+    
+    await db
+      .update(linkedinConnections)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(and(
+        eq(linkedinConnections.linkedinAccountId, linkedinAccountId),
+        sql`${linkedinConnections.memberUrn} NOT IN (${sql.join(activeUrns.map(u => sql`${u}`), sql`, `)})`
+      ));
+  }
+
+  // LinkedIn Followers
+  async getFollowersByAccountId(linkedinAccountId: number, limit: number = 50, offset: number = 0): Promise<LinkedinFollower[]> {
+    return await db
+      .select()
+      .from(linkedinFollowers)
+      .where(and(
+        eq(linkedinFollowers.linkedinAccountId, linkedinAccountId),
+        eq(linkedinFollowers.isActive, true)
+      ))
+      .orderBy(desc(linkedinFollowers.createdAt))
+      .limit(limit)
+      .offset(offset);
+  }
+
+  async getFollowersCount(linkedinAccountId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(linkedinFollowers)
+      .where(and(
+        eq(linkedinFollowers.linkedinAccountId, linkedinAccountId),
+        eq(linkedinFollowers.isActive, true)
+      ));
+    return result[0]?.count || 0;
+  }
+
+  async upsertFollowers(followers: InsertLinkedinFollower[]): Promise<void> {
+    if (followers.length === 0) return;
+    
+    for (const follower of followers) {
+      await db
+        .insert(linkedinFollowers)
+        .values(follower)
+        .onConflictDoUpdate({
+          target: [linkedinFollowers.linkedinAccountId, linkedinFollowers.memberUrn],
+          set: {
+            name: follower.name,
+            headline: follower.headline,
+            profilePictureUrl: follower.profilePictureUrl,
+            profileUrl: follower.profileUrl,
+            isActive: true,
+            lastSeenAt: new Date(),
+            updatedAt: new Date(),
+          },
+        });
+    }
+  }
+
+  async markFollowersInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void> {
+    if (activeUrns.length === 0) return;
+    
+    await db
+      .update(linkedinFollowers)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(and(
+        eq(linkedinFollowers.linkedinAccountId, linkedinAccountId),
+        sql`${linkedinFollowers.memberUrn} NOT IN (${sql.join(activeUrns.map(u => sql`${u}`), sql`, `)})`
+      ));
+  }
+
+  // Sync State
+  async getSyncState(linkedinAccountId: number): Promise<LinkedinSyncState | undefined> {
+    const [state] = await db
+      .select()
+      .from(linkedinSyncState)
+      .where(eq(linkedinSyncState.linkedinAccountId, linkedinAccountId));
+    return state || undefined;
+  }
+
+  async upsertSyncState(syncState: InsertLinkedinSyncState): Promise<LinkedinSyncState> {
+    const [result] = await db
+      .insert(linkedinSyncState)
+      .values(syncState)
+      .onConflictDoUpdate({
+        target: [linkedinSyncState.linkedinAccountId],
+        set: {
+          ...syncState,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async updateSyncState(linkedinAccountId: number, updates: Partial<LinkedinSyncState>): Promise<void> {
+    await db
+      .update(linkedinSyncState)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(linkedinSyncState.linkedinAccountId, linkedinAccountId));
   }
 }
 

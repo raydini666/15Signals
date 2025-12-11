@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
@@ -107,7 +107,9 @@ export const linkedinConnections = pgTable("linkedin_connections", {
   lastSeenAt: timestamp("last_seen_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex("linkedin_connections_account_member_idx").on(table.linkedinAccountId, table.memberUrn),
+]);
 
 export const linkedinFollowers = pgTable("linkedin_followers", {
   id: serial("id").primaryKey(),
@@ -122,7 +124,9 @@ export const linkedinFollowers = pgTable("linkedin_followers", {
   lastSeenAt: timestamp("last_seen_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex("linkedin_followers_account_member_idx").on(table.linkedinAccountId, table.memberUrn),
+]);
 
 export const linkedinSyncState = pgTable("linkedin_sync_state", {
   id: serial("id").primaryKey(),
