@@ -332,7 +332,8 @@ export async function searchLinkedInPosts(accountId: string, query: string, limi
 
   try {
     // Use Unipile's LinkedIn search API to find posts by keyword
-    const searchUrl = `${UNIPILE_DSN}/api/v1/linkedin/search`;
+    // account_id must be a query parameter, not in the body
+    const searchUrl = `${UNIPILE_DSN}/api/v1/linkedin/search?account_id=${encodeURIComponent(accountId)}`;
     
     const response = await fetch(searchUrl, {
       method: 'POST',
@@ -342,7 +343,6 @@ export async function searchLinkedInPosts(accountId: string, query: string, limi
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        account_id: accountId,
         api: 'classic',
         category: 'posts',
         query: query,
