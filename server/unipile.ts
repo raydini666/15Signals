@@ -92,7 +92,7 @@ export async function getLinkedinPosts(accountId: string, profileId: string, lim
   }
 }
 
-export async function listLinkedinAccounts(userId?: number): Promise<any[]> {
+export async function listLinkedinAccounts(userId?: number, skipUserFilter: boolean = false): Promise<any[]> {
   if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
     throw new Error('Unipile client not initialized. Please configure UNIPILE_DSN and UNIPILE_API_KEY.');
   }
@@ -114,13 +114,19 @@ export async function listLinkedinAccounts(userId?: number): Promise<any[]> {
     const data = await response.json();
     const accounts = data.items || data || [];
     
-    let linkedinAccounts = accounts.filter((acc: any) => acc.provider === 'LINKEDIN');
+    let linkedinAccounts = accounts.filter((acc: any) => {
+      const providerField = acc.provider || acc.type || '';
+      return providerField.toUpperCase().includes('LINKEDIN');
+    });
     
-    if (userId !== undefined) {
+    console.log('LinkedIn accounts found in Unipile:', linkedinAccounts.length);
+    
+    if (userId !== undefined && !skipUserFilter) {
       linkedinAccounts = linkedinAccounts.filter((acc: any) => {
         const accountName = acc.name || '';
         return accountName === userId.toString() || accountName === String(userId);
       });
+      console.log('LinkedIn accounts after userId filter:', linkedinAccounts.length, 'for userId:', userId);
     }
     
     return linkedinAccounts;
