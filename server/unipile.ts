@@ -443,3 +443,50 @@ export async function getLinkedInUserComments(accountId: string, identifier: str
     throw new Error(`Failed to fetch LinkedIn user comments: ${error.message}`);
   }
 }
+
+export async function getLinkedInPendingInvitations(accountId: string): Promise<any> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const invitations = await unipileClient.users.getAllInvitationsSent({
+      account_id: accountId,
+    });
+    return invitations;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch pending invitations: ${error.message}`);
+  }
+}
+
+export async function getLinkedInPostComments(accountId: string, postId: string, limit: number = 50): Promise<any> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const comments = await unipileClient.users.getAllPostComments({
+      account_id: accountId,
+      post_id: postId,
+    });
+    return comments;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch post comments: ${error.message}`);
+  }
+}
+
+export async function getLinkedInCompanyProfile(accountId: string, identifier: string): Promise<any> {
+  if (!unipileClient) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const profile = await unipileClient.users.getCompanyProfile({
+      account_id: accountId,
+      identifier,
+    });
+    return profile;
+  } catch (error: any) {
+    throw new Error(`Failed to fetch company profile: ${error.message}`);
+  }
+}

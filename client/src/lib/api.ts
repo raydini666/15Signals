@@ -212,6 +212,24 @@ export const api = {
       return res.json();
     },
 
+    getPendingInvitations: async (userId: number, unipileAccountId: string): Promise<any> => {
+      const res = await fetch(`${API_BASE}/linkedin/invitations/${userId}/${unipileAccountId}`);
+      if (!res.ok) throw new Error('Failed to fetch pending invitations');
+      return res.json();
+    },
+
+    getPostComments: async (userId: number, unipileAccountId: string, postId: string): Promise<any> => {
+      const res = await fetch(`${API_BASE}/linkedin/post-comments/${userId}/${unipileAccountId}/${postId}`);
+      if (!res.ok) throw new Error('Failed to fetch post comments');
+      return res.json();
+    },
+
+    getCompanyProfile: async (userId: number, unipileAccountId: string, identifier: string): Promise<any> => {
+      const res = await fetch(`${API_BASE}/linkedin/company/${userId}/${unipileAccountId}/${identifier}`);
+      if (!res.ok) throw new Error('Failed to fetch company profile');
+      return res.json();
+    },
+
     syncAccounts: async (userId: number): Promise<SyncAccountsResponse> => {
       const res = await fetch(`${API_BASE}/linkedin/sync-accounts/${userId}`, {
         method: 'POST',
