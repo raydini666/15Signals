@@ -17,6 +17,12 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **AI Sidekick Training System**: New feature for training AI to identify engagement opportunities
+  - Database tables: sidekick_topics, sidekick_profile_criteria, sidekick_profile_examples, sidekick_post_examples
+  - Classification tables: profile_classifications, content_snapshots, topic_metrics, agent_runs
+  - Training page with 4 tabs: Topics, People Criteria, Profile Examples, Content Examples
+  - Full CRUD API endpoints at /api/sidekick/*
+  - OpenAI integration via Replit AI Integrations (no API key required, billed to credits)
 - **PostgreSQL Caching System**: Implemented local caching for LinkedIn connections and followers
   - New tables: linkedin_connections, linkedin_followers, linkedin_sync_state
   - Sync service with pagination, incremental updates, and inactive marking
