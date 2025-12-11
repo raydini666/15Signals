@@ -21,16 +21,28 @@ export interface SyncResult {
 export async function syncConnections(
   linkedinAccountId: number,
   unipileAccountId: string,
-  onProgress?: (progress: SyncProgress) => void
-): Promise<{ synced: number; total: number }> {
+  onProgress?: (progress: SyncProgress) => void,
+  skipStateManagement: boolean = false
+): Promise<{ synced: number; total: number; allUrns: string[] }> {
   let cursor: string | undefined;
   let synced = 0;
   let allUrns: string[] = [];
 
-  await storage.updateSyncState(linkedinAccountId, {
-    syncInProgress: true,
-    lastSyncStartedAt: new Date(),
-  });
+  if (!skipStateManagement) {
+    const existingState = await storage.getSyncState(linkedinAccountId);
+    if (!existingState) {
+      await storage.upsertSyncState({
+        linkedinAccountId,
+        syncInProgress: true,
+        lastSyncStartedAt: new Date(),
+      });
+    } else {
+      await storage.updateSyncState(linkedinAccountId, {
+        syncInProgress: true,
+        lastSyncStartedAt: new Date(),
+      });
+    }
+  }
 
   try {
     do {
@@ -80,6 +92,10 @@ export async function syncConnections(
       connectionsCursor: cursor || null,
     });
 
+    if (allUrns.length > 0) {
+      await storage.markConnectionsInactive(linkedinAccountId, allUrns);
+    }
+
     onProgress?.({
       type: "connections",
       total: synced,
@@ -87,7 +103,7 @@ export async function syncConnections(
       status: "completed",
     });
 
-    return { synced, total: synced };
+    return { synced, total: synced, allUrns };
   } catch (error: any) {
     onProgress?.({
       type: "connections",
@@ -97,17 +113,41 @@ export async function syncConnections(
       error: error.message,
     });
     throw error;
+  } finally {
+    if (!skipStateManagement) {
+      await storage.updateSyncState(linkedinAccountId, {
+        syncInProgress: false,
+        lastSyncCompletedAt: new Date(),
+      });
+    }
   }
 }
 
 export async function syncFollowers(
   linkedinAccountId: number,
   unipileAccountId: string,
-  onProgress?: (progress: SyncProgress) => void
-): Promise<{ synced: number; total: number }> {
+  onProgress?: (progress: SyncProgress) => void,
+  skipStateManagement: boolean = false
+): Promise<{ synced: number; total: number; allUrns: string[] }> {
   let cursor: string | undefined;
   let synced = 0;
   let allUrns: string[] = [];
+
+  if (!skipStateManagement) {
+    const existingState = await storage.getSyncState(linkedinAccountId);
+    if (!existingState) {
+      await storage.upsertSyncState({
+        linkedinAccountId,
+        syncInProgress: true,
+        lastSyncStartedAt: new Date(),
+      });
+    } else {
+      await storage.updateSyncState(linkedinAccountId, {
+        syncInProgress: true,
+        lastSyncStartedAt: new Date(),
+      });
+    }
+  }
 
   try {
     do {
@@ -152,6 +192,10 @@ export async function syncFollowers(
       followersCursor: cursor || null,
     });
 
+    if (allUrns.length > 0) {
+      await storage.markFollowersInactive(linkedinAccountId, allUrns);
+    }
+
     onProgress?.({
       type: "followers",
       total: synced,
@@ -159,7 +203,7 @@ export async function syncFollowers(
       status: "completed",
     });
 
-    return { synced, total: synced };
+    return { synced, total: synced, allUrns };
   } catch (error: any) {
     onProgress?.({
       type: "followers",
@@ -169,6 +213,13 @@ export async function syncFollowers(
       error: error.message,
     });
     throw error;
+  } finally {
+    if (!skipStateManagement) {
+      await storage.updateSyncState(linkedinAccountId, {
+        syncInProgress: false,
+        lastSyncCompletedAt: new Date(),
+      });
+    }
   }
 }
 
@@ -195,8 +246,8 @@ export async function runFullSync(
 
   try {
     const [connectionsResult, followersResult] = await Promise.all([
-      syncConnections(linkedinAccountId, unipileAccountId, onProgress),
-      syncFollowers(linkedinAccountId, unipileAccountId, onProgress),
+      syncConnections(linkedinAccountId, unipileAccountId, onProgress, true),
+      syncFollowers(linkedinAccountId, unipileAccountId, onProgress, true),
     ]);
 
     await storage.updateSyncState(linkedinAccountId, {
@@ -205,8 +256,8 @@ export async function runFullSync(
     });
 
     return {
-      connections: connectionsResult,
-      followers: followersResult,
+      connections: { synced: connectionsResult.synced, total: connectionsResult.total },
+      followers: { synced: followersResult.synced, total: followersResult.total },
       duration: Date.now() - startTime,
     };
   } catch (error) {
