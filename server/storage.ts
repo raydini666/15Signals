@@ -9,6 +9,14 @@ import {
   linkedinConnections,
   linkedinFollowers,
   linkedinSyncState,
+  sidekickTopics,
+  sidekickProfileCriteria,
+  sidekickProfileExamples,
+  sidekickPostExamples,
+  profileClassifications,
+  contentSnapshots,
+  topicMetrics,
+  agentRuns,
   type User,
   type InsertUser,
   type LinkedinAccount,
@@ -29,6 +37,22 @@ import {
   type InsertLinkedinFollower,
   type LinkedinSyncState,
   type InsertLinkedinSyncState,
+  type SidekickTopic,
+  type InsertSidekickTopic,
+  type SidekickProfileCriteria,
+  type InsertSidekickProfileCriteria,
+  type SidekickProfileExample,
+  type InsertSidekickProfileExample,
+  type SidekickPostExample,
+  type InsertSidekickPostExample,
+  type ProfileClassification,
+  type InsertProfileClassification,
+  type ContentSnapshot,
+  type InsertContentSnapshot,
+  type TopicMetric,
+  type InsertTopicMetric,
+  type AgentRun,
+  type InsertAgentRun,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -79,6 +103,28 @@ export interface IStorage {
   getSyncState(linkedinAccountId: number): Promise<LinkedinSyncState | undefined>;
   upsertSyncState(syncState: InsertLinkedinSyncState): Promise<LinkedinSyncState>;
   updateSyncState(linkedinAccountId: number, updates: Partial<LinkedinSyncState>): Promise<void>;
+
+  // AI Sidekick - Topics
+  getTopicsByUserId(userId: number): Promise<SidekickTopic[]>;
+  createTopic(topic: InsertSidekickTopic): Promise<SidekickTopic>;
+  updateTopic(id: number, updates: Partial<SidekickTopic>): Promise<void>;
+  deleteTopic(id: number): Promise<void>;
+
+  // AI Sidekick - Profile Criteria
+  getProfileCriteriaByUserId(userId: number): Promise<SidekickProfileCriteria[]>;
+  createProfileCriteria(criteria: InsertSidekickProfileCriteria): Promise<SidekickProfileCriteria>;
+  updateProfileCriteria(id: number, updates: Partial<SidekickProfileCriteria>): Promise<void>;
+  deleteProfileCriteria(id: number): Promise<void>;
+
+  // AI Sidekick - Profile Examples
+  getProfileExamplesByUserId(userId: number): Promise<SidekickProfileExample[]>;
+  createProfileExample(example: InsertSidekickProfileExample): Promise<SidekickProfileExample>;
+  deleteProfileExample(id: number): Promise<void>;
+
+  // AI Sidekick - Post Examples
+  getPostExamplesByUserId(userId: number): Promise<SidekickPostExample[]>;
+  createPostExample(example: InsertSidekickPostExample): Promise<SidekickPostExample>;
+  deletePostExample(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -385,6 +431,92 @@ export class DatabaseStorage implements IStorage {
       .update(linkedinSyncState)
       .set({ ...updates, updatedAt: new Date() })
       .where(eq(linkedinSyncState.linkedinAccountId, linkedinAccountId));
+  }
+
+  // AI Sidekick - Topics
+  async getTopicsByUserId(userId: number): Promise<SidekickTopic[]> {
+    return await db
+      .select()
+      .from(sidekickTopics)
+      .where(eq(sidekickTopics.userId, userId))
+      .orderBy(desc(sidekickTopics.priority));
+  }
+
+  async createTopic(topic: InsertSidekickTopic): Promise<SidekickTopic> {
+    const [newTopic] = await db.insert(sidekickTopics).values(topic).returning();
+    return newTopic;
+  }
+
+  async updateTopic(id: number, updates: Partial<SidekickTopic>): Promise<void> {
+    await db
+      .update(sidekickTopics)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(sidekickTopics.id, id));
+  }
+
+  async deleteTopic(id: number): Promise<void> {
+    await db.delete(sidekickTopics).where(eq(sidekickTopics.id, id));
+  }
+
+  // AI Sidekick - Profile Criteria
+  async getProfileCriteriaByUserId(userId: number): Promise<SidekickProfileCriteria[]> {
+    return await db
+      .select()
+      .from(sidekickProfileCriteria)
+      .where(eq(sidekickProfileCriteria.userId, userId))
+      .orderBy(desc(sidekickProfileCriteria.weight));
+  }
+
+  async createProfileCriteria(criteria: InsertSidekickProfileCriteria): Promise<SidekickProfileCriteria> {
+    const [newCriteria] = await db.insert(sidekickProfileCriteria).values(criteria).returning();
+    return newCriteria;
+  }
+
+  async updateProfileCriteria(id: number, updates: Partial<SidekickProfileCriteria>): Promise<void> {
+    await db
+      .update(sidekickProfileCriteria)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(sidekickProfileCriteria.id, id));
+  }
+
+  async deleteProfileCriteria(id: number): Promise<void> {
+    await db.delete(sidekickProfileCriteria).where(eq(sidekickProfileCriteria.id, id));
+  }
+
+  // AI Sidekick - Profile Examples
+  async getProfileExamplesByUserId(userId: number): Promise<SidekickProfileExample[]> {
+    return await db
+      .select()
+      .from(sidekickProfileExamples)
+      .where(eq(sidekickProfileExamples.userId, userId))
+      .orderBy(desc(sidekickProfileExamples.createdAt));
+  }
+
+  async createProfileExample(example: InsertSidekickProfileExample): Promise<SidekickProfileExample> {
+    const [newExample] = await db.insert(sidekickProfileExamples).values(example).returning();
+    return newExample;
+  }
+
+  async deleteProfileExample(id: number): Promise<void> {
+    await db.delete(sidekickProfileExamples).where(eq(sidekickProfileExamples.id, id));
+  }
+
+  // AI Sidekick - Post Examples
+  async getPostExamplesByUserId(userId: number): Promise<SidekickPostExample[]> {
+    return await db
+      .select()
+      .from(sidekickPostExamples)
+      .where(eq(sidekickPostExamples.userId, userId))
+      .orderBy(desc(sidekickPostExamples.createdAt));
+  }
+
+  async createPostExample(example: InsertSidekickPostExample): Promise<SidekickPostExample> {
+    const [newExample] = await db.insert(sidekickPostExamples).values(example).returning();
+    return newExample;
+  }
+
+  async deletePostExample(id: number): Promise<void> {
+    await db.delete(sidekickPostExamples).where(eq(sidekickPostExamples.id, id));
   }
 }
 

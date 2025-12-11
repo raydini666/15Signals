@@ -470,3 +470,160 @@ export interface SyncRelationshipsResponse {
   followers: { synced: number; total: number };
   durationMs: number;
 }
+
+// AI Sidekick Types
+export interface SidekickTopic {
+  id: number;
+  userId: number;
+  name: string;
+  keywords: string[];
+  description: string | null;
+  priority: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SidekickProfileCriteria {
+  id: number;
+  userId: number;
+  name: string;
+  titleKeywords: string[];
+  industryKeywords: string[];
+  companyKeywords: string[];
+  headlineKeywords: string[];
+  excludeKeywords: string[];
+  weight: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SidekickProfileExample {
+  id: number;
+  userId: number;
+  memberUrn: string | null;
+  name: string;
+  headline: string | null;
+  isPositive: boolean;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface SidekickPostExample {
+  id: number;
+  userId: number;
+  postUrl: string | null;
+  content: string;
+  authorName: string | null;
+  isPositive: boolean;
+  reason: string | null;
+  createdAt: string;
+}
+
+export const sidekickApi = {
+  topics: {
+    list: async (userId: number): Promise<SidekickTopic[]> => {
+      const res = await fetch(`${API_BASE}/sidekick/topics/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch topics');
+      return res.json();
+    },
+    create: async (data: { userId: number; name: string; keywords?: string[]; description?: string; priority?: number }): Promise<SidekickTopic> => {
+      const res = await fetch(`${API_BASE}/sidekick/topics`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create topic');
+      return res.json();
+    },
+    update: async (id: number, data: Partial<SidekickTopic>): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/topics/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update topic');
+    },
+    delete: async (id: number): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/topics/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete topic');
+    },
+  },
+  profileCriteria: {
+    list: async (userId: number): Promise<SidekickProfileCriteria[]> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-criteria/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch profile criteria');
+      return res.json();
+    },
+    create: async (data: { userId: number; name: string; titleKeywords?: string[]; industryKeywords?: string[]; companyKeywords?: string[]; headlineKeywords?: string[]; excludeKeywords?: string[]; weight?: number }): Promise<SidekickProfileCriteria> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-criteria`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create profile criteria');
+      return res.json();
+    },
+    update: async (id: number, data: Partial<SidekickProfileCriteria>): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-criteria/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update profile criteria');
+    },
+    delete: async (id: number): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-criteria/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete profile criteria');
+    },
+  },
+  profileExamples: {
+    list: async (userId: number): Promise<SidekickProfileExample[]> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-examples/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch profile examples');
+      return res.json();
+    },
+    create: async (data: { userId: number; name: string; memberUrn?: string; headline?: string; isPositive: boolean; reason?: string }): Promise<SidekickProfileExample> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-examples`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create profile example');
+      return res.json();
+    },
+    delete: async (id: number): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/profile-examples/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete profile example');
+    },
+  },
+  postExamples: {
+    list: async (userId: number): Promise<SidekickPostExample[]> => {
+      const res = await fetch(`${API_BASE}/sidekick/post-examples/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch post examples');
+      return res.json();
+    },
+    create: async (data: { userId: number; content: string; postUrl?: string; authorName?: string; isPositive: boolean; reason?: string }): Promise<SidekickPostExample> => {
+      const res = await fetch(`${API_BASE}/sidekick/post-examples`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to create post example');
+      return res.json();
+    },
+    delete: async (id: number): Promise<void> => {
+      const res = await fetch(`${API_BASE}/sidekick/post-examples/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Failed to delete post example');
+    },
+  },
+};

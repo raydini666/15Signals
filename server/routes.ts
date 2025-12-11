@@ -738,5 +738,182 @@ export async function registerRoutes(
     }
   });
 
+  // === AI Sidekick Training Routes ===
+
+  // Topics
+  app.get("/api/sidekick/topics/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const topics = await storage.getTopicsByUserId(userId);
+      res.json(topics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/sidekick/topics", async (req, res) => {
+    try {
+      const { userId, name, keywords, description, priority } = req.body;
+      const topic = await storage.createTopic({
+        userId,
+        name,
+        keywords: keywords || [],
+        description,
+        priority: priority || 1,
+        isActive: true,
+      });
+      res.json(topic);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/sidekick/topics/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.updateTopic(id, req.body);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/sidekick/topics/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteTopic(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Profile Criteria
+  app.get("/api/sidekick/profile-criteria/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const criteria = await storage.getProfileCriteriaByUserId(userId);
+      res.json(criteria);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/sidekick/profile-criteria", async (req, res) => {
+    try {
+      const { userId, name, titleKeywords, industryKeywords, companyKeywords, headlineKeywords, excludeKeywords, weight } = req.body;
+      const criteria = await storage.createProfileCriteria({
+        userId,
+        name,
+        titleKeywords: titleKeywords || [],
+        industryKeywords: industryKeywords || [],
+        companyKeywords: companyKeywords || [],
+        headlineKeywords: headlineKeywords || [],
+        excludeKeywords: excludeKeywords || [],
+        weight: weight || 1,
+        isActive: true,
+      });
+      res.json(criteria);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/sidekick/profile-criteria/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.updateProfileCriteria(id, req.body);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/sidekick/profile-criteria/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteProfileCriteria(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Profile Examples
+  app.get("/api/sidekick/profile-examples/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const examples = await storage.getProfileExamplesByUserId(userId);
+      res.json(examples);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/sidekick/profile-examples", async (req, res) => {
+    try {
+      const { userId, memberUrn, name, headline, isPositive, reason } = req.body;
+      const example = await storage.createProfileExample({
+        userId,
+        memberUrn,
+        name,
+        headline,
+        isPositive,
+        reason,
+      });
+      res.json(example);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/sidekick/profile-examples/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteProfileExample(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post Examples
+  app.get("/api/sidekick/post-examples/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const examples = await storage.getPostExamplesByUserId(userId);
+      res.json(examples);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/sidekick/post-examples", async (req, res) => {
+    try {
+      const { userId, postUrl, content, authorName, isPositive, reason } = req.body;
+      const example = await storage.createPostExample({
+        userId,
+        postUrl,
+        content,
+        authorName,
+        isPositive,
+        reason,
+      });
+      res.json(example);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/sidekick/post-examples/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deletePostExample(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
