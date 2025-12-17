@@ -1003,145 +1003,7 @@ export default function EngagePage() {
           </div>
         )}
 
-        <Tabs defaultValue="topics" onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="bg-muted/50 p-1">
-            <TabsTrigger value="topics" data-testid="tab-topics">
-              <Target className="w-4 h-4 mr-2" />
-              LinkedIn ({topicPosts.length})
-            </TabsTrigger>
-            <TabsTrigger value="quora" data-testid="tab-quora" className="text-orange-600">
-              <MessageSquare className="w-4 h-4 mr-2" />
-              Quora ({quoraPosts.length})
-            </TabsTrigger>
-            <TabsTrigger value="reddit" data-testid="tab-reddit">
-              <MessageCircle className="w-4 h-4 mr-2" />
-              Reddit ({redditPosts.length})
-            </TabsTrigger>
-            <TabsTrigger value="intelligence" data-testid="tab-intelligence">
-              <Globe className="w-4 h-4 mr-2" />
-              Intelligence ({trendingItems.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="topics" className="space-y-6">
-            {(loadingDiscovery || isSearching) ? (
-              <LoadingState />
-            ) : !submittedTopic && hasNoTopics ? (
-              <EmptyTopicsState />
-            ) : topicPosts.length === 0 && submittedTopic ? (
-              <Card className="border-dashed">
-                <CardContent className="py-12 text-center">
-                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Posts Found for "{submittedTopic}"</h3>
-                  <p className="text-muted-foreground mb-4">
-                    We scanned {topicSearchData?.totalFeedPosts || 0} posts but didn't find matches for this topic.
-                  </p>
-                  <Button variant="outline" onClick={() => { setTopicSearch(""); setSubmittedTopic(""); }}>
-                    Clear Topic
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : topicPosts.length === 0 ? (
-              <Card className="border-dashed">
-                <CardContent className="py-12 text-center">
-                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Matching Posts Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    We scanned {discoveryData?.totalFeedPosts || 0} posts but didn't find matches for your topics.
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Try adding more keywords to your topics or check back later.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                <div className="text-sm text-muted-foreground">
-                  Found {topicPosts.length} posts matching your topics out of {discoveryData?.totalFeedPosts || 0} feed posts
-                </div>
-                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {topicPosts.map((post) => (
-                    <PostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'linkedin')} />
-                  ))}
-                </div>
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="quora" className="space-y-6">
-            {loadingQuora || isRefetchingQuora ? (
-              <LoadingState />
-            ) : hasNoQuoraTopics ? (
-              <EmptyTopicsState />
-            ) : quoraPosts.length === 0 ? (
-              <Card className="border-dashed">
-                <CardContent className="py-12 text-center">
-                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Quora Questions Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    We searched Quora but didn't find questions matching your topics.
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Try adding more keywords to your topics or check back later.
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                <div className="text-sm text-muted-foreground">
-                  Found {quoraPosts.length} Quora questions matching your topics
-                  {quoraData?.searchQuery && (
-                    <span className="ml-2 text-xs">
-                      (searched: "{quoraData.searchQuery}")
-                    </span>
-                  )}
-                </div>
-                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {quoraPosts.map((post) => (
-                    <QuoraPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'quora')} />
-                  ))}
-                </div>
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="reddit" className="space-y-6">
-            {loadingReddit || isRefetchingReddit ? (
-              <LoadingState />
-            ) : hasNoRedditTopics ? (
-              <EmptyTopicsState />
-            ) : redditPosts.length === 0 ? (
-              <Card className="border-dashed">
-                <CardContent className="py-12 text-center">
-                  <Search className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Reddit Posts Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {submittedTopic 
-                      ? `We searched Reddit but didn't find posts matching "${submittedTopic}".`
-                      : "Enter a topic above to search Reddit for relevant posts."}
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                <div className="text-sm text-muted-foreground">
-                  Found {redditPosts.length} Reddit posts matching your topic
-                  {redditData?.searchQuery && (
-                    <span className="ml-2 text-xs">
-                      (searched: "{redditData.searchQuery}")
-                    </span>
-                  )}
-                </div>
-                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {redditPosts.map((post) => (
-                    <RedditPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'reddit')} />
-                  ))}
-                </div>
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="intelligence" className="space-y-0">
+        <div className="space-y-0">
             <div className="flex h-[calc(100vh-280px)] -mx-4 md:-mx-8">
               {/* Feedly-style Sidebar */}
               <div className={cn(
@@ -1282,8 +1144,7 @@ export default function EngagePage() {
                 </ScrollArea>
               </div>
             </div>
-          </TabsContent>
-        </Tabs>
+        </div>
       </div>
       
       <ContentKitModal 
