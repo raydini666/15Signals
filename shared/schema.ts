@@ -14,7 +14,7 @@ export const users = pgTable("users", {
 
 export const linkedinAccounts = pgTable("linkedin_accounts", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
   unipileAccountId: text("unipile_account_id").notNull().unique(),
   linkedinUsername: text("linkedin_username").notNull(),
   profileUrl: text("profile_url"),

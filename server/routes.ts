@@ -87,14 +87,26 @@ export async function registerRoutes(
     try {
       const { userId, username, password } = req.body;
       
+      // First, connect to Unipile (if this fails, user keeps existing account)
       const result = await connectLinkedinAccount({ username, password });
       
-      const linkedinAccount = await storage.createLinkedinAccount({
+      // Use upsert to atomically update or create the account (one per user)
+      const { account: linkedinAccount, replaced } = await storage.upsertLinkedinAccount({
         userId,
         unipileAccountId: result.account_id,
         linkedinUsername: username,
         status: result.status || "OK",
       });
+      
+      // If we replaced an old account, disconnect it from Unipile (non-critical)
+      if (replaced && replaced.unipileAccountId !== result.account_id) {
+        try {
+          await disconnectLinkedinAccount(replaced.unipileAccountId);
+          console.log('Disconnected replaced LinkedIn account for user:', userId);
+        } catch (e) {
+          console.log('Failed to disconnect old Unipile account (non-critical):', e);
+        }
+      }
 
       res.json(linkedinAccount);
     } catch (error: any) {
@@ -160,6 +172,7 @@ export async function registerRoutes(
         const userId = parseInt(name);
         
         if (!isNaN(userId)) {
+          // Check if this exact Unipile account already exists in our DB
           const existingAccount = await storage.getLinkedinAccountByUnipileId(account_id);
           if (existingAccount) {
             console.log('LinkedIn account already exists for Unipile ID:', account_id);
@@ -172,10 +185,12 @@ export async function registerRoutes(
             return res.status(400).json({ error: 'Invalid user' });
           }
 
+          // Use upsert to atomically update or create (one account per user)
+          let replaced: any = null;
           try {
             const profile = await getOwnLinkedInProfile(account_id);
             
-            await storage.createLinkedinAccount({
+            const result = await storage.upsertLinkedinAccount({
               userId,
               unipileAccountId: account_id,
               linkedinUsername: profile?.public_identifier || profile?.first_name || 'linkedin_user',
@@ -183,16 +198,27 @@ export async function registerRoutes(
               avatar: profile?.profile_picture_url || null,
               status: 'OK',
             });
-            
-            console.log('LinkedIn account created for user:', userId);
+            replaced = result.replaced;
+            console.log('LinkedIn account upserted for user:', userId);
           } catch (profileError: any) {
-            await storage.createLinkedinAccount({
+            const result = await storage.upsertLinkedinAccount({
               userId,
               unipileAccountId: account_id,
               linkedinUsername: 'linkedin_user',
               status: 'OK',
             });
-            console.log('LinkedIn account created without profile for user:', userId);
+            replaced = result.replaced;
+            console.log('LinkedIn account upserted without profile for user:', userId);
+          }
+          
+          // If we replaced an old account, disconnect it from Unipile (non-critical)
+          if (replaced && replaced.unipileAccountId !== account_id) {
+            try {
+              await disconnectLinkedinAccount(replaced.unipileAccountId);
+              console.log('Disconnected replaced Unipile account via webhook:', replaced.unipileAccountId);
+            } catch (e) {
+              console.log('Failed to disconnect old Unipile account in webhook (non-critical):', e);
+            }
           }
         }
       }
@@ -581,11 +607,21 @@ export async function registerRoutes(
       }
 
       const existingAccounts = await storage.getLinkedinAccountsByUserId(userId);
-      const existingUnipileIds = existingAccounts.map(a => a.unipileAccountId);
+      
+      // If user already has a LinkedIn account, don't sync more (one account per user)
+      if (existingAccounts.length > 0) {
+        return res.json({ 
+          synced: true, 
+          newAccountsCount: 0,
+          totalAccounts: existingAccounts.length,
+          accounts: existingAccounts,
+          message: "User already has a LinkedIn account connected"
+        });
+      }
       
       let userAccountsFromUnipile = await listLinkedinAccounts(userId);
       
-      if (userAccountsFromUnipile.length === 0 && existingAccounts.length === 0) {
+      if (userAccountsFromUnipile.length === 0) {
         console.log('No accounts with userId match found, syncing first available LinkedIn account for testing...');
         const allLinkedInAccounts = await listLinkedinAccounts(undefined, true);
         if (allLinkedInAccounts.length > 0) {
@@ -593,32 +629,29 @@ export async function registerRoutes(
         }
       }
       
-      const newAccounts = [];
+      // Only sync the first account (one per user)
+      const accountToSync = userAccountsFromUnipile[0];
+      let newAccount = null;
       
-      for (const account of userAccountsFromUnipile) {
-        if (!existingUnipileIds.includes(account.id)) {
-          try {
-            const profile = await getOwnLinkedInProfile(account.id);
-            
-            const newAccount = await storage.createLinkedinAccount({
-              userId,
-              unipileAccountId: account.id,
-              linkedinUsername: profile?.public_identifier || profile?.first_name || 'linkedin_user',
-              profileUrl: profile?.linkedin_url || null,
-              avatar: profile?.profile_picture_url || null,
-              status: account.connection_params?.status || 'OK',
-            });
-            
-            newAccounts.push(newAccount);
-          } catch (profileError: any) {
-            const newAccount = await storage.createLinkedinAccount({
-              userId,
-              unipileAccountId: account.id,
-              linkedinUsername: 'linkedin_user',
-              status: account.connection_params?.status || 'OK',
-            });
-            newAccounts.push(newAccount);
-          }
+      if (accountToSync) {
+        try {
+          const profile = await getOwnLinkedInProfile(accountToSync.id);
+          
+          newAccount = await storage.createLinkedinAccount({
+            userId,
+            unipileAccountId: accountToSync.id,
+            linkedinUsername: profile?.public_identifier || profile?.first_name || 'linkedin_user',
+            profileUrl: profile?.linkedin_url || null,
+            avatar: profile?.profile_picture_url || null,
+            status: accountToSync.connection_params?.status || 'OK',
+          });
+        } catch (profileError: any) {
+          newAccount = await storage.createLinkedinAccount({
+            userId,
+            unipileAccountId: accountToSync.id,
+            linkedinUsername: 'linkedin_user',
+            status: accountToSync.connection_params?.status || 'OK',
+          });
         }
       }
 
@@ -626,7 +659,7 @@ export async function registerRoutes(
       
       res.json({ 
         synced: true, 
-        newAccountsCount: newAccounts.length,
+        newAccountsCount: newAccount ? 1 : 0,
         totalAccounts: allAccounts.length,
         accounts: allAccounts
       });

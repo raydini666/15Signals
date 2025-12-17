@@ -74,6 +74,7 @@ export interface IStorage {
   getLinkedinAccountsByUserId(userId: number): Promise<LinkedinAccount[]>;
   getLinkedinAccountByUnipileId(unipileAccountId: string): Promise<LinkedinAccount | undefined>;
   createLinkedinAccount(account: InsertLinkedinAccount): Promise<LinkedinAccount>;
+  upsertLinkedinAccount(account: InsertLinkedinAccount): Promise<{ account: LinkedinAccount; replaced: LinkedinAccount | null }>;
   updateLinkedinAccountStatus(id: number, status: string): Promise<void>;
   deleteLinkedinAccount(id: number): Promise<void>;
   
@@ -182,6 +183,31 @@ export class DatabaseStorage implements IStorage {
   async createLinkedinAccount(account: InsertLinkedinAccount): Promise<LinkedinAccount> {
     const [newAccount] = await db.insert(linkedinAccounts).values(account).returning();
     return newAccount;
+  }
+
+  async upsertLinkedinAccount(account: InsertLinkedinAccount): Promise<{ account: LinkedinAccount; replaced: LinkedinAccount | null }> {
+    // First, get any existing account to return as 'replaced' (for disconnecting from Unipile later)
+    const existing = await this.getLinkedinAccountsByUserId(account.userId);
+    const replaced = existing.length > 0 ? existing[0] : null;
+    
+    // Use PostgreSQL ON CONFLICT for atomic upsert (race-condition safe)
+    const [result] = await db
+      .insert(linkedinAccounts)
+      .values(account)
+      .onConflictDoUpdate({
+        target: linkedinAccounts.userId,
+        set: {
+          unipileAccountId: account.unipileAccountId,
+          linkedinUsername: account.linkedinUsername,
+          profileUrl: account.profileUrl,
+          avatar: account.avatar,
+          status: account.status || 'OK',
+          connectedAt: new Date(),
+        },
+      })
+      .returning();
+    
+    return { account: result, replaced };
   }
 
   async updateLinkedinAccountStatus(id: number, status: string): Promise<void> {
