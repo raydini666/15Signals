@@ -331,17 +331,28 @@ export interface LinkedInPost {
   author_headline?: string;
   author_profile_picture?: string;
   author_provider_id?: string;
-  likes_count?: number;
-  comments_count?: number;
-  shares_count?: number;
+  reaction_counter?: number;
+  comment_counter?: number;
+  repost_counter?: number;
+  impressions_counter?: number;
   created_at?: string;
+  parsed_datetime?: string;
+  date?: string;
   url?: string;
-  media?: {
+  share_url?: string;
+  attachments?: {
     type?: string;
     url?: string;
-    thumbnail_url?: string;
+    size?: { width?: number; height?: number };
   }[];
   post_type?: string;
+  is_repost?: boolean;
+  author?: {
+    name?: string;
+    public_identifier?: string;
+    headline?: string;
+    is_company?: boolean;
+  };
 }
 
 export interface EnrichedCommenter {

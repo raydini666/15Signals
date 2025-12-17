@@ -43,9 +43,9 @@ function formatTimeAgo(dateString?: string): string {
 }
 
 function getEngagementRate(post: LinkedInPost): number {
-  const likes = post.likes_count || 0;
-  const comments = post.comments_count || 0;
-  const shares = post.shares_count || 0;
+  const likes = post.reaction_counter || 0;
+  const comments = post.comment_counter || 0;
+  const shares = post.repost_counter || 0;
   return likes + comments * 2 + shares * 3;
 }
 
@@ -381,12 +381,12 @@ export default function MyPostsPage() {
     if (sortBy === 'engagement') {
       return getEngagementRate(b) - getEngagementRate(a);
     }
-    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    return new Date(b.parsed_datetime || 0).getTime() - new Date(a.parsed_datetime || 0).getTime();
   });
 
-  const totalLikes = posts.reduce((sum, p) => sum + (p.likes_count || 0), 0);
-  const totalComments = posts.reduce((sum, p) => sum + (p.comments_count || 0), 0);
-  const totalShares = posts.reduce((sum, p) => sum + (p.shares_count || 0), 0);
+  const totalLikes = posts.reduce((sum, p) => sum + (p.reaction_counter || 0), 0);
+  const totalComments = posts.reduce((sum, p) => sum + (p.comment_counter || 0), 0);
+  const totalShares = posts.reduce((sum, p) => sum + (p.repost_counter || 0), 0);
   const avgEngagement = posts.length > 0 ? Math.round((totalLikes + totalComments + totalShares) / posts.length) : 0;
 
   return (
@@ -510,7 +510,7 @@ export default function MyPostsPage() {
                           <p className="font-semibold text-sm">
                             {profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'You'}
                           </p>
-                          <p className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</p>
+                          <p className="text-xs text-muted-foreground">{post.date || formatTimeAgo(post.parsed_datetime)}</p>
                         </div>
                         <div className="flex items-center gap-2">
                           <Badge 
@@ -524,8 +524,8 @@ export default function MyPostsPage() {
                           >
                             Score: {getEngagementRate(post)}
                           </Badge>
-                          {post.url && (
-                            <a href={post.url} target="_blank" rel="noopener noreferrer">
+                          {post.share_url && (
+                            <a href={post.share_url} target="_blank" rel="noopener noreferrer">
                               <Button variant="ghost" size="icon" className="h-8 w-8">
                                 <ArrowSquareOut className="h-4 w-4" />
                               </Button>
@@ -538,15 +538,15 @@ export default function MyPostsPage() {
                         {post.text || 'No content'}
                       </p>
                       
-                      {post.media && post.media.length > 0 && (
+                      {post.attachments && post.attachments.length > 0 && (
                         <div className="mb-4 rounded-lg overflow-hidden border">
-                          {post.media[0].type === 'video' ? (
+                          {post.attachments[0].type === 'video' ? (
                             <div className="bg-muted aspect-video flex items-center justify-center">
                               <span className="text-muted-foreground text-sm">Video content</span>
                             </div>
                           ) : (
                             <img 
-                              src={post.media[0].url || post.media[0].thumbnail_url} 
+                              src={post.attachments[0].url} 
                               alt="Post media"
                               className="w-full max-h-96 object-cover"
                               onError={(e) => {
@@ -564,18 +564,18 @@ export default function MyPostsPage() {
                       <div className="flex items-center gap-4 pt-4 mt-4 border-t">
                         <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
                           <ThumbsUp className="h-5 w-5" />
-                          <span className="font-medium">{(post.likes_count || 0).toLocaleString()}</span>
+                          <span className="font-medium">{(post.reaction_counter || 0).toLocaleString()}</span>
                           <span className="text-sm hidden sm:inline">Likes</span>
                         </button>
                         <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
                           <ChatCircle className="h-5 w-5" />
-                          <span className="font-medium">{post.comments_count || 0}</span>
+                          <span className="font-medium">{post.comment_counter || 0}</span>
                           <span className="text-sm hidden sm:inline">Comments</span>
                         </button>
                         <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
                           <ShareNetwork className="h-5 w-5" />
-                          <span className="font-medium">{post.shares_count || 0}</span>
-                          <span className="text-sm hidden sm:inline">Shares</span>
+                          <span className="font-medium">{post.repost_counter || 0}</span>
+                          <span className="text-sm hidden sm:inline">Reposts</span>
                         </button>
                       </div>
                       
@@ -583,7 +583,7 @@ export default function MyPostsPage() {
                         <PostEngagers 
                           postId={post.id} 
                           unipileAccountId={connectedAccount.unipileAccountId}
-                          commentsCount={post.comments_count || 0}
+                          commentsCount={post.comment_counter || 0}
                         />
                       )}
                     </CardContent>
