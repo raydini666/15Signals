@@ -483,6 +483,100 @@ interface CrawlResult {
   metadata: Record<string, any>;
 }
 
+// Jina Reader - Best free option for LLM-ready web scraping
+// Free: 10M tokens with API key, handles JavaScript via ML
+export async function crawlWithJinaReader(
+  urls: string[],
+  options: { maxPages?: number } = {}
+): Promise<CrawlResult[]> {
+  const jinaApiKey = process.env.JINA_API_KEY;
+  const results: CrawlResult[] = [];
+  const urlsToProcess = urls.slice(0, options.maxPages || 10);
+
+  for (const url of urlsToProcess) {
+    try {
+      const headers: Record<string, string> = {
+        "Accept": "application/json",
+      };
+      
+      if (jinaApiKey) {
+        headers["Authorization"] = `Bearer ${jinaApiKey}`;
+      }
+
+      const response = await fetch(`https://r.jina.ai/${url}`, {
+        headers,
+        signal: AbortSignal.timeout(30000),
+      });
+
+      if (!response.ok) {
+        console.log(`Jina Reader failed for ${url}: ${response.status}`);
+        continue;
+      }
+
+      const data = await response.json();
+      
+      results.push({
+        url: data.url || url,
+        title: data.title || "",
+        content: data.content || data.text || "",
+        markdown: data.content || "",
+        links: data.links || [],
+        metadata: {
+          author: data.author || null,
+          publishedDate: data.publishedTime || null,
+          description: data.description || "",
+          siteName: data.siteName || null,
+        },
+      });
+    } catch (error) {
+      console.error(`Jina Reader error for ${url}:`, error);
+    }
+  }
+
+  return results;
+}
+
+// Jina Search - Search the web and get LLM-ready results
+export async function searchWithJina(
+  query: string,
+  options: { maxResults?: number } = {}
+): Promise<WebSearchResult[]> {
+  const jinaApiKey = process.env.JINA_API_KEY;
+  
+  try {
+    const headers: Record<string, string> = {
+      "Accept": "application/json",
+    };
+    
+    if (jinaApiKey) {
+      headers["Authorization"] = `Bearer ${jinaApiKey}`;
+    }
+
+    const response = await fetch(`https://s.jina.ai/${encodeURIComponent(query)}`, {
+      headers,
+      signal: AbortSignal.timeout(30000),
+    });
+
+    if (!response.ok) {
+      console.error("Jina Search error:", response.status);
+      return [];
+    }
+
+    const data = await response.json();
+    
+    return (data.data || []).slice(0, options.maxResults || 10).map((r: any) => ({
+      title: r.title || "",
+      url: r.url || "",
+      content: r.content || r.description || "",
+      publishedDate: r.publishedTime,
+      score: r.score,
+    }));
+  } catch (error) {
+    console.error("Jina Search error:", error);
+    return [];
+  }
+}
+
 // Full Crawl4AI-style crawler with Playwright for JavaScript sites (FREE, open-source)
 export async function crawlWithPlaywright(
   urls: string[],

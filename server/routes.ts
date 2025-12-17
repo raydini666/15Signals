@@ -2233,5 +2233,40 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Jina Reader - Best free option, handles JS via ML, 10M free tokens with API key
+  app.post("/api/intelligence/jina", async (req, res) => {
+    try {
+      const { urls } = req.body;
+      
+      if (!urls || !Array.isArray(urls) || urls.length === 0) {
+        return res.status(400).json({ error: "urls array is required" });
+      }
+      
+      const { crawlWithJinaReader } = await import("./intelligence-service");
+      const results = await crawlWithJinaReader(urls);
+      
+      res.json({ results, count: results.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Jina Search - Search web and get LLM-ready results
+  app.get("/api/intelligence/jina-search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ error: "Query parameter 'q' is required" });
+      }
+      
+      const { searchWithJina } = await import("./intelligence-service");
+      const results = await searchWithJina(query);
+      
+      res.json({ results, count: results.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

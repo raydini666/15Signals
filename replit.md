@@ -28,6 +28,12 @@ Core features include:
   - TrendingContentCard component showing content with source badges, velocity indicators, and cluster tags
   - Supports custom topic search and saved Sidekick topics
   - Requires TAVILY_API_KEY secret for web search (optional - gracefully handles missing key)
+- **Jina Reader Integration**: Best free option for LLM-ready web scraping (10M free tokens with API key)
+  - API endpoints: POST /api/intelligence/jina (scrape URLs), GET /api/intelligence/jina-search (web search)
+  - Handles JavaScript sites via ML-based content inference
+  - Returns clean LLM-ready markdown
+  - 200 requests/min with API key (vs 20/min without)
+  - Optional JINA_API_KEY secret for higher rate limits
 - **Crawl4AI Custom Site Scraping**: Added ability to scrape specific websites using open-source libraries (FREE, no API costs)
   - Uses cheerio (HTML parsing) + turndown (HTML to Markdown) - completely free, no external API required
   - API endpoints: POST /api/intelligence/crawl (filtered by topics), POST /api/intelligence/crawl-raw (raw markdown)
