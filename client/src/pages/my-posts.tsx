@@ -20,8 +20,10 @@ import {
   CaretDown,
   CaretUp,
   UserCircle,
-  LinkSimple
+  LinkSimple,
+  Heart
 } from "@phosphor-icons/react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 const DEMO_USER_ID = 1;
@@ -224,6 +226,87 @@ function PostComments({ postId, unipileAccountId, commentsCount }: PostCommentsP
   );
 }
 
+interface PostEngagersProps {
+  postId: string;
+  unipileAccountId: string;
+  commentsCount: number;
+}
+
+function PostEngagers({ postId, unipileAccountId, commentsCount }: PostEngagersProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const { data: commentsData, isLoading } = useQuery({
+    queryKey: ['post-comments', postId],
+    queryFn: () => api.linkedin.getPostComments(DEMO_USER_ID, unipileAccountId, postId),
+    enabled: commentsCount > 0 && !!postId && !!unipileAccountId,
+  });
+
+  const commenters = (commentsData?.items || []).map((comment: any) => ({
+    name: comment.author?.name || comment.author_name || 'Unknown',
+    avatar: comment.author?.profile_picture_url || comment.author_profile_picture || null,
+  }));
+
+  const totalCommenters = commenters.length;
+  const displayCommenters = commenters.slice(0, 5);
+
+  if (commentsCount === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t">
+      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ChatCircle className="h-4 w-4 text-purple-500" />
+            <span className="text-xs text-muted-foreground">Commenters:</span>
+            {isLoading ? (
+              <Spinner className="h-3 w-3 animate-spin text-muted-foreground" />
+            ) : totalCommenters > 0 ? (
+              <div className="flex items-center -space-x-2">
+                {displayCommenters.map((commenter, idx) => (
+                  <Avatar key={idx} className="h-6 w-6 border-2 border-background">
+                    <AvatarImage src={commenter.avatar || undefined} />
+                    <AvatarFallback className="text-[10px]">{commenter.name.slice(0, 2)}</AvatarFallback>
+                  </Avatar>
+                ))}
+                {totalCommenters > 5 && (
+                  <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center text-[10px] font-medium">
+                    +{totalCommenters - 5}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <span className="text-xs text-muted-foreground italic">Loading...</span>
+            )}
+          </div>
+          {totalCommenters > 0 && (
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-6 text-xs gap-1">
+                {isExpanded ? <CaretUp className="h-3 w-3" /> : <CaretDown className="h-3 w-3" />}
+                {isExpanded ? 'Hide' : 'View all'}
+              </Button>
+            </CollapsibleTrigger>
+          )}
+        </div>
+        <CollapsibleContent>
+          <div className="mt-3 space-y-2">
+            {commenters.map((commenter, idx) => (
+              <div key={idx} className="flex items-center gap-2 p-2 bg-muted/30 rounded-lg">
+                <Avatar className="h-7 w-7">
+                  <AvatarImage src={commenter.avatar || undefined} />
+                  <AvatarFallback className="text-xs">{commenter.name.slice(0, 2)}</AvatarFallback>
+                </Avatar>
+                <span className="text-sm flex-1 truncate">{commenter.name}</span>
+              </div>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
+  );
+}
+
 export default function MyPostsPage() {
   const [sortBy, setSortBy] = useState<'recent' | 'engagement'>('recent');
 
@@ -262,16 +345,17 @@ export default function MyPostsPage() {
 
   return (
     <Layout>
-      <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-heading font-bold text-primary" data-testid="text-page-title">
-              My Posts
-            </h1>
-            <p className="text-muted-foreground">
-              Track your LinkedIn content performance and engagement metrics.
-            </p>
-          </div>
+      <div className="space-y-4 animate-in fade-in duration-500 max-w-5xl mx-auto p-4 md:p-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-heading font-bold text-primary" data-testid="text-page-title">
+            My Posts
+          </h1>
+          <Link href="/analytics">
+            <Button variant="outline" size="sm" className="gap-2">
+              <ChartLineUp className="h-4 w-4" />
+              Analytics
+            </Button>
+          </Link>
         </div>
 
         {!connectedAccount ? (
@@ -306,84 +390,47 @@ export default function MyPostsPage() {
           </Card>
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                      <Eye className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{posts.length}</p>
-                      <p className="text-xs text-muted-foreground">Total Posts</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-                      <ThumbsUp className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{totalLikes.toLocaleString()}</p>
-                      <p className="text-xs text-muted-foreground">Total Likes</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
-                      <ChatCircle className="h-5 w-5 text-purple-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{totalComments.toLocaleString()}</p>
-                      <p className="text-xs text-muted-foreground">Total Comments</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-                      <ChartLineUp className="h-5 w-5 text-orange-600" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold">{avgEngagement}</p>
-                      <p className="text-xs text-muted-foreground">Avg Engagement</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="flex items-center justify-between border-b pb-4">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
-                <div className="flex gap-1">
-                  <Button
-                    variant={sortBy === 'recent' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setSortBy('recent')}
-                    data-testid="button-sort-recent"
-                  >
-                    Recent
-                  </Button>
-                  <Button
-                    variant={sortBy === 'engagement' ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setSortBy('engagement')}
-                    data-testid="button-sort-engagement"
-                  >
-                    Top Engagement
-                  </Button>
+            <div className="flex items-center justify-between flex-wrap gap-4 py-3 px-4 bg-muted/30 rounded-lg border">
+              <div className="flex items-center gap-6 text-sm">
+                <div className="flex items-center gap-2">
+                  <Eye className="h-4 w-4 text-blue-600" />
+                  <span className="font-semibold">{posts.length}</span>
+                  <span className="text-muted-foreground">posts</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ThumbsUp className="h-4 w-4 text-green-600" />
+                  <span className="font-semibold">{totalLikes.toLocaleString()}</span>
+                  <span className="text-muted-foreground">likes</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ChatCircle className="h-4 w-4 text-purple-600" />
+                  <span className="font-semibold">{totalComments.toLocaleString()}</span>
+                  <span className="text-muted-foreground">comments</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ChartLineUp className="h-4 w-4 text-orange-600" />
+                  <span className="font-semibold">{avgEngagement}</span>
+                  <span className="text-muted-foreground">avg score</span>
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">{posts.length} posts</p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={sortBy === 'recent' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSortBy('recent')}
+                  data-testid="button-sort-recent"
+                >
+                  Recent
+                </Button>
+                <Button
+                  variant={sortBy === 'engagement' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSortBy('engagement')}
+                  data-testid="button-sort-engagement"
+                >
+                  Top Engagement
+                </Button>
+              </div>
             </div>
 
             {sortedPosts.length === 0 ? (
@@ -397,76 +444,65 @@ export default function MyPostsPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid gap-4">
+              <div className="grid gap-3">
                 {sortedPosts.map((post, idx) => (
-                  <Card key={post.id || idx} className="hover:shadow-md transition-shadow" data-testid={`card-post-${idx}`}>
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-3">
-                          {profile?.profile_picture_url ? (
-                            <img 
-                              src={profile.profile_picture_url} 
-                              alt="Profile" 
-                              className="w-10 h-10 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                              <LinkedinLogo className="h-5 w-5 text-primary" />
+                  <Card key={post.id || idx} className="hover:shadow-sm transition-shadow border-l-4 border-l-primary/20" data-testid={`card-post-${idx}`}>
+                    <CardContent className="py-4">
+                      <div className="flex items-start gap-4">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</span>
+                            <Badge 
+                              variant="outline" 
+                              className={cn(
+                                "text-xs",
+                                getEngagementRate(post) >= 100 ? "border-green-300 bg-green-50 text-green-700" :
+                                getEngagementRate(post) >= 50 ? "border-blue-300 bg-blue-50 text-blue-700" :
+                                "border-gray-200 bg-gray-50 text-gray-600"
+                              )}
+                            >
+                              Score: {getEngagementRate(post)}
+                            </Badge>
+                          </div>
+                          
+                          <p className="text-sm text-foreground/90 line-clamp-3 whitespace-pre-wrap mb-3">
+                            {post.text || 'No content'}
+                          </p>
+                          
+                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Heart className="h-3.5 w-3.5 text-red-500" />
+                              <span>{(post.likes_count || 0).toLocaleString()}</span>
                             </div>
-                          )}
-                          <div>
-                            <p className="font-medium">
-                              {profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'You'}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</p>
+                            <div className="flex items-center gap-1">
+                              <ChatCircle className="h-3.5 w-3.5 text-purple-500" />
+                              <span>{post.comments_count || 0}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <ShareNetwork className="h-3.5 w-3.5 text-blue-500" />
+                              <span>{post.shares_count || 0}</span>
+                            </div>
                           </div>
                         </div>
-                        {post.url && (
-                          <a href={post.url} target="_blank" rel="noopener noreferrer">
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <ArrowSquareOut className="h-4 w-4" />
-                            </Button>
-                          </a>
-                        )}
+                        
+                        <div className="flex flex-col items-end gap-2">
+                          {post.url && (
+                            <a href={post.url} target="_blank" rel="noopener noreferrer">
+                              <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs">
+                                <ArrowSquareOut className="h-3.5 w-3.5" />
+                                View
+                              </Button>
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-foreground/90 line-clamp-4 whitespace-pre-wrap">
-                        {post.text || 'No content'}
-                      </p>
                       
                       {post.text && extractUrls(post.text).slice(0, 1).map((url) => (
                         <LinkPreview key={url} url={url} />
                       ))}
                       
-                      <div className="flex items-center gap-6 mt-4 pt-4 border-t">
-                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                          <ThumbsUp className="h-4 w-4" />
-                          <span>{(post.likes_count || 0).toLocaleString()}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                          <ChatCircle className="h-4 w-4" />
-                          <span>{post.comments_count || 0}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                          <ShareNetwork className="h-4 w-4" />
-                          <span>{post.shares_count || 0}</span>
-                        </div>
-                        <Badge 
-                          variant="outline" 
-                          className={cn(
-                            "ml-auto",
-                            getEngagementRate(post) >= 100 ? "border-green-300 bg-green-50 text-green-700" :
-                            getEngagementRate(post) >= 50 ? "border-blue-300 bg-blue-50 text-blue-700" :
-                            "border-gray-300 bg-gray-50 text-gray-700"
-                          )}
-                        >
-                          {getEngagementRate(post)} engagement score
-                        </Badge>
-                      </div>
-                      
                       {connectedAccount && post.id && (
-                        <PostComments 
+                        <PostEngagers 
                           postId={post.id} 
                           unipileAccountId={connectedAccount.unipileAccountId}
                           commentsCount={post.comments_count || 0}
