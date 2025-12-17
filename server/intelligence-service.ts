@@ -473,3 +473,116 @@ export async function toggleSaveContent(contentId: number): Promise<boolean> {
 
   return !item.isSaved;
 }
+
+interface CrawlResult {
+  url: string;
+  title: string;
+  content: string;
+  markdown: string;
+  links: string[];
+  metadata: Record<string, any>;
+}
+
+export async function crawlSiteWithCrawl4AI(
+  urls: string[],
+  options: { extractionPrompt?: string; maxPages?: number } = {}
+): Promise<CrawlResult[]> {
+  const apifyToken = process.env.APIFY_API_TOKEN;
+  if (!apifyToken) {
+    console.log("APIFY_API_TOKEN not configured, skipping Crawl4AI");
+    return [];
+  }
+
+  try {
+    const response = await fetch(
+      `https://api.apify.com/v2/acts/janbuchar~crawl4ai/run-sync-get-dataset-items?token=${apifyToken}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          urls: urls.slice(0, options.maxPages || 10),
+          crawlerOptions: {
+            headless: true,
+            verbose: false,
+          },
+          extractionPrompt: options.extractionPrompt,
+        }),
+        signal: AbortSignal.timeout(120000),
+      }
+    );
+
+    if (!response.ok) {
+      console.error("Crawl4AI error:", response.status, await response.text());
+      return [];
+    }
+
+    const results = await response.json();
+    
+    return (results || []).map((r: any) => ({
+      url: r.url || "",
+      title: r.title || r.metadata?.title || "",
+      content: r.text || r.content || "",
+      markdown: r.markdown || "",
+      links: r.links || [],
+      metadata: r.metadata || {},
+    }));
+  } catch (error) {
+    console.error("Crawl4AI error:", error);
+    return [];
+  }
+}
+
+export async function crawlAndExtractTrending(
+  userId: number,
+  siteUrls: string[],
+  topics: string[]
+): Promise<TrendingItem[]> {
+  const crawlResults = await crawlSiteWithCrawl4AI(siteUrls, {
+    extractionPrompt: `Extract articles, posts, or content relevant to: ${topics.join(", ")}`,
+    maxPages: 20,
+  });
+
+  const items: TrendingItem[] = [];
+  
+  for (const result of crawlResults) {
+    if (!result.content && !result.markdown) continue;
+    
+    const content = result.markdown || result.content;
+    const relevanceScore = calculateRelevanceScore(content, topics);
+    
+    if (relevanceScore > 30) {
+      items.push({
+        source: "custom_crawl",
+        sourceUrl: result.url,
+        title: result.title,
+        content: content.slice(0, 2000),
+        authorName: result.metadata?.author || null,
+        publishedAt: result.metadata?.publishedDate ? new Date(result.metadata.publishedDate) : null,
+        topics: topics.filter(t => content.toLowerCase().includes(t.toLowerCase())),
+        relevanceScore,
+        engagementScore: 0,
+        likes: 0,
+        comments: 0,
+        shares: 0,
+      });
+    }
+  }
+
+  return items;
+}
+
+function calculateRelevanceScore(content: string, topics: string[]): number {
+  if (!content) return 0;
+  const lowerContent = content.toLowerCase();
+  let score = 0;
+  
+  for (const topic of topics) {
+    const regex = new RegExp(topic.toLowerCase(), 'gi');
+    const matches = lowerContent.match(regex);
+    if (matches) {
+      score += matches.length * 10;
+    }
+  }
+  
+  return Math.min(score, 100);
+}

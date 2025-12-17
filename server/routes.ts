@@ -2177,5 +2177,43 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Custom site crawl with Crawl4AI - extracts content filtered by topics
+  app.post("/api/intelligence/crawl", async (req, res) => {
+    try {
+      const { urls, topics, userId } = req.body;
+      
+      if (!urls || !Array.isArray(urls) || urls.length === 0) {
+        return res.status(400).json({ error: "urls array is required" });
+      }
+      
+      const { crawlAndExtractTrending, getUserTopics } = await import("./intelligence-service");
+      
+      const userTopics = topics || (userId ? await getUserTopics(userId) : []);
+      const results = await crawlAndExtractTrending(userId || 1, urls, userTopics);
+      
+      res.json({ results, count: results.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Direct Crawl4AI endpoint for raw scraping
+  app.post("/api/intelligence/crawl-raw", async (req, res) => {
+    try {
+      const { urls, extractionPrompt } = req.body;
+      
+      if (!urls || !Array.isArray(urls) || urls.length === 0) {
+        return res.status(400).json({ error: "urls array is required" });
+      }
+      
+      const { crawlSiteWithCrawl4AI } = await import("./intelligence-service");
+      const results = await crawlSiteWithCrawl4AI(urls, { extractionPrompt });
+      
+      res.json({ results, count: results.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

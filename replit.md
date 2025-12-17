@@ -28,6 +28,13 @@ Core features include:
   - TrendingContentCard component showing content with source badges, velocity indicators, and cluster tags
   - Supports custom topic search and saved Sidekick topics
   - Requires TAVILY_API_KEY secret for web search (optional - gracefully handles missing key)
+- **Crawl4AI Custom Site Scraping**: Added ability to scrape specific websites using Crawl4AI via Apify
+  - Uses janbuchar~crawl4ai Apify actor for LLM-friendly web crawling
+  - API endpoints: POST /api/intelligence/crawl (filtered by topics), POST /api/intelligence/crawl-raw (raw markdown)
+  - Extracts clean markdown content optimized for AI processing
+  - Relevance scoring filters results based on user's configured topics
+  - Useful for scraping industry blogs, competitor sites, or specific content sources
+  - Requires APIFY_API_TOKEN secret (same as Reddit/Quora discovery)
 - **Advanced Analytics Dashboard**: Enhanced analytics with tabbed interface
   - Overview tab: Post metrics, engagement charts, top performing posts
   - Leaderboard tab: See who engages most with your content (biggest supporters)
