@@ -483,53 +483,96 @@ interface CrawlResult {
   metadata: Record<string, any>;
 }
 
+// Free, open-source web crawler using cheerio + turndown (no API costs)
 export async function crawlSiteWithCrawl4AI(
   urls: string[],
   options: { extractionPrompt?: string; maxPages?: number } = {}
 ): Promise<CrawlResult[]> {
-  const apifyToken = process.env.APIFY_API_TOKEN;
-  if (!apifyToken) {
-    console.log("APIFY_API_TOKEN not configured, skipping Crawl4AI");
-    return [];
-  }
+  const cheerio = await import("cheerio");
+  const TurndownService = (await import("turndown")).default;
+  const turndown = new TurndownService({
+    headingStyle: "atx",
+    codeBlockStyle: "fenced",
+  });
 
-  try {
-    const response = await fetch(
-      `https://api.apify.com/v2/acts/janbuchar~crawl4ai/run-sync-get-dataset-items?token=${apifyToken}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          urls: urls.slice(0, options.maxPages || 10),
-          crawlerOptions: {
-            headless: true,
-            verbose: false,
-          },
-          extractionPrompt: options.extractionPrompt,
-        }),
-        signal: AbortSignal.timeout(120000),
+  const results: CrawlResult[] = [];
+  const urlsToProcess = urls.slice(0, options.maxPages || 10);
+
+  for (const url of urlsToProcess) {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; 15signals-bot/1.0)",
+          "Accept": "text/html,application/xhtml+xml",
+        },
+        signal: AbortSignal.timeout(30000),
+      });
+
+      if (!response.ok) {
+        console.log(`Failed to fetch ${url}: ${response.status}`);
+        continue;
       }
-    );
 
-    if (!response.ok) {
-      console.error("Crawl4AI error:", response.status, await response.text());
-      return [];
+      const html = await response.text();
+      const $ = cheerio.load(html);
+
+      // Remove unwanted elements
+      $("script, style, nav, header, footer, aside, .ads, .advertisement, .sidebar").remove();
+
+      // Extract metadata
+      const title = $("title").text().trim() || 
+                   $('meta[property="og:title"]').attr("content") || 
+                   $("h1").first().text().trim() || "";
+      
+      const author = $('meta[name="author"]').attr("content") || 
+                    $('[rel="author"]').text().trim() || 
+                    $(".author").first().text().trim() || null;
+      
+      const publishedDate = $('meta[property="article:published_time"]').attr("content") ||
+                           $('time[datetime]').attr("datetime") ||
+                           $('meta[name="date"]').attr("content") || null;
+
+      const description = $('meta[name="description"]').attr("content") ||
+                         $('meta[property="og:description"]').attr("content") || "";
+
+      // Extract main content
+      const mainContent = $("article, main, .content, .post-content, .entry-content, #content").first();
+      const contentHtml = mainContent.length ? mainContent.html() : $("body").html();
+
+      // Convert to markdown
+      const markdown = contentHtml ? turndown.turndown(contentHtml) : "";
+      
+      // Extract text content
+      const textContent = mainContent.length ? mainContent.text() : $("body").text();
+      const cleanContent = textContent.replace(/\s+/g, " ").trim();
+
+      // Extract links
+      const links: string[] = [];
+      $("a[href]").each((_, el) => {
+        const href = $(el).attr("href");
+        if (href && href.startsWith("http")) {
+          links.push(href);
+        }
+      });
+
+      results.push({
+        url,
+        title,
+        content: cleanContent.slice(0, 5000),
+        markdown: markdown.slice(0, 10000),
+        links: Array.from(new Set(links)).slice(0, 50),
+        metadata: {
+          author,
+          publishedDate,
+          description,
+        },
+      });
+    } catch (error) {
+      console.error(`Error crawling ${url}:`, error);
     }
-
-    const results = await response.json();
-    
-    return (results || []).map((r: any) => ({
-      url: r.url || "",
-      title: r.title || r.metadata?.title || "",
-      content: r.text || r.content || "",
-      markdown: r.markdown || "",
-      links: r.links || [],
-      metadata: r.metadata || {},
-    }));
-  } catch (error) {
-    console.error("Crawl4AI error:", error);
-    return [];
   }
+
+  return results;
 }
 
 export async function crawlAndExtractTrending(
