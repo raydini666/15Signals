@@ -20,8 +20,7 @@ import {
   CaretDown,
   CaretUp,
   UserCircle,
-  LinkSimple,
-  Heart
+  LinkSimple
 } from "@phosphor-icons/react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -241,7 +240,7 @@ function PostEngagers({ postId, unipileAccountId, commentsCount }: PostEngagersP
     enabled: commentsCount > 0 && !!postId && !!unipileAccountId,
   });
 
-  const commenters = (commentsData?.items || []).map((comment: any) => ({
+  const commenters: { name: string; avatar: string | null }[] = (commentsData?.items || []).map((comment: any) => ({
     name: comment.author?.name || comment.author_name || 'Unknown',
     avatar: comment.author?.profile_picture_url || comment.author_profile_picture || null,
   }));
@@ -444,62 +443,74 @@ export default function MyPostsPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid gap-3">
+              <div className="grid gap-4">
                 {sortedPosts.map((post, idx) => (
-                  <Card key={post.id || idx} className="hover:shadow-sm transition-shadow border-l-4 border-l-primary/20" data-testid={`card-post-${idx}`}>
-                    <CardContent className="py-4">
-                      <div className="flex items-start gap-4">
+                  <Card key={post.id || idx} className="hover:shadow-md transition-shadow" data-testid={`card-post-${idx}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3 mb-3">
+                        {profile?.profile_picture_url ? (
+                          <img 
+                            src={profile.profile_picture_url} 
+                            alt="Profile" 
+                            className="w-12 h-12 rounded-full object-cover flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-[#0A66C2] flex items-center justify-center flex-shrink-0">
+                            <LinkedinLogo weight="fill" className="h-6 w-6 text-white" />
+                          </div>
+                        )}
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</span>
-                            <Badge 
-                              variant="outline" 
-                              className={cn(
-                                "text-xs",
-                                getEngagementRate(post) >= 100 ? "border-green-300 bg-green-50 text-green-700" :
-                                getEngagementRate(post) >= 50 ? "border-blue-300 bg-blue-50 text-blue-700" :
-                                "border-gray-200 bg-gray-50 text-gray-600"
-                              )}
-                            >
-                              Score: {getEngagementRate(post)}
-                            </Badge>
-                          </div>
-                          
-                          <p className="text-sm text-foreground/90 line-clamp-3 whitespace-pre-wrap mb-3">
-                            {post.text || 'No content'}
+                          <p className="font-semibold text-sm">
+                            {profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'You'}
                           </p>
-                          
-                          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                            <div className="flex items-center gap-1">
-                              <Heart className="h-3.5 w-3.5 text-red-500" />
-                              <span>{(post.likes_count || 0).toLocaleString()}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <ChatCircle className="h-3.5 w-3.5 text-purple-500" />
-                              <span>{post.comments_count || 0}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <ShareNetwork className="h-3.5 w-3.5 text-blue-500" />
-                              <span>{post.shares_count || 0}</span>
-                            </div>
-                          </div>
+                          <p className="text-xs text-muted-foreground">{formatTimeAgo(post.created_at)}</p>
                         </div>
-                        
-                        <div className="flex flex-col items-end gap-2">
+                        <div className="flex items-center gap-2">
+                          <Badge 
+                            variant="outline" 
+                            className={cn(
+                              "text-xs",
+                              getEngagementRate(post) >= 100 ? "border-green-300 bg-green-50 text-green-700" :
+                              getEngagementRate(post) >= 50 ? "border-blue-300 bg-blue-50 text-blue-700" :
+                              "border-gray-200 bg-gray-50 text-gray-600"
+                            )}
+                          >
+                            Score: {getEngagementRate(post)}
+                          </Badge>
                           {post.url && (
                             <a href={post.url} target="_blank" rel="noopener noreferrer">
-                              <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs">
-                                <ArrowSquareOut className="h-3.5 w-3.5" />
-                                View
+                              <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <ArrowSquareOut className="h-4 w-4" />
                               </Button>
                             </a>
                           )}
                         </div>
                       </div>
                       
+                      <p className="text-sm text-foreground/90 line-clamp-4 whitespace-pre-wrap mb-4">
+                        {post.text || 'No content'}
+                      </p>
+                      
                       {post.text && extractUrls(post.text).slice(0, 1).map((url) => (
                         <LinkPreview key={url} url={url} />
                       ))}
+                      
+                      <div className="flex items-center justify-between pt-3 mt-3 border-t">
+                        <div className="flex items-center gap-6">
+                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                            <ThumbsUp className="h-5 w-5" />
+                            <span className="font-medium">{(post.likes_count || 0).toLocaleString()}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                            <ChatCircle className="h-5 w-5" />
+                            <span className="font-medium">{post.comments_count || 0}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                            <ShareNetwork className="h-5 w-5" />
+                            <span className="font-medium">{post.shares_count || 0}</span>
+                          </div>
+                        </div>
+                      </div>
                       
                       {connectedAccount && post.id && (
                         <PostEngagers 
