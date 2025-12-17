@@ -17,6 +17,11 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Single LinkedIn Account Per User**: Enforced one LinkedIn account per user (multi-account support reserved for paid tier)
+  - Added UNIQUE constraint on linkedin_accounts.user_id column
+  - Implemented atomic upsert using PostgreSQL ON CONFLICT for race-condition safety
+  - When user connects a new account, old Unipile account is disconnected after new one is saved
+  - All flows (connect endpoint, webhook) use upsert to prevent duplicates
 - **Topic-Based Post Discovery (Engage Page)**: Find LinkedIn posts matching your Sidekick topics
   - API endpoint: GET /api/discover/posts/:userId - fetches feed and filters by topic keywords
   - API endpoint: GET /api/discover/feed/:userId - get raw LinkedIn feed posts
