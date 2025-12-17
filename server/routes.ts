@@ -2072,5 +2072,110 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // ============= INTELLIGENCE / TRENDING TOPICS ROUTES =============
+  
+  // Fetch trending content from all sources (web, newsletters, social)
+  app.get("/api/intelligence/trending/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const sources = req.query.sources ? (req.query.sources as string).split(",") : undefined;
+      const customTopics = req.query.topics ? (req.query.topics as string).split(",") : undefined;
+      const refresh = req.query.refresh === "true";
+      
+      // Import intelligence service dynamically
+      const { fetchTrendingIntelligence, saveTrendingContent, getCachedTrendingContent } = await import("./intelligence-service");
+      
+      // Return cached if not refreshing
+      if (!refresh) {
+        const cached = await getCachedTrendingContent(userId);
+        if (cached.length > 0) {
+          return res.json({ items: cached, cached: true });
+        }
+      }
+      
+      // Fetch fresh content
+      const items = await fetchTrendingIntelligence(userId, {
+        sources,
+        customTopics,
+        maxResults: 50,
+      });
+      
+      // Save to database
+      await saveTrendingContent(userId, items);
+      
+      res.json({ items, cached: false });
+    } catch (error: any) {
+      console.error("Error fetching trending intelligence:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get cached trending content only
+  app.get("/api/intelligence/cached/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { getCachedTrendingContent } = await import("./intelligence-service");
+      const items = await getCachedTrendingContent(userId);
+      res.json({ items });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Mark content as read
+  app.post("/api/intelligence/read/:contentId", async (req, res) => {
+    try {
+      const contentId = parseInt(req.params.contentId);
+      const { markContentAsRead } = await import("./intelligence-service");
+      await markContentAsRead(contentId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Toggle save content
+  app.post("/api/intelligence/save/:contentId", async (req, res) => {
+    try {
+      const contentId = parseInt(req.params.contentId);
+      const { toggleSaveContent } = await import("./intelligence-service");
+      const isSaved = await toggleSaveContent(contentId);
+      res.json({ isSaved });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Get user's topics for intelligence
+  app.get("/api/intelligence/topics/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const { getUserTopics } = await import("./intelligence-service");
+      const topics = await getUserTopics(userId);
+      res.json({ topics });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Web search only endpoint
+  app.get("/api/intelligence/web-search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ error: "Query parameter 'q' is required" });
+      }
+      
+      const { searchWebWithTavily } = await import("./intelligence-service");
+      const results = await searchWebWithTavily(query, {
+        maxResults: 15,
+      });
+      
+      res.json({ results });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

@@ -554,6 +554,35 @@ export type PostAnalytics = typeof postAnalytics.$inferSelect;
 export type InsertGrowthMetrics = z.infer<typeof insertGrowthMetricsSchema>;
 export type GrowthMetrics = typeof growthMetrics.$inferSelect;
 
+// Trending Content - discovered content from web search, social, and newsletters
+export const trendingContent = pgTable("trending_content", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  source: text("source").notNull(), // 'web_search', 'linkedin', 'reddit', 'quora', 'newsletter'
+  sourceUrl: text("source_url"),
+  title: text("title"),
+  content: text("content").notNull(),
+  authorName: text("author_name"),
+  authorUrl: text("author_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  publishedAt: timestamp("published_at"),
+  topics: text("topics").array().notNull().default(sql`'{}'::text[]`),
+  relevanceScore: integer("relevance_score").notNull().default(0),
+  engagementScore: integer("engagement_score").notNull().default(0),
+  likes: integer("likes").notNull().default(0),
+  comments: integer("comments").notNull().default(0),
+  shares: integer("shares").notNull().default(0),
+  velocity: text("velocity"), // 'rising', 'stable', 'declining'
+  clusterId: text("cluster_id"), // for grouping similar topics
+  isRead: boolean("is_read").notNull().default(false),
+  isSaved: boolean("is_saved").notNull().default(false),
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+});
+
+export const insertTrendingContentSchema = createInsertSchema(trendingContent).omit({ id: true, fetchedAt: true });
+export type InsertTrendingContent = z.infer<typeof insertTrendingContentSchema>;
+export type TrendingContent = typeof trendingContent.$inferSelect;
+
 // AI Sidekick schemas and types
 export const insertSidekickTopicSchema = createInsertSchema(sidekickTopics).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSidekickProfileCriteriaSchema = createInsertSchema(sidekickProfileCriteria).omit({ id: true, createdAt: true, updatedAt: true });

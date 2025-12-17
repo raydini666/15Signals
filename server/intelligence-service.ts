@@ -1,0 +1,475 @@
+import OpenAI from "openai";
+import { db } from "./db";
+import { trendingContent, sidekickTopics } from "@shared/schema";
+import { eq, desc, and, sql, inArray } from "drizzle-orm";
+
+const openai = new OpenAI();
+
+interface WebSearchResult {
+  title: string;
+  url: string;
+  content: string;
+  publishedDate?: string;
+  score?: number;
+}
+
+interface NewsletterResult {
+  title: string;
+  url: string;
+  content: string;
+  authorName?: string;
+  publishedDate?: string;
+  source: string;
+}
+
+interface TrendingItem {
+  id?: number;
+  source: string;
+  sourceUrl: string | null;
+  title: string | null;
+  content: string;
+  authorName: string | null;
+  publishedAt: Date | null;
+  topics: string[];
+  relevanceScore: number;
+  engagementScore: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  velocity?: string;
+  clusterId?: string;
+}
+
+export async function getUserTopics(userId: number): Promise<string[]> {
+  const topics = await db.select()
+    .from(sidekickTopics)
+    .where(and(eq(sidekickTopics.userId, userId), eq(sidekickTopics.isActive, true)));
+  
+  const allKeywords: string[] = [];
+  for (const topic of topics) {
+    allKeywords.push(topic.name);
+    if (topic.keywords && topic.keywords.length > 0) {
+      allKeywords.push(...topic.keywords);
+    }
+  }
+  
+  return Array.from(new Set(allKeywords));
+}
+
+export async function searchWebWithTavily(
+  query: string,
+  options: { searchDepth?: string; maxResults?: number; includeNews?: boolean } = {}
+): Promise<WebSearchResult[]> {
+  const tavilyApiKey = process.env.TAVILY_API_KEY;
+  if (!tavilyApiKey) {
+    console.log("TAVILY_API_KEY not configured, skipping web search");
+    return [];
+  }
+
+  try {
+    const response = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        api_key: tavilyApiKey,
+        query,
+        search_depth: options.searchDepth || "basic",
+        max_results: options.maxResults || 10,
+        include_domains: [],
+        exclude_domains: [],
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("Tavily API error:", response.status, await response.text());
+      return [];
+    }
+
+    const data = await response.json();
+    
+    return (data.results || []).map((r: any) => ({
+      title: r.title || "",
+      url: r.url || "",
+      content: r.content || r.snippet || "",
+      publishedDate: r.published_date,
+      score: r.score,
+    }));
+  } catch (error) {
+    console.error("Tavily search error:", error);
+    return [];
+  }
+}
+
+export async function searchNewslettersWithApify(
+  topics: string[]
+): Promise<NewsletterResult[]> {
+  const apifyToken = process.env.APIFY_API_TOKEN;
+  if (!apifyToken) {
+    console.log("APIFY_API_TOKEN not configured, skipping newsletter search");
+    return [];
+  }
+
+  try {
+    const searchQuery = topics.slice(0, 3).join(" ");
+    
+    const response = await fetch(
+      `https://api.apify.com/v2/acts/jupri~substack-article-scraper/run-sync-get-dataset-items?token=${apifyToken}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          searchQuery,
+          maxArticles: 15,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      console.error("Apify newsletter error:", response.status, await response.text());
+      return [];
+    }
+
+    const data = await response.json();
+    
+    return (data || []).map((article: any) => ({
+      title: article.title || "",
+      url: article.url || article.canonicalUrl || "",
+      content: article.subtitle || article.description || article.excerpt || "",
+      authorName: article.author?.name || article.authorName || "",
+      publishedDate: article.publishedAt || article.date,
+      source: "newsletter",
+    }));
+  } catch (error) {
+    console.error("Newsletter search error:", error);
+    return [];
+  }
+}
+
+export async function searchRSSFeeds(
+  topics: string[]
+): Promise<NewsletterResult[]> {
+  const apifyToken = process.env.APIFY_API_TOKEN;
+  if (!apifyToken) {
+    return [];
+  }
+
+  const rssFeeds = [
+    "https://techcrunch.com/feed/",
+    "https://www.producthunt.com/feed",
+    "https://blog.ycombinator.com/rss",
+    "https://a16z.com/feed/",
+    "https://news.crunchbase.com/feed/",
+    "https://www.saastr.com/feed/",
+    "https://tomtunguz.com/feed/",
+  ];
+
+  try {
+    const response = await fetch(
+      `https://api.apify.com/v2/acts/drobnikj~rss-feed-scraper/run-sync-get-dataset-items?token=${apifyToken}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          urls: rssFeeds,
+          maxItems: 30,
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = await response.json();
+    const topicLower = topics.map(t => t.toLowerCase());
+    
+    return (data || [])
+      .filter((item: any) => {
+        const text = `${item.title || ""} ${item.description || ""}`.toLowerCase();
+        return topicLower.some(t => text.includes(t));
+      })
+      .map((item: any) => ({
+        title: item.title || "",
+        url: item.link || item.url || "",
+        content: item.description || item.content || "",
+        authorName: item.author || item.creator || "",
+        publishedDate: item.pubDate || item.date,
+        source: "rss",
+      }));
+  } catch (error) {
+    console.error("RSS feed error:", error);
+    return [];
+  }
+}
+
+export async function clusterTopicsWithAI(
+  items: TrendingItem[]
+): Promise<TrendingItem[]> {
+  if (items.length === 0) return items;
+
+  try {
+    const itemSummaries = items.slice(0, 50).map((item, idx) => ({
+      idx,
+      title: item.title || item.content.slice(0, 100),
+      topics: item.topics.join(", "),
+    }));
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `You are a content clustering expert. Group the following content items into topic clusters based on thematic similarity. Return a JSON array of objects with "idx" (original index) and "clusterId" (a short descriptive cluster name like "ai-tools", "startup-funding", "remote-work", etc.). Only return the JSON array, no other text.`,
+        },
+        {
+          role: "user",
+          content: JSON.stringify(itemSummaries),
+        },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    const clusters = result.clusters || result.data || [];
+
+    if (Array.isArray(clusters)) {
+      for (const cluster of clusters) {
+        if (typeof cluster.idx === "number" && items[cluster.idx]) {
+          items[cluster.idx].clusterId = cluster.clusterId;
+        }
+      }
+    }
+
+    return items;
+  } catch (error) {
+    console.error("AI clustering error:", error);
+    return items;
+  }
+}
+
+export async function calculateVelocity(
+  items: TrendingItem[]
+): Promise<TrendingItem[]> {
+  for (const item of items) {
+    const engagementTotal = item.likes + item.comments * 3 + item.shares * 5;
+    
+    const publishedDate = item.publishedAt ? new Date(item.publishedAt) : new Date();
+    const hoursAgo = (Date.now() - publishedDate.getTime()) / (1000 * 60 * 60);
+    
+    const velocityRate = hoursAgo > 0 ? engagementTotal / hoursAgo : engagementTotal;
+    
+    if (velocityRate > 100) {
+      item.velocity = "rising";
+    } else if (velocityRate > 20) {
+      item.velocity = "stable";
+    } else {
+      item.velocity = "declining";
+    }
+  }
+
+  return items;
+}
+
+export async function fetchTrendingIntelligence(
+  userId: number,
+  options: {
+    sources?: string[];
+    customTopics?: string[];
+    maxResults?: number;
+  } = {}
+): Promise<TrendingItem[]> {
+  const topics = options.customTopics && options.customTopics.length > 0
+    ? options.customTopics
+    : await getUserTopics(userId);
+
+  if (topics.length === 0) {
+    return [];
+  }
+
+  const sources = options.sources || ["web_search", "newsletter", "rss"];
+  const allItems: TrendingItem[] = [];
+
+  const searchPromises: Promise<void>[] = [];
+
+  if (sources.includes("web_search")) {
+    searchPromises.push(
+      (async () => {
+        const webQuery = topics.slice(0, 5).join(" OR ");
+        const webResults = await searchWebWithTavily(`${webQuery} trending news insights`, {
+          maxResults: options.maxResults || 15,
+        });
+        
+        for (const result of webResults) {
+          allItems.push({
+            source: "web_search",
+            sourceUrl: result.url,
+            title: result.title,
+            content: result.content,
+            authorName: null,
+            publishedAt: result.publishedDate ? new Date(result.publishedDate) : null,
+            topics: topics.filter(t => 
+              result.title.toLowerCase().includes(t.toLowerCase()) ||
+              result.content.toLowerCase().includes(t.toLowerCase())
+            ),
+            relevanceScore: Math.round((result.score || 0.5) * 100),
+            engagementScore: 0,
+            likes: 0,
+            comments: 0,
+            shares: 0,
+          });
+        }
+      })()
+    );
+  }
+
+  if (sources.includes("newsletter")) {
+    searchPromises.push(
+      (async () => {
+        const newsletters = await searchNewslettersWithApify(topics);
+        
+        for (const item of newsletters) {
+          allItems.push({
+            source: "newsletter",
+            sourceUrl: item.url,
+            title: item.title,
+            content: item.content,
+            authorName: item.authorName || null,
+            publishedAt: item.publishedDate ? new Date(item.publishedDate) : null,
+            topics: topics.filter(t => 
+              (item.title || "").toLowerCase().includes(t.toLowerCase()) ||
+              (item.content || "").toLowerCase().includes(t.toLowerCase())
+            ),
+            relevanceScore: 50,
+            engagementScore: 0,
+            likes: 0,
+            comments: 0,
+            shares: 0,
+          });
+        }
+      })()
+    );
+  }
+
+  if (sources.includes("rss")) {
+    searchPromises.push(
+      (async () => {
+        const rssItems = await searchRSSFeeds(topics);
+        
+        for (const item of rssItems) {
+          allItems.push({
+            source: "rss",
+            sourceUrl: item.url,
+            title: item.title,
+            content: item.content,
+            authorName: item.authorName || null,
+            publishedAt: item.publishedDate ? new Date(item.publishedDate) : null,
+            topics: topics.filter(t => 
+              (item.title || "").toLowerCase().includes(t.toLowerCase()) ||
+              (item.content || "").toLowerCase().includes(t.toLowerCase())
+            ),
+            relevanceScore: 40,
+            engagementScore: 0,
+            likes: 0,
+            comments: 0,
+            shares: 0,
+          });
+        }
+      })()
+    );
+  }
+
+  await Promise.all(searchPromises);
+
+  const clusteredItems = await clusterTopicsWithAI(allItems);
+  const itemsWithVelocity = await calculateVelocity(clusteredItems);
+
+  itemsWithVelocity.sort((a, b) => {
+    const aScore = a.relevanceScore + (a.velocity === "rising" ? 20 : 0);
+    const bScore = b.relevanceScore + (b.velocity === "rising" ? 20 : 0);
+    return bScore - aScore;
+  });
+
+  return itemsWithVelocity.slice(0, options.maxResults || 50);
+}
+
+export async function saveTrendingContent(
+  userId: number,
+  items: TrendingItem[]
+): Promise<void> {
+  if (items.length === 0) return;
+
+  try {
+    await db.delete(trendingContent)
+      .where(eq(trendingContent.userId, userId));
+
+    for (const item of items) {
+      await db.insert(trendingContent).values({
+        userId,
+        source: item.source,
+        sourceUrl: item.sourceUrl,
+        title: item.title,
+        content: item.content,
+        authorName: item.authorName,
+        publishedAt: item.publishedAt,
+        topics: item.topics,
+        relevanceScore: item.relevanceScore,
+        engagementScore: item.engagementScore,
+        likes: item.likes,
+        comments: item.comments,
+        shares: item.shares,
+        velocity: item.velocity,
+        clusterId: item.clusterId,
+      });
+    }
+  } catch (error) {
+    console.error("Error saving trending content:", error);
+  }
+}
+
+export async function getCachedTrendingContent(userId: number): Promise<TrendingItem[]> {
+  const items = await db.select()
+    .from(trendingContent)
+    .where(eq(trendingContent.userId, userId))
+    .orderBy(desc(trendingContent.relevanceScore))
+    .limit(100);
+
+  return items.map(item => ({
+    id: item.id,
+    source: item.source,
+    sourceUrl: item.sourceUrl,
+    title: item.title,
+    content: item.content,
+    authorName: item.authorName,
+    publishedAt: item.publishedAt,
+    topics: item.topics,
+    relevanceScore: item.relevanceScore,
+    engagementScore: item.engagementScore,
+    likes: item.likes,
+    comments: item.comments,
+    shares: item.shares,
+    velocity: item.velocity || undefined,
+    clusterId: item.clusterId || undefined,
+  }));
+}
+
+export async function markContentAsRead(contentId: number): Promise<void> {
+  await db.update(trendingContent)
+    .set({ isRead: true })
+    .where(eq(trendingContent.id, contentId));
+}
+
+export async function toggleSaveContent(contentId: number): Promise<boolean> {
+  const [item] = await db.select()
+    .from(trendingContent)
+    .where(eq(trendingContent.id, contentId));
+
+  if (!item) return false;
+
+  await db.update(trendingContent)
+    .set({ isSaved: !item.isSaved })
+    .where(eq(trendingContent.id, contentId));
+
+  return !item.isSaved;
+}
