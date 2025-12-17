@@ -1077,6 +1077,7 @@ export interface TrendingContent {
   content: string;
   authorName: string | null;
   publishedAt: string | null;
+  thumbnailUrl?: string | null;
   topics: string[];
   relevanceScore: number;
   engagementScore: number;

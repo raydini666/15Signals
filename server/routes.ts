@@ -1461,23 +1461,22 @@ export async function registerRoutes(
     }
   });
 
-  // Reddit content discovery via Apify
+  // Reddit content discovery - FREE using public JSON endpoints (no API key required)
   app.get("/api/discover/reddit/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 20;
       const customTopic = (req.query.topic as string || '').trim();
       
-      const apifyToken = process.env.APIFY_API_TOKEN;
-      if (!apifyToken) {
-        return res.status(500).json({ error: "Apify API token not configured" });
-      }
+      const { searchRedditPosts, calculateRedditRelevance } = await import("./reddit-scraper");
       
       let searchQuery: string;
       let activeTopics: any[] = [];
+      let allKeywords: string[] = [];
       
       if (customTopic) {
         searchQuery = customTopic;
+        allKeywords = customTopic.toLowerCase().split(/\s+/).filter((k: string) => k.length > 2);
       } else {
         const topics = await storage.getTopicsByUserId(userId);
         activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
@@ -1490,47 +1489,24 @@ export async function registerRoutes(
           });
         }
         
-        const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
+        allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
         searchQuery = allKeywords.slice(0, 3).join(" ");
       }
       
-      // Use Apify Reddit scraper
-      const apifyUrl = `https://api.apify.com/v2/acts/trudax~reddit-scraper-lite/run-sync-get-dataset-items?token=${apifyToken}`;
-      
-      const apifyResponse = await fetch(apifyUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          searchPosts: {
-            term: searchQuery,
-            sort: "relevance",
-            time: "week",
-          },
-          maxPostCount: limit,
-          maxComments: 0,
-          proxy: { useApifyProxy: true },
-        }),
+      const result = await searchRedditPosts(searchQuery, {
+        sort: 'relevance',
+        time: 'week',
+        limit: Math.min(limit, 50),
       });
       
-      if (!apifyResponse.ok) {
-        const errorText = await apifyResponse.text();
-        console.error("Apify Reddit error:", errorText);
-        throw new Error(`Apify API error: ${apifyResponse.status}`);
-      }
-      
-      const redditData = await apifyResponse.json();
-      const searchKeywords = customTopic ? customTopic.toLowerCase().split(/\s+/).filter((k: string) => k.length > 2) : [];
-      
-      const items = (redditData || []).map((item: any, index: number) => {
-        const text = item.title || '';
-        const body = item.body || item.selftext || '';
-        const fullText = `${text} ${body}`.toLowerCase();
+      const items = result.posts.map((post, index) => {
+        const fullText = `${post.title} ${post.selftext}`.toLowerCase();
         
         const matchedTopics: string[] = customTopic ? [customTopic] : [];
         const matchedKeywords: string[] = [];
         
         if (customTopic) {
-          for (const kw of searchKeywords) {
+          for (const kw of allKeywords) {
             if (fullText.includes(kw) && !matchedKeywords.includes(kw)) {
               matchedKeywords.push(kw);
             }
@@ -1546,22 +1522,23 @@ export async function registerRoutes(
           }
         }
         
-        const relevanceScore = matchedKeywords.length * 10 + (item.score || 0) + (item.numberOfComments || 0);
+        const relevanceScore = calculateRedditRelevance(post, allKeywords);
         
         return {
-          id: `reddit-${index}-${Date.now()}`,
-          text: text,
-          body: body,
-          share_url: item.url || `https://reddit.com${item.permalink}`,
-          subreddit: item.subreddit || item.communityName,
-          author: { name: item.author || item.username || 'Redditor', headline: item.subreddit ? `r/${item.subreddit}` : '' },
-          reaction_counter: item.score || item.upvotes || 0,
-          comment_counter: item.numberOfComments || item.numComments || 0,
+          id: `reddit-${post.id}-${index}`,
+          text: post.title,
+          body: post.selftext,
+          share_url: post.permalink,
+          subreddit: post.subreddit,
+          author: { name: post.author, headline: `r/${post.subreddit}` },
+          reaction_counter: post.score,
+          comment_counter: post.num_comments,
           matchedTopics,
           matchedKeywords,
           relevanceScore,
           platform: 'reddit',
-          date: item.createdAt || item.created,
+          date: new Date(post.created_utc * 1000).toISOString(),
+          thumbnail: post.thumbnail,
         };
       });
       
