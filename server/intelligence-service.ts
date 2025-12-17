@@ -483,7 +483,91 @@ interface CrawlResult {
   metadata: Record<string, any>;
 }
 
-// Free, open-source web crawler using cheerio + turndown (no API costs)
+// Full Crawl4AI-style crawler with Playwright for JavaScript sites (FREE, open-source)
+export async function crawlWithPlaywright(
+  urls: string[],
+  options: { waitForSelector?: string; scrollToBottom?: boolean; maxPages?: number } = {}
+): Promise<CrawlResult[]> {
+  const { chromium } = await import("playwright");
+  const TurndownService = (await import("turndown")).default;
+  const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+
+  const results: CrawlResult[] = [];
+  const urlsToProcess = urls.slice(0, options.maxPages || 10);
+
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    });
+
+    for (const url of urlsToProcess) {
+      try {
+        const page = await context.newPage();
+        await page.goto(url, { waitUntil: "networkidle", timeout: 30000 });
+
+        if (options.waitForSelector) {
+          await page.waitForSelector(options.waitForSelector, { timeout: 10000 }).catch(() => {});
+        }
+
+        if (options.scrollToBottom) {
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          await page.waitForTimeout(2000);
+        }
+
+        const title = await page.title();
+        const html = await page.content();
+
+        // Remove unwanted elements
+        await page.evaluate(() => {
+          const selectors = ["script", "style", "nav", "header", "footer", "aside", ".ads", ".advertisement"];
+          selectors.forEach(s => document.querySelectorAll(s).forEach(el => el.remove()));
+        });
+
+        const cleanHtml = await page.evaluate(() => {
+          const main = document.querySelector("article, main, .content, .post-content, #content");
+          return main ? main.innerHTML : document.body.innerHTML;
+        });
+
+        const markdown = turndown.turndown(cleanHtml);
+        const textContent = await page.evaluate(() => document.body.innerText);
+
+        const links = await page.evaluate(() =>
+          Array.from(document.querySelectorAll("a[href]"))
+            .map(a => a.getAttribute("href"))
+            .filter(h => h && h.startsWith("http"))
+        );
+
+        const metadata = await page.evaluate(() => ({
+          author: document.querySelector('meta[name="author"]')?.getAttribute("content") || null,
+          publishedDate: document.querySelector('meta[property="article:published_time"]')?.getAttribute("content") ||
+                        document.querySelector('time[datetime]')?.getAttribute("datetime") || null,
+          description: document.querySelector('meta[name="description"]')?.getAttribute("content") || "",
+        }));
+
+        results.push({
+          url,
+          title,
+          content: textContent.replace(/\s+/g, " ").trim().slice(0, 5000),
+          markdown: markdown.slice(0, 10000),
+          links: Array.from(new Set(links as string[])).slice(0, 50),
+          metadata,
+        });
+
+        await page.close();
+      } catch (error) {
+        console.error(`Playwright error for ${url}:`, error);
+      }
+    }
+  } finally {
+    if (browser) await browser.close();
+  }
+
+  return results;
+}
+
+// Fast static crawler using cheerio + turndown (FREE, for non-JavaScript sites)
 export async function crawlSiteWithCrawl4AI(
   urls: string[],
   options: { extractionPrompt?: string; maxPages?: number } = {}

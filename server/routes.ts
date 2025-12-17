@@ -2197,7 +2197,7 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
-  // Direct Crawl4AI endpoint for raw scraping
+  // Direct Crawl4AI endpoint for raw scraping (static sites - fast)
   app.post("/api/intelligence/crawl-raw", async (req, res) => {
     try {
       const { urls, extractionPrompt } = req.body;
@@ -2208,6 +2208,24 @@ Create a content kit that helps the user write their own post inspired by or res
       
       const { crawlSiteWithCrawl4AI } = await import("./intelligence-service");
       const results = await crawlSiteWithCrawl4AI(urls, { extractionPrompt });
+      
+      res.json({ results, count: results.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Playwright crawler for JavaScript-heavy sites (slower but handles SPAs)
+  app.post("/api/intelligence/crawl-js", async (req, res) => {
+    try {
+      const { urls, waitForSelector, scrollToBottom } = req.body;
+      
+      if (!urls || !Array.isArray(urls) || urls.length === 0) {
+        return res.status(400).json({ error: "urls array is required" });
+      }
+      
+      const { crawlWithPlaywright } = await import("./intelligence-service");
+      const results = await crawlWithPlaywright(urls, { waitForSelector, scrollToBottom });
       
       res.json({ results, count: results.length });
     } catch (error: any) {

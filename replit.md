@@ -35,6 +35,8 @@ Core features include:
   - Relevance scoring filters results based on user's configured topics
   - Useful for scraping industry blogs, competitor sites, or specific content sources
   - No API key required - runs entirely self-hosted
+  - **Playwright support for JavaScript sites**: POST /api/intelligence/crawl-js with options: waitForSelector, scrollToBottom
+  - Two crawlers available: cheerio (fast, static sites) and Playwright (slower, handles SPAs/JavaScript)
 - **Advanced Analytics Dashboard**: Enhanced analytics with tabbed interface
   - Overview tab: Post metrics, engagement charts, top performing posts
   - Leaderboard tab: See who engages most with your content (biggest supporters)
