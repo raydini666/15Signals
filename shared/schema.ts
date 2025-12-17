@@ -435,6 +435,23 @@ export type LinkedinFollower = typeof linkedinFollowers.$inferSelect;
 export type InsertLinkedinSyncState = z.infer<typeof insertLinkedinSyncStateSchema>;
 export type LinkedinSyncState = typeof linkedinSyncState.$inferSelect;
 
+// API Usage Tracking for Unipile/LinkedIn limits
+export const apiUsageTracking = pgTable("api_usage_tracking", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  action: text("action").notNull(),
+  count: integer("count").notNull().default(1),
+  date: text("date").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("api_usage_account_action_date_idx").on(table.linkedinAccountId, table.action, table.date),
+]);
+
+export const insertApiUsageTrackingSchema = createInsertSchema(apiUsageTracking).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertApiUsageTracking = z.infer<typeof insertApiUsageTrackingSchema>;
+export type ApiUsageTracking = typeof apiUsageTracking.$inferSelect;
+
 // AI Sidekick schemas and types
 export const insertSidekickTopicSchema = createInsertSchema(sidekickTopics).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSidekickProfileCriteriaSchema = createInsertSchema(sidekickProfileCriteria).omit({ id: true, createdAt: true, updatedAt: true });

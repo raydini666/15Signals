@@ -26,6 +26,8 @@ import {
 } from "./unipile";
 import { runFullSync, getSyncStatus, syncConnections, syncFollowers } from "./linkedin-sync";
 import { startEngagementAnalysis, getAnalysisProgress } from "./engagement-analysis";
+import { trackApiUsage, getUsageSummary, getHistoricalUsage, checkLimitBeforeAction } from "./usage-tracking";
+import { getAllLimits } from "./provider-limits";
 import { 
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
@@ -1612,6 +1614,69 @@ ${postTexts}`
       res.json(result);
     } catch (error: any) {
       console.error("Error analyzing posts:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/usage/limits", async (_req, res) => {
+    try {
+      const limits = getAllLimits();
+      res.json(limits);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/usage/summary/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      if (isNaN(linkedinAccountId)) {
+        return res.status(400).json({ error: "Invalid account ID" });
+      }
+      const summary = await getUsageSummary(linkedinAccountId);
+      res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/usage/history/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const days = parseInt(req.query.days as string) || 7;
+      if (isNaN(linkedinAccountId)) {
+        return res.status(400).json({ error: "Invalid account ID" });
+      }
+      const history = await getHistoricalUsage(linkedinAccountId, days);
+      res.json(history);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/usage/check/:linkedinAccountId/:action", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      const { action } = req.params;
+      if (isNaN(linkedinAccountId)) {
+        return res.status(400).json({ error: "Invalid account ID" });
+      }
+      const check = await checkLimitBeforeAction(linkedinAccountId, action);
+      res.json(check);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/usage/track", async (req, res) => {
+    try {
+      const { linkedinAccountId, action, count } = req.body;
+      if (!linkedinAccountId || !action) {
+        return res.status(400).json({ error: "Missing linkedinAccountId or action" });
+      }
+      await trackApiUsage(linkedinAccountId, action, count || 1);
+      res.json({ success: true });
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
