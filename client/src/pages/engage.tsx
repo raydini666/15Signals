@@ -70,34 +70,29 @@ function ContentKitModal({ isOpen, onClose, contentKit, isLoading, postText }: C
             </div>
           ) : contentKit ? (
             <div className="space-y-6 py-4">
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
+              <div className="flex items-center gap-3 text-sm text-muted-foreground pb-2 border-b">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5" />
                   {contentKit.estimatedReadTime} min read
                 </span>
-                <Badge variant="outline">{contentKit.suggestedFormat}</Badge>
-                <Badge variant={contentKit.difficulty === 'easy' ? 'secondary' : contentKit.difficulty === 'medium' ? 'outline' : 'destructive'}>
-                  {contentKit.difficulty}
-                </Badge>
+                <Badge variant="secondary" className="text-xs font-normal">{contentKit.suggestedFormat}</Badge>
+                <Badge variant="secondary" className="text-xs font-normal capitalize">{contentKit.difficulty}</Badge>
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3 flex items-center gap-2">
-                  <Lightbulb className="h-4 w-4 text-yellow-500" />
-                  Headlines / Hooks
-                </h4>
+                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Headlines / Hooks</h4>
                 <div className="space-y-2">
                   {contentKit.headlines.map((headline, i) => (
-                    <div key={i} className="group flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
+                    <div key={i} className="group flex items-start gap-2 p-3 bg-muted/30 rounded-lg border border-border/50 hover:border-border transition-colors">
                       <span className="flex-1 text-sm">{headline}</span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                        className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
                         onClick={() => copyToClipboard(headline, i)}
                         data-testid={`button-copy-headline-${i}`}
                       >
-                        {copiedIndex === i ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                        {copiedIndex === i ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                       </Button>
                     </div>
                   ))}
@@ -105,14 +100,11 @@ function ContentKitModal({ isOpen, onClose, contentKit, isLoading, postText }: C
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-500" />
-                  Key Talking Points
-                </h4>
-                <ul className="space-y-2">
+                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Key Talking Points</h4>
+                <ul className="space-y-2.5">
                   {contentKit.talkingPoints.map((point, i) => (
-                    <li key={i} className="flex items-start gap-2 text-sm">
-                      <span className="text-primary font-bold mt-0.5">•</span>
+                    <li key={i} className="flex items-start gap-2.5 text-sm">
+                      <span className="w-1.5 h-1.5 rounded-full bg-foreground/40 mt-2 flex-shrink-0"></span>
                       <span>{point}</span>
                     </li>
                   ))}
@@ -120,55 +112,49 @@ function ContentKitModal({ isOpen, onClose, contentKit, isLoading, postText }: C
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-purple-500" />
-                  Contrarian Take
-                </h4>
-                <div className="group flex items-start gap-2 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
-                  <span className="flex-1 text-sm italic">{contentKit.contrarianTake}</span>
+                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Contrarian Take</h4>
+                <div className="group flex items-start gap-2 p-4 bg-muted/30 rounded-lg border border-border/50 hover:border-border transition-colors">
+                  <span className="flex-1 text-sm italic text-foreground/80">{contentKit.contrarianTake}</span>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                    className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
                     onClick={() => copyToClipboard(contentKit.contrarianTake, 100)}
                     data-testid="button-copy-contrarian"
                   >
-                    {copiedIndex === 100 ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                    {copiedIndex === 100 ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                   </Button>
                 </div>
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3">Call to Action</h4>
-                <div className="group flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
+                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Call to Action</h4>
+                <div className="group flex items-start gap-2 p-3 bg-muted/30 rounded-lg border border-border/50 hover:border-border transition-colors">
                   <span className="flex-1 text-sm">{contentKit.callToAction}</span>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                    className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
                     onClick={() => copyToClipboard(contentKit.callToAction, 101)}
                     data-testid="button-copy-cta"
                   >
-                    {copiedIndex === 101 ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                    {copiedIndex === 101 ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                   </Button>
                 </div>
               </div>
 
               <div>
-                <h4 className="font-semibold mb-3 flex items-center gap-2">
-                  <Hash className="h-4 w-4 text-primary" />
-                  Hashtags
-                </h4>
-                <div className="flex flex-wrap gap-2">
+                <h4 className="text-sm font-medium mb-3 text-muted-foreground">Hashtags</h4>
+                <div className="flex flex-wrap gap-1.5">
                   {contentKit.hashtags.map((tag, i) => (
                     <Badge 
                       key={i} 
-                      variant="secondary" 
-                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
+                      variant="outline" 
+                      className="cursor-pointer text-xs font-normal hover:bg-muted transition-colors"
                       onClick={() => copyToClipboard(tag.startsWith('#') ? tag : `#${tag}`, 200 + i)}
                     >
                       {tag.startsWith('#') ? tag : `#${tag}`}
-                      {copiedIndex === 200 + i && <Check className="h-3 w-3 ml-1" />}
+                      {copiedIndex === 200 + i && <Check className="h-3 w-3 ml-1 text-green-600" />}
                     </Badge>
                   ))}
                 </div>
@@ -194,12 +180,12 @@ function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit
   
   return (
     <Card 
-      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-primary cursor-pointer group flex flex-col h-full"
+      className="group flex flex-col h-full card-hover"
       data-testid={`card-post-${post.id}`}
     >
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start mb-2">
-          <Badge variant="outline" className="bg-blue-100 text-blue-700 border-blue-200 font-semibold">
+          <Badge variant="secondary" className="text-xs font-medium">
             LinkedIn
           </Badge>
           <span className="text-xs text-muted-foreground">{formatTimeAgo(post.parsed_datetime || post.date)}</span>
@@ -216,8 +202,7 @@ function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit
         {post.matchedTopics.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
             {post.matchedTopics.map((topic, i) => (
-              <Badge key={i} variant="secondary" className="text-xs bg-primary/10 text-primary">
-                <Target className="w-3 h-3 mr-1" />
+              <Badge key={i} variant="outline" className="text-xs font-normal">
                 {topic}
               </Badge>
             ))}
@@ -255,7 +240,7 @@ function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit
             <MessageSquare className="w-3 h-3" /> 
             {post.comment_counter || 0}
           </span>
-          <span className="flex items-center gap-1 text-primary font-medium">
+          <span className="flex items-center gap-1 text-muted-foreground">
             <Sparkles className="w-3 h-3" />
             {post.relevanceScore}
           </span>
@@ -278,17 +263,17 @@ function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit
           <Button 
             size="sm" 
             variant="ghost" 
-            className="hover:text-primary hover:bg-primary/10 h-8 px-2"
+            className="h-8 px-3 text-muted-foreground hover:text-foreground"
             data-testid={`button-draft-reply-${post.id}`}
           >
-            Draft Reply
-            <MessageCircle className="ml-2 h-3 w-3" />
+            Reply
+            <MessageCircle className="ml-1.5 h-3 w-3" />
           </Button>
           {onGenerateKit && (
             <Button 
               size="sm" 
-              variant="default" 
-              className="h-8 px-3 gap-1"
+              variant="outline" 
+              className="h-8 px-3 gap-1.5"
               onClick={() => onGenerateKit(post)}
               data-testid={`button-content-kit-${post.id}`}
             >
@@ -311,12 +296,12 @@ function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit
   
   return (
     <Card 
-      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-orange-500 cursor-pointer group flex flex-col h-full"
+      className="group flex flex-col h-full card-hover"
       data-testid={`card-quora-${post.id}`}
     >
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start mb-2">
-          <Badge variant="outline" className="bg-orange-100 text-orange-700 border-orange-200 font-semibold">
+          <Badge variant="secondary" className="text-xs font-medium">
             Quora
           </Badge>
           <span className="text-xs text-muted-foreground">{formatTimeAgo(post.date)}</span>
@@ -324,8 +309,7 @@ function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit
         {post.matchedTopics.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
             {post.matchedTopics.map((topic, i) => (
-              <Badge key={i} variant="secondary" className="text-xs bg-orange-500/10 text-orange-700">
-                <Target className="w-3 h-3 mr-1" />
+              <Badge key={i} variant="outline" className="text-xs font-normal">
                 {topic}
               </Badge>
             ))}
@@ -369,7 +353,7 @@ function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit
               {post.view_count}
             </span>
           )}
-          <span className="flex items-center gap-1 text-orange-600 font-medium">
+          <span className="flex items-center gap-1 text-muted-foreground">
             <Sparkles className="w-3 h-3" />
             {post.relevanceScore}
           </span>
@@ -392,17 +376,17 @@ function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit
           <Button 
             size="sm" 
             variant="ghost" 
-            className="hover:text-orange-600 hover:bg-orange-50 h-8 px-2"
+            className="h-8 px-3 text-muted-foreground hover:text-foreground"
             data-testid={`button-answer-quora-${post.id}`}
           >
             Answer
-            <MessageCircle className="ml-2 h-3 w-3" />
+            <MessageCircle className="ml-1.5 h-3 w-3" />
           </Button>
           {onGenerateKit && (
             <Button 
               size="sm" 
-              variant="default" 
-              className="h-8 px-3 gap-1 bg-orange-600 hover:bg-orange-700"
+              variant="outline" 
+              className="h-8 px-3 gap-1.5"
               onClick={() => onGenerateKit(post)}
               data-testid={`button-content-kit-quora-${post.id}`}
             >
@@ -417,28 +401,27 @@ function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit
 }
 
 function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateKit?: (post: RedditPost) => void }) {
-  const title = post.title || '';
-  const body = post.selftext || '';
+  const title = post.text || '';
+  const body = post.body || '';
   const truncatedTitle = title.length > 150 ? title.substring(0, 150) + '...' : title;
   const truncatedBody = body.length > 200 ? body.substring(0, 200) + '...' : body;
   
   return (
     <Card 
-      className="hover:shadow-lg transition-all duration-300 border-t-4 border-t-transparent hover:border-t-red-500 cursor-pointer group flex flex-col h-full"
+      className="group flex flex-col h-full card-hover"
       data-testid={`card-reddit-${post.id}`}
     >
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start mb-2">
-          <Badge variant="outline" className="bg-red-100 text-red-700 border-red-200 font-semibold">
+          <Badge variant="secondary" className="text-xs font-medium">
             r/{post.subreddit || 'reddit'}
           </Badge>
-          <span className="text-xs text-muted-foreground">{formatTimeAgo(post.created_utc)}</span>
+          <span className="text-xs text-muted-foreground">{formatTimeAgo(post.date)}</span>
         </div>
         {post.matchedTopics && post.matchedTopics.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
             {post.matchedTopics.map((topic, i) => (
-              <Badge key={i} variant="secondary" className="text-xs bg-red-500/10 text-red-700">
-                <Target className="w-3 h-3 mr-1" />
+              <Badge key={i} variant="outline" className="text-xs font-normal">
                 {topic}
               </Badge>
             ))}
@@ -470,20 +453,20 @@ function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateK
         <div className="flex gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <ThumbsUp className="w-3 h-3" />
-            {post.score || 0}
+            {post.reaction_counter || 0}
           </span>
           <span className="flex items-center gap-1">
             <MessageSquare className="w-3 h-3" /> 
-            {post.num_comments || 0}
+            {post.comment_counter || 0}
           </span>
-          <span className="flex items-center gap-1 text-red-600 font-medium">
+          <span className="flex items-center gap-1 text-muted-foreground">
             <Sparkles className="w-3 h-3" />
             {post.relevanceScore || 0}
           </span>
         </div>
         
         <div className="flex gap-2">
-          {post.url && (
+          {post.share_url && (
             <Button 
               size="sm" 
               variant="ghost" 
@@ -491,7 +474,7 @@ function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateK
               asChild
               data-testid={`button-view-reddit-${post.id}`}
             >
-              <a href={post.url} target="_blank" rel="noopener noreferrer">
+              <a href={post.share_url} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-3 w-3" />
               </a>
             </Button>
@@ -499,17 +482,17 @@ function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateK
           <Button 
             size="sm" 
             variant="ghost" 
-            className="hover:text-red-600 hover:bg-red-50 h-8 px-2"
+            className="h-8 px-3 text-muted-foreground hover:text-foreground"
             data-testid={`button-comment-reddit-${post.id}`}
           >
             Comment
-            <MessageCircle className="ml-2 h-3 w-3" />
+            <MessageCircle className="ml-1.5 h-3 w-3" />
           </Button>
           {onGenerateKit && (
             <Button 
               size="sm" 
-              variant="default" 
-              className="h-8 px-3 gap-1 bg-red-600 hover:bg-red-700"
+              variant="outline" 
+              className="h-8 px-3 gap-1.5"
               onClick={() => onGenerateKit(post)}
               data-testid={`button-content-kit-reddit-${post.id}`}
             >
@@ -564,7 +547,7 @@ function NoAccountState() {
 
 function LoadingState() {
   return (
-    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 6 }).map((_, i) => (
         <Card key={i} className="flex flex-col h-full">
           <CardHeader className="pb-3">
@@ -614,11 +597,11 @@ export default function EngagePage() {
     let postText = '';
     let authorName = '';
     
-    if ('title' in post && platform === 'reddit') {
+    if (platform === 'reddit') {
       const redditPost = post as RedditPost;
-      postText = `${redditPost.title}\n\n${redditPost.selftext || ''}`;
-      authorName = redditPost.author || '';
-    } else if ('answer' in post && platform === 'quora') {
+      postText = `${redditPost.text || ''}\n\n${redditPost.body || ''}`;
+      authorName = redditPost.author?.name || '';
+    } else if (platform === 'quora') {
       const quoraPost = post as QuoraPost;
       postText = `${quoraPost.text || ''}\n\n${quoraPost.answer || ''}`;
       authorName = quoraPost.author?.name || '';
@@ -888,7 +871,7 @@ export default function EngagePage() {
                 <div className="text-sm text-muted-foreground">
                   Found {topicPosts.length} posts matching your topics out of {discoveryData?.totalFeedPosts || 0} feed posts
                 </div>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {topicPosts.map((post) => (
                     <PostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'linkedin')} />
                   ))}
@@ -925,7 +908,7 @@ export default function EngagePage() {
                     </span>
                   )}
                 </div>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {quoraPosts.map((post) => (
                     <QuoraPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'quora')} />
                   ))}
@@ -961,7 +944,7 @@ export default function EngagePage() {
                     </span>
                   )}
                 </div>
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {redditPosts.map((post) => (
                     <RedditPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'reddit')} />
                   ))}

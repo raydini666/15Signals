@@ -151,11 +151,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <SidebarContent />
       </aside>
 
-      {/* Mobile Sidebar */}
-      <div className="md:hidden fixed top-4 left-4 z-50">
+      {/* Mobile Header */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-14 bg-background/95 backdrop-blur-sm border-b z-40 flex items-center px-4">
         <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="shadow-sm">
+            <Button variant="ghost" size="icon" className="mr-3">
               <PiList className="h-5 w-5" />
             </Button>
           </SheetTrigger>
@@ -163,11 +163,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <SidebarContent />
           </SheetContent>
         </Sheet>
+        <img 
+          src={logo} 
+          alt="15signals" 
+          className="h-6 w-auto object-contain"
+        />
       </div>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto pt-16 md:pt-0">
           {children}
         </div>
       </main>

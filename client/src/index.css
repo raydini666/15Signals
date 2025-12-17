@@ -141,3 +141,38 @@
     @apply font-heading font-semibold tracking-tight;
   }
 }
+
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  
+  .glass-subtle {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  
+  .dark .glass {
+    background: rgba(30, 41, 59, 0.85);
+  }
+  
+  .dark .glass-subtle {
+    background: rgba(30, 41, 59, 0.6);
+  }
+  
+  .card-hover {
+    transition: all 0.2s ease;
+  }
+  
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px -8px rgba(0, 0, 0, 0.1);
+  }
+  
+  .text-balance {
+    text-wrap: balance;
+  }
+}
