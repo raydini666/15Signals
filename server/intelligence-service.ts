@@ -3,7 +3,22 @@ import { db } from "./db";
 import { trendingContent, sidekickTopics } from "@shared/schema";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
 
-const openai = new OpenAI();
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI | null {
+  if (openaiClient) return openaiClient;
+  
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const baseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+  
+  if (!apiKey) {
+    console.log("OpenAI API key not configured, AI features will be disabled");
+    return null;
+  }
+  
+  openaiClient = new OpenAI({ apiKey, baseURL });
+  return openaiClient;
+}
 
 interface WebSearchResult {
   title: string;
@@ -208,6 +223,12 @@ export async function clusterTopicsWithAI(
   items: TrendingItem[]
 ): Promise<TrendingItem[]> {
   if (items.length === 0) return items;
+  
+  const openai = getOpenAI();
+  if (!openai) {
+    console.log("OpenAI not available, skipping AI clustering");
+    return items;
+  }
 
   try {
     const itemSummaries = items.slice(0, 50).map((item, idx) => ({
@@ -288,7 +309,7 @@ export async function fetchTrendingIntelligence(
     return [];
   }
 
-  const sources = options.sources || ["web_search", "newsletter", "rss"];
+  const sources = options.sources || ["web_search", "newsletter", "rss", "reddit"];
   const allItems: TrendingItem[] = [];
 
   const searchPromises: Promise<void>[] = [];
@@ -375,6 +396,46 @@ export async function fetchTrendingIntelligence(
             comments: 0,
             shares: 0,
           });
+        }
+      })()
+    );
+  }
+
+  if (sources.includes("reddit")) {
+    searchPromises.push(
+      (async () => {
+        try {
+          const { searchRedditPosts, calculateRedditRelevance } = await import("./reddit-scraper");
+          const searchQuery = topics.slice(0, 3).join(" ");
+          const result = await searchRedditPosts(searchQuery, {
+            sort: 'relevance',
+            time: 'week',
+            limit: 20,
+          });
+          
+          for (const post of result.posts) {
+            const matchedTopics = topics.filter(t => 
+              post.title.toLowerCase().includes(t.toLowerCase()) ||
+              post.selftext.toLowerCase().includes(t.toLowerCase())
+            );
+            
+            allItems.push({
+              source: "reddit",
+              sourceUrl: post.permalink,
+              title: post.title,
+              content: post.selftext || post.title,
+              authorName: post.author,
+              publishedAt: new Date(post.created_utc * 1000),
+              topics: matchedTopics,
+              relevanceScore: calculateRedditRelevance(post, topics),
+              engagementScore: post.score + post.num_comments,
+              likes: post.score,
+              comments: post.num_comments,
+              shares: 0,
+            });
+          }
+        } catch (error) {
+          console.error("Reddit search error:", error);
         }
       })()
     );
@@ -850,6 +911,11 @@ export async function generateChannelDraft(
   sourceContent: string,
   sourceTitle?: string
 ): Promise<string> {
+  const openai = getOpenAI();
+  if (!openai) {
+    throw new Error("OpenAI API key not configured. Please add your OpenAI API key in Settings.");
+  }
+  
   const config = CHANNEL_CONFIGS[channel] || CHANNEL_CONFIGS.linkedin;
   
   const truncatedContent = sourceContent.slice(0, 2000);
