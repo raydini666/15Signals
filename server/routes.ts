@@ -574,13 +574,42 @@ export async function registerRoutes(
       const { unipileAccountId, postId } = req.params;
       
       const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
-      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
-      if (!accountBelongsToUser) {
+      const account = userAccounts.find(a => a.unipileAccountId === unipileAccountId);
+      if (!account) {
         return res.status(403).json({ error: "Account does not belong to this user" });
       }
       
       const comments = await getLinkedInPostComments(unipileAccountId, postId);
-      res.json(comments);
+      
+      const enrichedItems = await Promise.all((comments?.items || []).map(async (comment: any) => {
+        const memberUrn = comment.author?.member_urn || comment.author?.provider_id || '';
+        const publicIdentifier = comment.author?.public_identifier || '';
+        
+        let relationship: 'connection' | 'follower' | 'none' = 'none';
+        
+        if (memberUrn || publicIdentifier) {
+          const isConnection = await storage.isConnection(account.id, memberUrn, publicIdentifier);
+          if (isConnection) {
+            relationship = 'connection';
+          } else {
+            const isFollower = await storage.isFollower(account.id, memberUrn);
+            if (isFollower) {
+              relationship = 'follower';
+            }
+          }
+        }
+        
+        return {
+          ...comment,
+          relationship,
+          author: {
+            ...comment.author,
+            relationship,
+          }
+        };
+      }));
+      
+      res.json({ ...comments, items: enrichedItems });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

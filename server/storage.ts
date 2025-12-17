@@ -113,12 +113,14 @@ export interface IStorage {
   getConnectionsCount(linkedinAccountId: number): Promise<number>;
   upsertConnections(connections: InsertLinkedinConnection[]): Promise<void>;
   markConnectionsInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void>;
+  isConnection(linkedinAccountId: number, memberUrn: string, publicIdentifier?: string): Promise<boolean>;
 
   // LinkedIn Followers
   getFollowersByAccountId(linkedinAccountId: number, limit?: number, offset?: number): Promise<LinkedinFollower[]>;
   getFollowersCount(linkedinAccountId: number): Promise<number>;
   upsertFollowers(followers: InsertLinkedinFollower[]): Promise<void>;
   markFollowersInactive(linkedinAccountId: number, activeUrns: string[]): Promise<void>;
+  isFollower(linkedinAccountId: number, memberUrn: string): Promise<boolean>;
 
   // Sync State
   getSyncState(linkedinAccountId: number): Promise<LinkedinSyncState | undefined>;
@@ -416,6 +418,29 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
+  async isConnection(linkedinAccountId: number, memberUrn: string, publicIdentifier?: string): Promise<boolean> {
+    if (!memberUrn && !publicIdentifier) return false;
+    
+    const conditions = [
+      eq(linkedinConnections.linkedinAccountId, linkedinAccountId),
+      eq(linkedinConnections.isActive, true),
+    ];
+    
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(linkedinConnections)
+      .where(and(
+        ...conditions,
+        memberUrn 
+          ? eq(linkedinConnections.memberUrn, memberUrn)
+          : publicIdentifier 
+            ? eq(linkedinConnections.publicIdentifier, publicIdentifier)
+            : sql`1=0`
+      ));
+    
+    return (result[0]?.count ?? 0) > 0;
+  }
+
   // LinkedIn Followers
   async getFollowersByAccountId(linkedinAccountId: number, limit: number = 50, offset: number = 0): Promise<LinkedinFollower[]> {
     return await db
@@ -473,6 +498,21 @@ export class DatabaseStorage implements IStorage {
         eq(linkedinFollowers.linkedinAccountId, linkedinAccountId),
         sql`${linkedinFollowers.memberUrn} NOT IN (${sql.join(activeUrns.map(u => sql`${u}`), sql`, `)})`
       ));
+  }
+
+  async isFollower(linkedinAccountId: number, memberUrn: string): Promise<boolean> {
+    if (!memberUrn) return false;
+    
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(linkedinFollowers)
+      .where(and(
+        eq(linkedinFollowers.linkedinAccountId, linkedinAccountId),
+        eq(linkedinFollowers.isActive, true),
+        eq(linkedinFollowers.memberUrn, memberUrn)
+      ));
+    
+    return (result[0]?.count ?? 0) > 0;
   }
 
   // Sync State

@@ -225,6 +225,20 @@ function PostComments({ postId, unipileAccountId, commentsCount }: PostCommentsP
   );
 }
 
+interface EnrichedComment {
+  id: string;
+  text?: string;
+  created_at?: string;
+  relationship?: 'connection' | 'follower' | 'none';
+  author?: {
+    name?: string;
+    headline?: string;
+    profile_picture_url?: string;
+    public_identifier?: string;
+    relationship?: 'connection' | 'follower' | 'none';
+  };
+}
+
 interface PostEngagersProps {
   postId: string;
   unipileAccountId: string;
@@ -240,63 +254,96 @@ function PostEngagers({ postId, unipileAccountId, commentsCount }: PostEngagersP
     enabled: commentsCount > 0 && !!postId && !!unipileAccountId,
   });
 
-  const commenters: { name: string; avatar: string | null }[] = (commentsData?.items || []).map((comment: any) => ({
-    name: comment.author?.name || comment.author_name || 'Unknown',
-    avatar: comment.author?.profile_picture_url || comment.author_profile_picture || null,
-  }));
-
-  const totalCommenters = commenters.length;
-  const displayCommenters = commenters.slice(0, 5);
+  const comments: EnrichedComment[] = commentsData?.items || [];
+  const totalCommenters = comments.length;
+  const displayCommenters = comments.slice(0, 5);
 
   if (commentsCount === 0) {
     return null;
   }
 
   return (
-    <div className="mt-3 pt-3 border-t">
+    <div className="mt-4 pt-4 border-t">
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ChatCircle className="h-4 w-4 text-purple-500" />
-            <span className="text-xs text-muted-foreground">Commenters:</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium">Who engaged</span>
             {isLoading ? (
-              <Spinner className="h-3 w-3 animate-spin text-muted-foreground" />
+              <Spinner className="h-4 w-4 animate-spin text-muted-foreground" />
             ) : totalCommenters > 0 ? (
               <div className="flex items-center -space-x-2">
-                {displayCommenters.map((commenter, idx) => (
-                  <Avatar key={idx} className="h-6 w-6 border-2 border-background">
-                    <AvatarImage src={commenter.avatar || undefined} />
-                    <AvatarFallback className="text-[10px]">{commenter.name.slice(0, 2)}</AvatarFallback>
+                {displayCommenters.map((comment, idx) => (
+                  <Avatar key={idx} className="h-8 w-8 border-2 border-background">
+                    <AvatarImage src={comment.author?.profile_picture_url} />
+                    <AvatarFallback className="text-xs bg-primary/10">
+                      {(comment.author?.name || 'U').slice(0, 2)}
+                    </AvatarFallback>
                   </Avatar>
                 ))}
                 {totalCommenters > 5 && (
-                  <div className="h-6 w-6 rounded-full bg-muted border-2 border-background flex items-center justify-center text-[10px] font-medium">
+                  <div className="h-8 w-8 rounded-full bg-muted border-2 border-background flex items-center justify-center text-xs font-medium">
                     +{totalCommenters - 5}
                   </div>
                 )}
               </div>
-            ) : (
-              <span className="text-xs text-muted-foreground italic">Loading...</span>
-            )}
+            ) : null}
           </div>
           {totalCommenters > 0 && (
             <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-6 text-xs gap-1">
+              <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
                 {isExpanded ? <CaretUp className="h-3 w-3" /> : <CaretDown className="h-3 w-3" />}
-                {isExpanded ? 'Hide' : 'View all'}
+                {isExpanded ? 'Hide details' : `View ${totalCommenters} commenter${totalCommenters > 1 ? 's' : ''}`}
               </Button>
             </CollapsibleTrigger>
           )}
         </div>
         <CollapsibleContent>
-          <div className="mt-3 space-y-2">
-            {commenters.map((commenter, idx) => (
-              <div key={idx} className="flex items-center gap-2 p-2 bg-muted/30 rounded-lg">
-                <Avatar className="h-7 w-7">
-                  <AvatarImage src={commenter.avatar || undefined} />
-                  <AvatarFallback className="text-xs">{commenter.name.slice(0, 2)}</AvatarFallback>
+          <div className="mt-4 space-y-3">
+            {comments.map((comment, idx) => (
+              <div key={idx} className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={comment.author?.profile_picture_url} />
+                  <AvatarFallback className="bg-primary/10">
+                    {(comment.author?.name || 'U').slice(0, 2)}
+                  </AvatarFallback>
                 </Avatar>
-                <span className="text-sm flex-1 truncate">{commenter.name}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-sm">{comment.author?.name || 'Unknown'}</span>
+                    {comment.author?.relationship === 'connection' && (
+                      <Badge variant="outline" className="text-[10px] h-5 bg-blue-50 text-blue-700 border-blue-200">
+                        1st Connection
+                      </Badge>
+                    )}
+                    {comment.author?.relationship === 'follower' && (
+                      <Badge variant="outline" className="text-[10px] h-5 bg-green-50 text-green-700 border-green-200">
+                        Follower
+                      </Badge>
+                    )}
+                  </div>
+                  {comment.author?.headline && (
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                      {comment.author.headline}
+                    </p>
+                  )}
+                  <p className="text-sm text-foreground/80 mt-2 line-clamp-2">
+                    {comment.text || 'No content'}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {formatTimeAgo(comment.created_at)}
+                  </p>
+                </div>
+                {comment.author?.public_identifier && (
+                  <a 
+                    href={`https://linkedin.com/in/${comment.author.public_identifier}`} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                  >
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <ArrowSquareOut className="h-4 w-4" />
+                    </Button>
+                  </a>
+                )}
               </div>
             ))}
           </div>
@@ -491,25 +538,45 @@ export default function MyPostsPage() {
                         {post.text || 'No content'}
                       </p>
                       
+                      {post.media && post.media.length > 0 && (
+                        <div className="mb-4 rounded-lg overflow-hidden border">
+                          {post.media[0].type === 'video' ? (
+                            <div className="bg-muted aspect-video flex items-center justify-center">
+                              <span className="text-muted-foreground text-sm">Video content</span>
+                            </div>
+                          ) : (
+                            <img 
+                              src={post.media[0].url || post.media[0].thumbnail_url} 
+                              alt="Post media"
+                              className="w-full max-h-96 object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          )}
+                        </div>
+                      )}
+                      
                       {post.text && extractUrls(post.text).slice(0, 1).map((url) => (
                         <LinkPreview key={url} url={url} />
                       ))}
                       
-                      <div className="flex items-center justify-between pt-3 mt-3 border-t">
-                        <div className="flex items-center gap-6">
-                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <ThumbsUp className="h-5 w-5" />
-                            <span className="font-medium">{(post.likes_count || 0).toLocaleString()}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <ChatCircle className="h-5 w-5" />
-                            <span className="font-medium">{post.comments_count || 0}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <ShareNetwork className="h-5 w-5" />
-                            <span className="font-medium">{post.shares_count || 0}</span>
-                          </div>
-                        </div>
+                      <div className="flex items-center gap-4 pt-4 mt-4 border-t">
+                        <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
+                          <ThumbsUp className="h-5 w-5" />
+                          <span className="font-medium">{(post.likes_count || 0).toLocaleString()}</span>
+                          <span className="text-sm hidden sm:inline">Likes</span>
+                        </button>
+                        <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
+                          <ChatCircle className="h-5 w-5" />
+                          <span className="font-medium">{post.comments_count || 0}</span>
+                          <span className="text-sm hidden sm:inline">Comments</span>
+                        </button>
+                        <button className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground">
+                          <ShareNetwork className="h-5 w-5" />
+                          <span className="font-medium">{post.shares_count || 0}</span>
+                          <span className="text-sm hidden sm:inline">Shares</span>
+                        </button>
                       </div>
                       
                       {connectedAccount && post.id && (

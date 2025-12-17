@@ -336,6 +336,24 @@ export interface LinkedInPost {
   shares_count?: number;
   created_at?: string;
   url?: string;
+  media?: {
+    type?: string;
+    url?: string;
+    thumbnail_url?: string;
+  }[];
+  post_type?: string;
+}
+
+export interface EnrichedCommenter {
+  id: string;
+  name: string;
+  headline?: string;
+  avatar?: string;
+  profileUrl?: string;
+  memberUrn?: string;
+  commentText?: string;
+  commentedAt?: string;
+  relationship?: 'connection' | 'follower' | 'none';
 }
 
 export interface LinkedInPostsResponse {
