@@ -17,6 +17,15 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Feedly-Style Intelligence Layout**: Redesigned Intelligence tab with modern content reader UI
+  - FeedSidebar component: Left navigation with Today, Read Later, Recently Read, and source filters
+  - FeedArticleCard component: Horizontal article cards with thumbnail, title, source, snippet, and hover actions
+  - DraftComposerModal component: AI-powered post drafting with tabs for LinkedIn, Twitter, and Threads
+  - Database table: content_drafts for saving channel-specific AI-generated drafts
+  - API endpoints: POST /api/intelligence/generate-draft, GET/POST/DELETE /api/intelligence/drafts
+  - Channel-specific AI prompts for professional (LinkedIn), concise (Twitter), and casual (Threads) styles
+  - Sidebar filtering by source type (web, newsletter, rss, linkedin, quora, reddit) and user topics
+  - Collapsible sidebar with toggle button for responsive layout
 - **Intelligence Tab - Trending Content Discovery**: New multi-source content discovery combining web search, newsletters, and RSS feeds
   - Database table: trending_content for storing discovered content with source, relevance, and velocity tracking
   - Service: server/intelligence-service.ts with Tavily web search, Apify newsletter scraper, and RSS feed integration
