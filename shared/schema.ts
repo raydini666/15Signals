@@ -583,6 +583,26 @@ export const insertTrendingContentSchema = createInsertSchema(trendingContent).o
 export type InsertTrendingContent = z.infer<typeof insertTrendingContentSchema>;
 export type TrendingContent = typeof trendingContent.$inferSelect;
 
+// Content drafts for AI-generated posts based on discovered articles
+export const contentDrafts = pgTable("content_drafts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sourceContentId: integer("source_content_id").references(() => trendingContent.id, { onDelete: "set null" }),
+  sourceUrl: text("source_url"),
+  sourceTitle: text("source_title"),
+  channel: text("channel").notNull(), // 'linkedin', 'twitter', 'threads'
+  draftContent: text("draft_content").notNull(),
+  tone: text("tone"), // 'professional', 'casual', 'thought_leader'
+  status: text("status").notNull().default("draft"), // 'draft', 'scheduled', 'posted'
+  isBookmarked: boolean("is_bookmarked").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertContentDraftSchema = createInsertSchema(contentDrafts).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertContentDraft = z.infer<typeof insertContentDraftSchema>;
+export type ContentDraft = typeof contentDrafts.$inferSelect;
+
 // AI Sidekick schemas and types
 export const insertSidekickTopicSchema = createInsertSchema(sidekickTopics).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSidekickProfileCriteriaSchema = createInsertSchema(sidekickProfileCriteria).omit({ id: true, createdAt: true, updatedAt: true });

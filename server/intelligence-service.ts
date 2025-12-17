@@ -807,3 +807,86 @@ function calculateRelevanceScore(content: string, topics: string[]): number {
   
   return Math.min(score, 100);
 }
+
+interface ChannelConfig {
+  maxLength: number;
+  style: string;
+  instructions: string;
+}
+
+const CHANNEL_CONFIGS: Record<string, ChannelConfig> = {
+  linkedin: {
+    maxLength: 3000,
+    style: "professional, thought-provoking, educational",
+    instructions: `Create a LinkedIn post. Use professional language suitable for B2B professionals. 
+      Include a compelling hook in the first line. 
+      Use line breaks for readability.
+      Add a call-to-action at the end.
+      Do NOT include hashtags.
+      Keep it under 3000 characters.`
+  },
+  twitter: {
+    maxLength: 280,
+    style: "concise, punchy, conversational",
+    instructions: `Create a tweet. Be concise and impactful.
+      Use casual, engaging language.
+      Include a strong hook.
+      Keep it under 280 characters total.
+      Do NOT include hashtags.`
+  },
+  threads: {
+    maxLength: 500,
+    style: "casual, conversational, authentic",
+    instructions: `Create a Threads post. Be conversational and authentic.
+      Use a friendly, casual tone.
+      Share a personal take or insight.
+      Keep it under 500 characters.
+      Do NOT include hashtags.`
+  }
+};
+
+export async function generateChannelDraft(
+  channel: string,
+  sourceContent: string,
+  sourceTitle?: string
+): Promise<string> {
+  const config = CHANNEL_CONFIGS[channel] || CHANNEL_CONFIGS.linkedin;
+  
+  const truncatedContent = sourceContent.slice(0, 2000);
+  
+  const prompt = `Based on this article/content, create a ${channel} post that shares key insights or a unique perspective.
+
+SOURCE ARTICLE:
+Title: ${sourceTitle || 'Untitled'}
+Content: ${truncatedContent}
+
+INSTRUCTIONS:
+${config.instructions}
+
+Style: ${config.style}
+
+Write ONLY the post content, nothing else. No preamble or explanation.`;
+
+  try {
+    const openaiResponse = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: `You are an expert content creator for ${channel}. You transform articles into engaging posts that position the author as a thought leader.`
+        },
+        {
+          role: "user", 
+          content: prompt
+        }
+      ],
+      max_tokens: 1000,
+      temperature: 0.7,
+    });
+
+    return openaiResponse.choices[0]?.message?.content?.trim() || "";
+  } catch (error) {
+    console.error("Error generating draft:", error);
+    throw new Error("Failed to generate draft content");
+  }
+}

@@ -7,12 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText, Globe, TrendingUp, Newspaper, Bookmark, BookmarkCheck, Zap } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText, Globe, TrendingUp, Newspaper, Bookmark, BookmarkCheck, Zap, Menu, PanelLeftClose, PanelLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import FeedSidebar from "@/components/FeedSidebar";
+import FeedArticleCard from "@/components/FeedArticleCard";
+import DraftComposerModal from "@/components/DraftComposerModal";
 
 const DEMO_USER_ID = 1;
 
@@ -702,6 +705,12 @@ export default function EngagePage() {
   const [contentKitOpen, setContentKitOpen] = useState(false);
   const [currentContentKit, setCurrentContentKit] = useState<ContentKit | null>(null);
   const [selectedPostText, setSelectedPostText] = useState("");
+  
+  // Feedly-style sidebar state
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeFeedView, setActiveFeedView] = useState("all");
+  const [draftModalOpen, setDraftModalOpen] = useState(false);
+  const [selectedArticle, setSelectedArticle] = useState<any>(null);
 
   const contentKitMutation = useMutation({
     mutationFn: (params: { postText: string; platform: string; authorName?: string; topicContext?: string }) =>
@@ -838,6 +847,29 @@ export default function EngagePage() {
 
   const trendingItems = trendingData?.items || [];
   const isTrendingCached = trendingData?.cached || false;
+
+  // Filter trending items based on sidebar selection
+  const filteredTrendingItems = trendingItems.filter(item => {
+    if (activeFeedView === 'all' || activeFeedView === 'today') return true;
+    if (activeFeedView === 'saved') return item.isSaved;
+    if (activeFeedView === 'recent') return item.isRead;
+    if (activeFeedView === 'web') return item.source === 'web_search';
+    if (activeFeedView === 'newsletter') return item.source === 'newsletter';
+    if (activeFeedView === 'rss') return item.source === 'rss';
+    if (activeFeedView === 'linkedin') return item.source === 'linkedin';
+    if (activeFeedView === 'quora') return item.source === 'quora';
+    if (activeFeedView === 'reddit') return item.source === 'reddit';
+    if (activeFeedView.startsWith('topic-')) {
+      const topicId = Number(activeFeedView.replace('topic-', ''));
+      const topic = topics.find(t => t.id === topicId);
+      if (topic) {
+        return item.topics?.some(t => 
+          topic.keywords.some(k => t.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(t.toLowerCase()))
+        );
+      }
+    }
+    return true;
+  });
 
   // If user has searched for a topic, show those results; otherwise show Sidekick topic posts
   const topicPosts = submittedTopic 
@@ -1109,68 +1141,147 @@ export default function EngagePage() {
             )}
           </TabsContent>
 
-          <TabsContent value="intelligence" className="space-y-6">
-            {loadingTrending || isRefetchingTrending ? (
-              <LoadingState />
-            ) : trendingItems.length === 0 ? (
-              <Card className="border-dashed">
-                <CardContent className="py-12 text-center">
-                  <Globe className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No Trending Content Found</h3>
-                  <p className="text-muted-foreground mb-4">
-                    {submittedTopic 
-                      ? `We searched the web but didn't find trending content for "${submittedTopic}".`
-                      : "Configure your topics in Training to discover trending content from web search, newsletters, and RSS feeds."}
-                  </p>
-                  <div className="flex gap-3 justify-center">
-                    <Button variant="outline" asChild>
-                      <Link href="/training">
-                        <Target className="w-4 h-4 mr-2" />
-                        Configure Topics
-                      </Link>
+          <TabsContent value="intelligence" className="space-y-0">
+            <div className="flex h-[calc(100vh-280px)] -mx-4 md:-mx-8">
+              {/* Feedly-style Sidebar */}
+              <div className={cn(
+                "transition-all duration-200 flex-shrink-0",
+                sidebarOpen ? "w-64" : "w-0 overflow-hidden"
+              )}>
+                <FeedSidebar 
+                  activeView={activeFeedView}
+                  onViewChange={setActiveFeedView}
+                  topics={topics}
+                  savedCount={trendingItems.filter(i => i.isSaved).length}
+                  className="h-full"
+                />
+              </div>
+
+              {/* Main Content Area */}
+              <div className="flex-1 flex flex-col min-w-0">
+                {/* Header Bar */}
+                <div className="flex items-center justify-between px-4 py-3 border-b bg-background/95 backdrop-blur">
+                  <div className="flex items-center gap-3">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSidebarOpen(!sidebarOpen)}
+                      className="h-8 w-8"
+                      data-testid="button-toggle-sidebar"
+                    >
+                      {sidebarOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
                     </Button>
-                    <Button onClick={() => { setRefreshTrending(true); refetchTrending().finally(() => setRefreshTrending(false)); }}>
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      Search Now
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                <div className="flex justify-between items-center">
-                  <div className="text-sm text-muted-foreground">
-                    Found {trendingItems.length} trending items
+                    <h2 className="font-semibold">
+                      {activeFeedView === 'all' ? 'All Content' : 
+                       activeFeedView === 'today' ? 'Today' :
+                       activeFeedView === 'saved' ? 'Read Later' :
+                       activeFeedView === 'recent' ? 'Recently Read' :
+                       activeFeedView === 'web' ? 'Web Search' :
+                       activeFeedView === 'newsletter' ? 'Newsletters' :
+                       activeFeedView === 'rss' ? 'RSS Feeds' :
+                       activeFeedView.startsWith('topic-') ? topics.find(t => t.id === Number(activeFeedView.replace('topic-', '')))?.name || 'Topic' :
+                       activeFeedView}
+                    </h2>
+                    <Badge variant="secondary" className="text-xs">
+                      {filteredTrendingItems.length} items
+                    </Badge>
                     {isTrendingCached && (
-                      <span className="ml-2 text-xs">(cached)</span>
+                      <Badge variant="outline" className="text-xs">cached</Badge>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Badge variant="outline" className="text-xs gap-1">
-                      <Globe className="w-3 h-3" />
-                      Web: {trendingItems.filter(i => i.source === 'web_search').length}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs gap-1">
-                      <Newspaper className="w-3 h-3" />
-                      Newsletter: {trendingItems.filter(i => i.source === 'newsletter').length}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs gap-1">
-                      <FileText className="w-3 h-3" />
-                      RSS: {trendingItems.filter(i => i.source === 'rss').length}
-                    </Badge>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => { setRefreshTrending(true); refetchTrending().finally(() => setRefreshTrending(false)); }}
+                      disabled={isRefetchingTrending}
+                      data-testid="button-refresh-intelligence"
+                    >
+                      <RefreshCw className={cn("h-4 w-4 mr-2", isRefetchingTrending && "animate-spin")} />
+                      Refresh
+                    </Button>
                   </div>
                 </div>
-                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {trendingItems.map((item, idx) => (
-                    <TrendingContentCard 
-                      key={item.id || idx} 
-                      item={item} 
-                      onSave={(id) => saveTrendingMutation.mutate(id)}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
+
+                {/* Article List */}
+                <ScrollArea className="flex-1">
+                  <div className="p-4 space-y-2">
+                    {loadingTrending || isRefetchingTrending ? (
+                      Array.from({ length: 6 }).map((_, i) => (
+                        <div key={i} className="flex gap-4 p-4 border rounded-lg">
+                          <Skeleton className="w-24 h-24 rounded-md flex-shrink-0" />
+                          <div className="flex-1 space-y-2">
+                            <Skeleton className="h-5 w-3/4" />
+                            <Skeleton className="h-4 w-1/2" />
+                            <Skeleton className="h-4 w-full" />
+                          </div>
+                        </div>
+                      ))
+                    ) : filteredTrendingItems.length === 0 ? (
+                      <Card className="border-dashed">
+                        <CardContent className="py-12 text-center">
+                          <Globe className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                          <h3 className="text-lg font-semibold mb-2">No Content Found</h3>
+                          <p className="text-muted-foreground mb-4">
+                            {activeFeedView === 'saved' 
+                              ? "You haven't saved any articles yet. Click the bookmark icon on any article to save it for later."
+                              : "Configure your topics in Training to discover trending content."}
+                          </p>
+                          {activeFeedView !== 'saved' && (
+                            <div className="flex gap-3 justify-center">
+                              <Button variant="outline" asChild>
+                                <Link href="/training">
+                                  <Target className="w-4 h-4 mr-2" />
+                                  Configure Topics
+                                </Link>
+                              </Button>
+                              <Button onClick={() => refetchTrending()}>
+                                <RefreshCw className="w-4 h-4 mr-2" />
+                                Search Now
+                              </Button>
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      filteredTrendingItems.map((item, idx) => (
+                        <FeedArticleCard
+                          key={item.id || idx}
+                          article={{
+                            id: item.id || idx,
+                            title: item.title || null,
+                            content: item.content,
+                            sourceUrl: item.sourceUrl || null,
+                            source: item.source,
+                            authorName: item.authorName || null,
+                            publishedAt: item.publishedAt,
+                            thumbnailUrl: item.thumbnailUrl,
+                            relevanceScore: item.relevanceScore,
+                            engagementScore: item.engagementScore,
+                            likes: item.likes,
+                            comments: item.comments,
+                            velocity: item.velocity,
+                            topics: item.topics,
+                            isSaved: item.isSaved,
+                            isRead: item.isRead,
+                          }}
+                          onSave={(id) => saveTrendingMutation.mutate(id)}
+                          onDraft={(article) => {
+                            setSelectedArticle(article);
+                            setDraftModalOpen(true);
+                          }}
+                          onClick={(article) => {
+                            if (article.sourceUrl) {
+                              window.open(article.sourceUrl, '_blank');
+                            }
+                          }}
+                        />
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
@@ -1181,6 +1292,16 @@ export default function EngagePage() {
         contentKit={currentContentKit}
         isLoading={contentKitMutation.isPending}
         postText={selectedPostText}
+      />
+
+      <DraftComposerModal
+        isOpen={draftModalOpen}
+        onClose={() => {
+          setDraftModalOpen(false);
+          setSelectedArticle(null);
+        }}
+        article={selectedArticle}
+        userId={DEMO_USER_ID}
       />
     </Layout>
   );

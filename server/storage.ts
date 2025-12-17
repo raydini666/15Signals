@@ -25,6 +25,7 @@ import {
   engagementLeaderboard,
   postAnalytics,
   growthMetrics,
+  contentDrafts,
   type User,
   type InsertUser,
   type LinkedinAccount,
@@ -73,6 +74,8 @@ import {
   type InsertEngagementLeaderboard,
   type GrowthMetrics,
   type InsertGrowthMetrics,
+  type ContentDraft,
+  type InsertContentDraft,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -175,6 +178,13 @@ export interface IStorage {
   // Growth Metrics
   getGrowthMetrics(linkedinAccountId: number, days?: number): Promise<GrowthMetrics[]>;
   upsertGrowthMetrics(metrics: InsertGrowthMetrics): Promise<GrowthMetrics>;
+
+  // Content Drafts
+  getDraftsByUserId(userId: number): Promise<ContentDraft[]>;
+  getDraftById(id: number): Promise<ContentDraft | undefined>;
+  createDraft(draft: InsertContentDraft): Promise<ContentDraft>;
+  updateDraft(id: number, updates: Partial<ContentDraft>): Promise<void>;
+  deleteDraft(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -825,6 +835,39 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  // Content Drafts
+  async getDraftsByUserId(userId: number): Promise<ContentDraft[]> {
+    return await db
+      .select()
+      .from(contentDrafts)
+      .where(eq(contentDrafts.userId, userId))
+      .orderBy(desc(contentDrafts.createdAt));
+  }
+
+  async getDraftById(id: number): Promise<ContentDraft | undefined> {
+    const [draft] = await db
+      .select()
+      .from(contentDrafts)
+      .where(eq(contentDrafts.id, id));
+    return draft;
+  }
+
+  async createDraft(draft: InsertContentDraft): Promise<ContentDraft> {
+    const [result] = await db.insert(contentDrafts).values(draft).returning();
+    return result;
+  }
+
+  async updateDraft(id: number, updates: Partial<ContentDraft>): Promise<void> {
+    await db
+      .update(contentDrafts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(contentDrafts.id, id));
+  }
+
+  async deleteDraft(id: number): Promise<void> {
+    await db.delete(contentDrafts).where(eq(contentDrafts.id, id));
   }
 }
 

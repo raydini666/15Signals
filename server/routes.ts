@@ -2268,5 +2268,69 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Generate AI draft for a specific channel
+  app.post("/api/intelligence/generate-draft", async (req, res) => {
+    try {
+      const { userId, channel, sourceContent, sourceTitle, sourceUrl } = req.body;
+      
+      if (!userId || !channel || !sourceContent) {
+        return res.status(400).json({ error: "userId, channel, and sourceContent are required" });
+      }
+      
+      const { generateChannelDraft } = await import("./intelligence-service");
+      const draft = await generateChannelDraft(channel, sourceContent, sourceTitle);
+      
+      res.json({ draft, channel, sourceUrl });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Save a content draft
+  app.post("/api/intelligence/drafts", async (req, res) => {
+    try {
+      const { userId, channel, draftContent, sourceContentId, sourceUrl, sourceTitle } = req.body;
+      
+      if (!userId || !channel || !draftContent) {
+        return res.status(400).json({ error: "userId, channel, and draftContent are required" });
+      }
+      
+      const draft = await storage.createDraft({
+        userId: Number(userId),
+        channel,
+        draftContent,
+        sourceContentId: sourceContentId ? Number(sourceContentId) : null,
+        sourceUrl,
+        sourceTitle,
+      });
+      
+      res.json(draft);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get all drafts for a user
+  app.get("/api/intelligence/drafts/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const drafts = await storage.getDraftsByUserId(userId);
+      res.json(drafts);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Delete a draft
+  app.delete("/api/intelligence/drafts/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await storage.deleteDraft(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
