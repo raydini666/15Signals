@@ -17,6 +17,17 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Intelligence Tab - Trending Content Discovery**: New multi-source content discovery combining web search, newsletters, and RSS feeds
+  - Database table: trending_content for storing discovered content with source, relevance, and velocity tracking
+  - Service: server/intelligence-service.ts with Tavily web search, Apify newsletter scraper, and RSS feed integration
+  - AI-powered topic clustering using OpenAI to group similar content across platforms
+  - Velocity detection: Identifies rising, stable, or declining topics based on engagement patterns
+  - API endpoints: GET /api/intelligence/trending/:userId, /api/intelligence/cached/:userId, /api/intelligence/topics/:userId
+  - POST /api/intelligence/read/:contentId, /api/intelligence/save/:contentId, GET /api/intelligence/web-search
+  - Intelligence tab added to Engage page with source filters (Web, Newsletter, RSS)
+  - TrendingContentCard component showing content with source badges, velocity indicators, and cluster tags
+  - Supports custom topic search and saved Sidekick topics
+  - Requires TAVILY_API_KEY secret for web search (optional - gracefully handles missing key)
 - **Advanced Analytics Dashboard**: Enhanced analytics with tabbed interface
   - Overview tab: Post metrics, engagement charts, top performing posts
   - Leaderboard tab: See who engages most with your content (biggest supporters)

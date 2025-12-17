@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText, Globe, TrendingUp, Newspaper, Bookmark, BookmarkCheck, Zap } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
@@ -506,6 +506,130 @@ function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateK
   );
 }
 
+function TrendingContentCard({ item, onSave }: { item: TrendingContent; onSave?: (id: number) => void }) {
+  const getSourceIcon = () => {
+    switch (item.source) {
+      case 'web_search': return <Globe className="w-3.5 h-3.5" />;
+      case 'newsletter': return <Newspaper className="w-3.5 h-3.5" />;
+      case 'rss': return <FileText className="w-3.5 h-3.5" />;
+      default: return <Globe className="w-3.5 h-3.5" />;
+    }
+  };
+
+  const getSourceLabel = () => {
+    switch (item.source) {
+      case 'web_search': return 'Web';
+      case 'newsletter': return 'Newsletter';
+      case 'rss': return 'RSS Feed';
+      default: return item.source;
+    }
+  };
+
+  const getVelocityBadge = () => {
+    if (!item.velocity) return null;
+    switch (item.velocity) {
+      case 'rising':
+        return <Badge variant="default" className="text-xs gap-1"><TrendingUp className="w-3 h-3" /> Rising</Badge>;
+      case 'stable':
+        return <Badge variant="secondary" className="text-xs">Stable</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const truncatedContent = item.content.length > 200 
+    ? item.content.substring(0, 200) + '...' 
+    : item.content;
+
+  return (
+    <Card 
+      className="group flex flex-col h-full card-hover"
+      data-testid={`card-trending-${item.id}`}
+    >
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start mb-2">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="text-xs font-medium gap-1">
+              {getSourceIcon()}
+              {getSourceLabel()}
+            </Badge>
+            {getVelocityBadge()}
+          </div>
+          {item.publishedAt && (
+            <span className="text-xs text-muted-foreground">{formatTimeAgo(item.publishedAt)}</span>
+          )}
+        </div>
+        {item.title && (
+          <h4 className="text-sm font-semibold line-clamp-2">{item.title}</h4>
+        )}
+        {item.authorName && (
+          <p className="text-xs text-muted-foreground">by {item.authorName}</p>
+        )}
+      </CardHeader>
+      
+      <CardContent className="pb-4 flex-1">
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {truncatedContent}
+        </p>
+        {item.topics.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-3">
+            {item.topics.slice(0, 3).map((topic, i) => (
+              <Badge key={i} variant="outline" className="text-xs font-normal">
+                {topic}
+              </Badge>
+            ))}
+          </div>
+        )}
+        {item.clusterId && (
+          <div className="mt-2">
+            <Badge variant="secondary" className="text-xs gap-1">
+              <Zap className="w-3 h-3" />
+              {item.clusterId}
+            </Badge>
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="bg-muted/30 py-3 flex justify-between items-center border-t mt-auto">
+        <div className="flex gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Sparkles className="w-3 h-3" />
+            {item.relevanceScore}%
+          </span>
+        </div>
+        
+        <div className="flex gap-2">
+          {item.id && onSave && (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="h-8 px-2"
+              onClick={() => onSave(item.id!)}
+              data-testid={`button-save-trending-${item.id}`}
+            >
+              {item.isSaved ? <BookmarkCheck className="h-3.5 w-3.5 text-primary" /> : <Bookmark className="h-3.5 w-3.5" />}
+            </Button>
+          )}
+          {item.sourceUrl && (
+            <Button 
+              size="sm" 
+              variant="outline" 
+              className="h-8 px-3"
+              asChild
+              data-testid={`button-view-trending-${item.id}`}
+            >
+              <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-3 w-3 mr-1.5" />
+                Read
+              </a>
+            </Button>
+          )}
+        </div>
+      </CardFooter>
+    </Card>
+  );
+}
+
 function EmptyTopicsState() {
   return (
     <Card className="border-dashed">
@@ -690,6 +814,31 @@ export default function EngagePage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Intelligence / Trending content - web search, newsletters, RSS
+  const [refreshTrending, setRefreshTrending] = useState(false);
+  const { 
+    data: trendingData, 
+    isLoading: loadingTrending,
+    refetch: refetchTrending,
+    isRefetching: isRefetchingTrending,
+  } = useQuery({
+    queryKey: ['intelligence-trending', DEMO_USER_ID, refreshTrending, submittedTopic],
+    queryFn: () => intelligenceApi.getTrending(DEMO_USER_ID, {
+      refresh: refreshTrending,
+      topics: submittedTopic ? [submittedTopic] : undefined,
+    }),
+    enabled: activeTab === 'intelligence',
+    staleTime: 15 * 60 * 1000,
+  });
+
+  const saveTrendingMutation = useMutation({
+    mutationFn: (contentId: number) => intelligenceApi.toggleSave(contentId),
+    onSuccess: () => refetchTrending(),
+  });
+
+  const trendingItems = trendingData?.items || [];
+  const isTrendingCached = trendingData?.cached || false;
+
   // If user has searched for a topic, show those results; otherwise show Sidekick topic posts
   const topicPosts = submittedTopic 
     ? (topicSearchData?.items || []) 
@@ -710,6 +859,9 @@ export default function EngagePage() {
       refetchQuora();
     } else if (activeTab === 'reddit') {
       refetchReddit();
+    } else if (activeTab === 'intelligence') {
+      setRefreshTrending(true);
+      refetchTrending().finally(() => setRefreshTrending(false));
     } else {
       refetchFeed();
     }
@@ -829,9 +981,13 @@ export default function EngagePage() {
               <MessageSquare className="w-4 h-4 mr-2" />
               Quora ({quoraPosts.length})
             </TabsTrigger>
-            <TabsTrigger value="reddit" data-testid="tab-reddit" className="text-red-500">
+            <TabsTrigger value="reddit" data-testid="tab-reddit">
               <MessageCircle className="w-4 h-4 mr-2" />
               Reddit ({redditPosts.length})
+            </TabsTrigger>
+            <TabsTrigger value="intelligence" data-testid="tab-intelligence">
+              <Globe className="w-4 h-4 mr-2" />
+              Intelligence ({trendingItems.length})
             </TabsTrigger>
           </TabsList>
 
@@ -947,6 +1103,70 @@ export default function EngagePage() {
                 <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {redditPosts.map((post) => (
                     <RedditPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'reddit')} />
+                  ))}
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="intelligence" className="space-y-6">
+            {loadingTrending || isRefetchingTrending ? (
+              <LoadingState />
+            ) : trendingItems.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12 text-center">
+                  <Globe className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Trending Content Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    {submittedTopic 
+                      ? `We searched the web but didn't find trending content for "${submittedTopic}".`
+                      : "Configure your topics in Training to discover trending content from web search, newsletters, and RSS feeds."}
+                  </p>
+                  <div className="flex gap-3 justify-center">
+                    <Button variant="outline" asChild>
+                      <Link href="/training">
+                        <Target className="w-4 h-4 mr-2" />
+                        Configure Topics
+                      </Link>
+                    </Button>
+                    <Button onClick={() => { setRefreshTrending(true); refetchTrending().finally(() => setRefreshTrending(false)); }}>
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Search Now
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="flex justify-between items-center">
+                  <div className="text-sm text-muted-foreground">
+                    Found {trendingItems.length} trending items
+                    {isTrendingCached && (
+                      <span className="ml-2 text-xs">(cached)</span>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="text-xs gap-1">
+                      <Globe className="w-3 h-3" />
+                      Web: {trendingItems.filter(i => i.source === 'web_search').length}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs gap-1">
+                      <Newspaper className="w-3 h-3" />
+                      Newsletter: {trendingItems.filter(i => i.source === 'newsletter').length}
+                    </Badge>
+                    <Badge variant="outline" className="text-xs gap-1">
+                      <FileText className="w-3 h-3" />
+                      RSS: {trendingItems.filter(i => i.source === 'rss').length}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {trendingItems.map((item, idx) => (
+                    <TrendingContentCard 
+                      key={item.id || idx} 
+                      item={item} 
+                      onSave={(id) => saveTrendingMutation.mutate(id)}
+                    />
                   ))}
                 </div>
               </>

@@ -1069,6 +1069,67 @@ export interface PostAnalytics {
   postType: string;
 }
 
+export interface TrendingContent {
+  id?: number;
+  source: string;
+  sourceUrl: string | null;
+  title: string | null;
+  content: string;
+  authorName: string | null;
+  publishedAt: string | null;
+  topics: string[];
+  relevanceScore: number;
+  engagementScore: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  velocity?: string;
+  clusterId?: string;
+  isRead?: boolean;
+  isSaved?: boolean;
+}
+
+export const intelligenceApi = {
+  getTrending: async (userId: number, options?: { sources?: string[]; topics?: string[]; refresh?: boolean }): Promise<{ items: TrendingContent[]; cached: boolean }> => {
+    const params = new URLSearchParams();
+    if (options?.sources?.length) params.set('sources', options.sources.join(','));
+    if (options?.topics?.length) params.set('topics', options.topics.join(','));
+    if (options?.refresh) params.set('refresh', 'true');
+    
+    const res = await fetch(`${API_BASE}/intelligence/trending/${userId}?${params.toString()}`);
+    if (!res.ok) throw new Error('Failed to fetch trending content');
+    return res.json();
+  },
+
+  getCached: async (userId: number): Promise<{ items: TrendingContent[] }> => {
+    const res = await fetch(`${API_BASE}/intelligence/cached/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch cached content');
+    return res.json();
+  },
+
+  getTopics: async (userId: number): Promise<{ topics: string[] }> => {
+    const res = await fetch(`${API_BASE}/intelligence/topics/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch topics');
+    return res.json();
+  },
+
+  markAsRead: async (contentId: number): Promise<void> => {
+    await fetch(`${API_BASE}/intelligence/read/${contentId}`, { method: 'POST' });
+  },
+
+  toggleSave: async (contentId: number): Promise<{ isSaved: boolean }> => {
+    const res = await fetch(`${API_BASE}/intelligence/save/${contentId}`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to toggle save');
+    return res.json();
+  },
+
+  webSearch: async (query: string): Promise<{ results: any[] }> => {
+    const res = await fetch(`${API_BASE}/intelligence/web-search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) throw new Error('Failed to search web');
+    return res.json();
+  },
+};
+
 export const analyticsApi = {
   getProfileViewers: async (userId: number): Promise<any> => {
     const res = await fetch(`${API_BASE}/analytics/profile-viewers/${userId}`);
