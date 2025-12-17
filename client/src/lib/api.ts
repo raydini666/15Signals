@@ -906,3 +906,69 @@ export interface PostAnalysis {
   summary: string;
   engagementOpportunities?: string[];
 }
+
+export interface UsageItem {
+  action: string;
+  count: number;
+  limit: number;
+  percentage: number;
+}
+
+export interface UsageSummary {
+  totalActionsToday: number;
+  actionsApproachingLimit: string[];
+  actionsAtLimit: string[];
+  usage: UsageItem[];
+  recommendations: string[];
+  generalTips: string[];
+}
+
+export interface ProviderLimit {
+  action: string;
+  dailyLimit: number;
+  weeklyLimit?: number;
+  monthlyLimit?: number;
+  description: string;
+  recommendations: string[];
+}
+
+export interface ProviderLimits {
+  provider: string;
+  lastUpdated: string;
+  generalRecommendations: string[];
+  limits: ProviderLimit[];
+}
+
+export const usageApi = {
+  getLimits: async (): Promise<ProviderLimits> => {
+    const res = await fetch(`${API_BASE}/usage/limits`);
+    if (!res.ok) throw new Error('Failed to fetch limits');
+    return res.json();
+  },
+
+  getSummary: async (linkedinAccountId: number): Promise<UsageSummary> => {
+    const res = await fetch(`${API_BASE}/usage/summary/${linkedinAccountId}`);
+    if (!res.ok) throw new Error('Failed to fetch usage summary');
+    return res.json();
+  },
+
+  getHistory: async (linkedinAccountId: number, days?: number): Promise<{ date: string; actions: { action: string; count: number }[] }[]> => {
+    const res = await fetch(`${API_BASE}/usage/history/${linkedinAccountId}${days ? `?days=${days}` : ''}`);
+    if (!res.ok) throw new Error('Failed to fetch usage history');
+    return res.json();
+  },
+
+  checkLimit: async (linkedinAccountId: number, action: string): Promise<{ allowed: boolean; currentUsage: number; limit: number; warning?: string }> => {
+    const res = await fetch(`${API_BASE}/usage/check/${linkedinAccountId}/${action}`);
+    if (!res.ok) throw new Error('Failed to check limit');
+    return res.json();
+  },
+
+  track: async (linkedinAccountId: number, action: string, count?: number): Promise<void> => {
+    await fetch(`${API_BASE}/usage/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linkedinAccountId, action, count }),
+    });
+  },
+};

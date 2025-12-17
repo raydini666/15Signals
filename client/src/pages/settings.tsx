@@ -21,6 +21,7 @@ import {
   ArrowsClockwise
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { UsageDashboard } from "@/components/UsageDashboard";
 
 const DEMO_USER_ID = 1;
 
@@ -296,6 +297,13 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {linkedinAccounts.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-heading font-semibold">API Usage & Limits</h2>
+              <UsageDashboard linkedinAccountId={linkedinAccounts[0].id} />
+            </div>
+          )}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" data-testid="button-cancel">Cancel</Button>

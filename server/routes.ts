@@ -416,12 +416,13 @@ export async function registerRoutes(
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
       
       const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
-      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
-      if (!accountBelongsToUser) {
+      const account = userAccounts.find(a => a.unipileAccountId === unipileAccountId);
+      if (!account) {
         return res.status(403).json({ error: "Account does not belong to this user" });
       }
       
       const posts = await getMyLinkedInPosts(unipileAccountId, limit);
+      await trackApiUsage(account.id, 'post_retrieval', 1);
       res.json(posts);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -436,12 +437,13 @@ export async function registerRoutes(
       const cursor = req.query.cursor as string | undefined;
       
       const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
-      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
-      if (!accountBelongsToUser) {
+      const account = userAccounts.find(a => a.unipileAccountId === unipileAccountId);
+      if (!account) {
         return res.status(403).json({ error: "Account does not belong to this user" });
       }
       
       const connections = await getLinkedInConnections(unipileAccountId, limit, cursor);
+      await trackApiUsage(account.id, 'relations_sync', 1);
       res.json(connections);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -475,12 +477,13 @@ export async function registerRoutes(
       const cursor = req.query.cursor as string | undefined;
       
       const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
-      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
-      if (!accountBelongsToUser) {
+      const account = userAccounts.find(a => a.unipileAccountId === unipileAccountId);
+      if (!account) {
         return res.status(403).json({ error: "Account does not belong to this user" });
       }
       
       const followers = await getLinkedInFollowers(unipileAccountId, limit, cursor);
+      await trackApiUsage(account.id, 'relations_sync', 1);
       res.json(followers);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -1116,6 +1119,7 @@ export async function registerRoutes(
       const searchQuery = allKeywords.slice(0, 5).join(" OR ");
       
       const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, searchQuery, limit);
+      await trackApiUsage(connectedAccount.id, 'search', 1);
       const posts = feedData?.items || [];
       
       const scoredPosts = posts.map((post: any) => {
@@ -1193,6 +1197,7 @@ export async function registerRoutes(
       }
       
       const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, topic, limit);
+      await trackApiUsage(connectedAccount.id, 'search', 1);
       const posts = feedData?.items || [];
       
       // Split topic into keywords for matching
