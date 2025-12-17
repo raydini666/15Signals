@@ -17,6 +17,12 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **API Usage Tracking & Limits**: Store and display LinkedIn API limits with optimization suggestions
+  - Created provider-limits.ts with all LinkedIn limits (connections, profiles, searches, messages, etc.)
+  - Database table api_usage_tracking to track daily usage per account per action
+  - Usage tracking integrated into key routes (posts, connections, followers, search)
+  - UsageDashboard component on Settings page showing usage bars, warnings, and tips
+  - API endpoints: GET /api/usage/limits, /api/usage/summary/:id, /api/usage/history/:id
 - **Single LinkedIn Account Per User**: Enforced one LinkedIn account per user (multi-account support reserved for paid tier)
   - Added UNIQUE constraint on linkedin_accounts.user_id column
   - Implemented atomic upsert using PostgreSQL ON CONFLICT for race-condition safety
