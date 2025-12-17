@@ -972,3 +972,78 @@ export const usageApi = {
     });
   },
 };
+
+export interface LeaderboardEntry {
+  id: number;
+  connectionUrn: string;
+  connectionName: string;
+  connectionHeadline: string;
+  connectionAvatar: string;
+  likesGiven: number;
+  commentsGiven: number;
+  sharesGiven: number;
+  totalEngagements: number;
+  engagementScore: number;
+  lastEngagedAt: string;
+}
+
+export interface ContentInsights {
+  bestHours: string[];
+  bestDays: string[];
+  bestContentTypes: { type: string; count: number; avgEngagement: number }[];
+  recommendations: string[];
+  analyzedPosts: number;
+}
+
+export interface PostAnalytics {
+  id: string;
+  content: string;
+  postUrl: string;
+  postedAt: string;
+  reactions: number;
+  comments: number;
+  shares: number;
+  impressions: number;
+  engagementRate: string;
+  postType: string;
+}
+
+export const analyticsApi = {
+  getProfileViewers: async (userId: number): Promise<any> => {
+    const res = await fetch(`${API_BASE}/analytics/profile-viewers/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch profile viewers');
+    return res.json();
+  },
+
+  getLeaderboard: async (userId: number, limit = 20): Promise<LeaderboardEntry[]> => {
+    const res = await fetch(`${API_BASE}/analytics/leaderboard/${userId}?limit=${limit}`);
+    if (!res.ok) throw new Error('Failed to fetch leaderboard');
+    return res.json();
+  },
+
+  buildLeaderboard: async (userId: number): Promise<{ success: boolean; processed: number; leaderboard: LeaderboardEntry[] }> => {
+    const res = await fetch(`${API_BASE}/analytics/build-leaderboard/${userId}`, {
+      method: 'POST',
+    });
+    if (!res.ok) throw new Error('Failed to build leaderboard');
+    return res.json();
+  },
+
+  getGrowthMetrics: async (userId: number, days = 30): Promise<any[]> => {
+    const res = await fetch(`${API_BASE}/analytics/growth/${userId}?days=${days}`);
+    if (!res.ok) throw new Error('Failed to fetch growth metrics');
+    return res.json();
+  },
+
+  getPostAnalytics: async (userId: number, limit = 20): Promise<{ posts: PostAnalytics[]; summary: any }> => {
+    const res = await fetch(`${API_BASE}/analytics/posts/${userId}?limit=${limit}`);
+    if (!res.ok) throw new Error('Failed to fetch post analytics');
+    return res.json();
+  },
+
+  getInsights: async (userId: number): Promise<ContentInsights> => {
+    const res = await fetch(`${API_BASE}/analytics/insights/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch insights');
+    return res.json();
+  },
+};

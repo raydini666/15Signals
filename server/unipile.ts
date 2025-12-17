@@ -497,3 +497,60 @@ export async function getLinkedInCompanyProfile(accountId: string, identifier: s
     throw new Error(`Failed to fetch company profile: ${error.message}`);
   }
 }
+
+export async function getProfileViewers(accountId: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/linkedin`, {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        account_id: accountId,
+        method: 'GET',
+        request_url: 'https://www.linkedin.com/voyager/api/identity/wvmpCards',
+        encoding: false,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`Profile viewers API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch profile viewers: ${error.message}`);
+  }
+}
+
+export async function getPostReactions(accountId: string, postId: string): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/linkedin/posts/${postId}/reactions?account_id=${accountId}`, {
+      method: 'GET',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`Post reactions API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to fetch post reactions: ${error.message}`);
+  }
+}

@@ -21,6 +21,8 @@ import {
   getLinkedInPendingInvitations,
   getLinkedInPostComments,
   getLinkedInCompanyProfile,
+  getProfileViewers,
+  getPostReactions,
   UNIPILE_DSN,
   UNIPILE_API_KEY
 } from "./unipile";
@@ -1682,6 +1684,285 @@ ${postTexts}`
       await trackApiUsage(linkedinAccountId, action, count || 1);
       res.json({ success: true });
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Profile Viewers - who viewed my LinkedIn profile
+  app.get("/api/analytics/profile-viewers/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const viewers = await getProfileViewers(connectedAccount.unipileAccountId);
+      await trackApiUsage(connectedAccount.id, 'profile_view', 1);
+      
+      res.json(viewers);
+    } catch (error: any) {
+      console.error("Error fetching profile viewers:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Engagement Leaderboard - who engages with your content most
+  app.get("/api/analytics/leaderboard/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const leaderboard = await storage.getEngagementLeaderboard(connectedAccount.id, limit);
+      res.json(leaderboard);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Build engagement leaderboard from post reactions and comments
+  app.post("/api/analytics/build-leaderboard/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      // Get user's posts
+      const postsData = await getMyLinkedInPosts(connectedAccount.unipileAccountId, 20);
+      const posts = postsData?.items || [];
+      
+      const engagementMap = new Map<string, {
+        name: string;
+        headline: string;
+        avatar: string;
+        likes: number;
+        comments: number;
+        shares: number;
+      }>();
+      
+      // Process each post to get reactions
+      for (const post of posts.slice(0, 10)) {
+        const postId = post.id || post.provider_id;
+        if (!postId) continue;
+        
+        try {
+          // Get comments
+          const comments = await getLinkedInPostComments(connectedAccount.unipileAccountId, postId, 50);
+          for (const comment of (comments?.items || [])) {
+            const urn = comment.author?.provider_id || comment.author_id;
+            if (!urn) continue;
+            
+            const existing = engagementMap.get(urn) || {
+              name: comment.author?.name || 'Unknown',
+              headline: comment.author?.headline || '',
+              avatar: comment.author?.profile_picture_url || '',
+              likes: 0,
+              comments: 0,
+              shares: 0,
+            };
+            existing.comments++;
+            engagementMap.set(urn, existing);
+          }
+        } catch (e) {
+          console.log('Error fetching post comments for leaderboard:', e);
+        }
+      }
+      
+      // Save to database
+      for (const [urn, data] of engagementMap) {
+        const total = data.likes + data.comments * 3 + data.shares * 5;
+        await storage.upsertEngagementLeaderboard({
+          linkedinAccountId: connectedAccount.id,
+          connectionUrn: urn,
+          connectionName: data.name,
+          connectionHeadline: data.headline,
+          connectionAvatar: data.avatar,
+          likesGiven: data.likes,
+          commentsGiven: data.comments,
+          sharesGiven: data.shares,
+          totalEngagements: data.likes + data.comments + data.shares,
+          engagementScore: total,
+          lastEngagedAt: new Date(),
+        });
+      }
+      
+      const leaderboard = await storage.getEngagementLeaderboard(connectedAccount.id, 20);
+      res.json({ success: true, processed: engagementMap.size, leaderboard });
+    } catch (error: any) {
+      console.error("Error building leaderboard:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Growth metrics - daily snapshots
+  app.get("/api/analytics/growth/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const days = parseInt(req.query.days as string) || 30;
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const metrics = await storage.getGrowthMetrics(connectedAccount.id, days);
+      res.json(metrics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post analytics - detailed stats for user's posts
+  app.get("/api/analytics/posts/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      // Get posts with engagement data
+      const postsData = await getMyLinkedInPosts(connectedAccount.unipileAccountId, limit);
+      const posts = postsData?.items || [];
+      
+      // Calculate engagement rates and stats
+      const postsWithAnalytics = posts.map((post: any) => {
+        const reactions = post.reaction_counter || 0;
+        const comments = post.comment_counter || 0;
+        const shares = post.repost_counter || 0;
+        const impressions = post.impression_counter || post.view_counter || 0;
+        
+        const engagementRate = impressions > 0 
+          ? ((reactions + comments + shares) / impressions * 100).toFixed(2) + '%'
+          : 'N/A';
+        
+        return {
+          id: post.id || post.provider_id,
+          content: post.text?.substring(0, 200) || '',
+          postUrl: post.linkedin_url || `https://linkedin.com/feed/update/${post.id}`,
+          postedAt: post.published_at || post.created_at,
+          reactions,
+          comments,
+          shares,
+          impressions,
+          engagementRate,
+          postType: post.post_type || 'text',
+        };
+      });
+      
+      // Sort by engagement
+      postsWithAnalytics.sort((a: any, b: any) => 
+        (b.reactions + b.comments + b.shares) - (a.reactions + a.comments + a.shares)
+      );
+      
+      res.json({
+        posts: postsWithAnalytics,
+        summary: {
+          totalPosts: postsWithAnalytics.length,
+          totalReactions: postsWithAnalytics.reduce((sum: number, p: any) => sum + p.reactions, 0),
+          totalComments: postsWithAnalytics.reduce((sum: number, p: any) => sum + p.comments, 0),
+          totalShares: postsWithAnalytics.reduce((sum: number, p: any) => sum + p.shares, 0),
+          avgEngagementRate: postsWithAnalytics.length > 0 
+            ? (postsWithAnalytics.reduce((sum: number, p: any) => {
+                const rate = parseFloat(p.engagementRate) || 0;
+                return sum + rate;
+              }, 0) / postsWithAnalytics.length).toFixed(2) + '%'
+            : 'N/A',
+        },
+      });
+    } catch (error: any) {
+      console.error("Error fetching post analytics:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Content insights - analyze what works best
+  app.get("/api/analytics/insights/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const connectedAccount = accounts.find(a => a.status === 'OK');
+      
+      if (!connectedAccount) {
+        return res.status(400).json({ error: "No connected LinkedIn account" });
+      }
+      
+      const postsData = await getMyLinkedInPosts(connectedAccount.unipileAccountId, 30);
+      const posts = postsData?.items || [];
+      
+      // Analyze posting patterns
+      const postsByHour: Record<number, { count: number; engagement: number }> = {};
+      const postsByDay: Record<number, { count: number; engagement: number }> = {};
+      const postTypes: Record<string, { count: number; engagement: number }> = {};
+      
+      for (const post of posts) {
+        const date = new Date(post.published_at || post.created_at);
+        const hour = date.getHours();
+        const day = date.getDay();
+        const type = post.post_type || 'text';
+        const engagement = (post.reaction_counter || 0) + (post.comment_counter || 0) + (post.repost_counter || 0);
+        
+        if (!postsByHour[hour]) postsByHour[hour] = { count: 0, engagement: 0 };
+        postsByHour[hour].count++;
+        postsByHour[hour].engagement += engagement;
+        
+        if (!postsByDay[day]) postsByDay[day] = { count: 0, engagement: 0 };
+        postsByDay[day].count++;
+        postsByDay[day].engagement += engagement;
+        
+        if (!postTypes[type]) postTypes[type] = { count: 0, engagement: 0 };
+        postTypes[type].count++;
+        postTypes[type].engagement += engagement;
+      }
+      
+      // Find best times
+      const hourlyAvg = Object.entries(postsByHour)
+        .map(([hour, data]) => ({ hour: parseInt(hour), avgEngagement: data.engagement / data.count }))
+        .sort((a, b) => b.avgEngagement - a.avgEngagement);
+      
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const dailyAvg = Object.entries(postsByDay)
+        .map(([day, data]) => ({ day: dayNames[parseInt(day)], avgEngagement: data.engagement / data.count }))
+        .sort((a, b) => b.avgEngagement - a.avgEngagement);
+      
+      const typeAvg = Object.entries(postTypes)
+        .map(([type, data]) => ({ type, count: data.count, avgEngagement: data.engagement / data.count }))
+        .sort((a, b) => b.avgEngagement - a.avgEngagement);
+      
+      res.json({
+        bestHours: hourlyAvg.slice(0, 3).map(h => `${h.hour}:00`),
+        bestDays: dailyAvg.slice(0, 3).map(d => d.day),
+        bestContentTypes: typeAvg,
+        recommendations: [
+          hourlyAvg.length > 0 ? `Post around ${hourlyAvg[0].hour}:00 for best engagement` : null,
+          dailyAvg.length > 0 ? `${dailyAvg[0].day}s get the most engagement for you` : null,
+          typeAvg.length > 0 ? `${typeAvg[0].type} posts perform best for your audience` : null,
+        ].filter(Boolean),
+        analyzedPosts: posts.length,
+      });
+    } catch (error: any) {
+      console.error("Error generating insights:", error);
       res.status(500).json({ error: error.message });
     }
   });

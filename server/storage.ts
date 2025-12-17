@@ -20,6 +20,11 @@ import {
   connectionComments,
   connectionEngagementPatterns,
   engagementAnalysisRuns,
+  profileViewers,
+  postEngagementTracking,
+  engagementLeaderboard,
+  postAnalytics,
+  growthMetrics,
   type User,
   type InsertUser,
   type LinkedinAccount,
@@ -62,6 +67,12 @@ import {
   type InsertConnectionEngagementPattern,
   type EngagementAnalysisRun,
   type InsertEngagementAnalysisRun,
+  type ProfileViewer,
+  type InsertProfileViewer,
+  type EngagementLeaderboard,
+  type InsertEngagementLeaderboard,
+  type GrowthMetrics,
+  type InsertGrowthMetrics,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -150,6 +161,18 @@ export interface IStorage {
   getLatestAnalysisRun(linkedinAccountId: number): Promise<EngagementAnalysisRun | undefined>;
   createAnalysisRun(run: InsertEngagementAnalysisRun): Promise<EngagementAnalysisRun>;
   updateAnalysisRun(id: number, updates: Partial<EngagementAnalysisRun>): Promise<void>;
+
+  // Profile Viewers
+  getProfileViewers(linkedinAccountId: number, limit?: number): Promise<ProfileViewer[]>;
+  upsertProfileViewer(viewer: InsertProfileViewer): Promise<ProfileViewer>;
+
+  // Engagement Leaderboard
+  getEngagementLeaderboard(linkedinAccountId: number, limit?: number): Promise<EngagementLeaderboard[]>;
+  upsertEngagementLeaderboard(entry: InsertEngagementLeaderboard): Promise<EngagementLeaderboard>;
+
+  // Growth Metrics
+  getGrowthMetrics(linkedinAccountId: number, days?: number): Promise<GrowthMetrics[]>;
+  upsertGrowthMetrics(metrics: InsertGrowthMetrics): Promise<GrowthMetrics>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -672,6 +695,96 @@ export class DatabaseStorage implements IStorage {
       .update(engagementAnalysisRuns)
       .set(updates)
       .where(eq(engagementAnalysisRuns.id, id));
+  }
+
+  // Profile Viewers
+  async getProfileViewers(linkedinAccountId: number, limit: number = 50): Promise<ProfileViewer[]> {
+    return await db
+      .select()
+      .from(profileViewers)
+      .where(eq(profileViewers.linkedinAccountId, linkedinAccountId))
+      .orderBy(desc(profileViewers.viewedAt))
+      .limit(limit);
+  }
+
+  async upsertProfileViewer(viewer: InsertProfileViewer): Promise<ProfileViewer> {
+    const [result] = await db
+      .insert(profileViewers)
+      .values(viewer)
+      .onConflictDoUpdate({
+        target: [profileViewers.linkedinAccountId, profileViewers.viewerUrn],
+        set: {
+          viewerName: viewer.viewerName,
+          viewerHeadline: viewer.viewerHeadline,
+          viewerProfileUrl: viewer.viewerProfileUrl,
+          viewerAvatar: viewer.viewerAvatar,
+          viewerCompany: viewer.viewerCompany,
+          viewedAt: viewer.viewedAt || new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  // Engagement Leaderboard
+  async getEngagementLeaderboard(linkedinAccountId: number, limit: number = 20): Promise<EngagementLeaderboard[]> {
+    return await db
+      .select()
+      .from(engagementLeaderboard)
+      .where(eq(engagementLeaderboard.linkedinAccountId, linkedinAccountId))
+      .orderBy(desc(engagementLeaderboard.engagementScore))
+      .limit(limit);
+  }
+
+  async upsertEngagementLeaderboard(entry: InsertEngagementLeaderboard): Promise<EngagementLeaderboard> {
+    const [result] = await db
+      .insert(engagementLeaderboard)
+      .values(entry)
+      .onConflictDoUpdate({
+        target: [engagementLeaderboard.linkedinAccountId, engagementLeaderboard.connectionUrn],
+        set: {
+          connectionName: entry.connectionName,
+          connectionHeadline: entry.connectionHeadline,
+          connectionAvatar: entry.connectionAvatar,
+          likesGiven: sql`${engagementLeaderboard.likesGiven} + ${entry.likesGiven || 0}`,
+          commentsGiven: sql`${engagementLeaderboard.commentsGiven} + ${entry.commentsGiven || 0}`,
+          sharesGiven: sql`${engagementLeaderboard.sharesGiven} + ${entry.sharesGiven || 0}`,
+          totalEngagements: sql`${engagementLeaderboard.totalEngagements} + ${entry.totalEngagements || 0}`,
+          engagementScore: sql`${engagementLeaderboard.engagementScore} + ${entry.engagementScore || 0}`,
+          lastEngagedAt: entry.lastEngagedAt || new Date(),
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  // Growth Metrics
+  async getGrowthMetrics(linkedinAccountId: number, days: number = 30): Promise<GrowthMetrics[]> {
+    return await db
+      .select()
+      .from(growthMetrics)
+      .where(eq(growthMetrics.linkedinAccountId, linkedinAccountId))
+      .orderBy(desc(growthMetrics.date))
+      .limit(days);
+  }
+
+  async upsertGrowthMetrics(metrics: InsertGrowthMetrics): Promise<GrowthMetrics> {
+    const [result] = await db
+      .insert(growthMetrics)
+      .values(metrics)
+      .onConflictDoUpdate({
+        target: [growthMetrics.linkedinAccountId, growthMetrics.date],
+        set: {
+          followers: metrics.followers,
+          connections: metrics.connections,
+          profileViews: metrics.profileViews,
+          searchAppearances: metrics.searchAppearances,
+          postImpressions: metrics.postImpressions,
+        },
+      })
+      .returning();
+    return result;
   }
 }
 

@@ -452,6 +452,108 @@ export const insertApiUsageTrackingSchema = createInsertSchema(apiUsageTracking)
 export type InsertApiUsageTracking = z.infer<typeof insertApiUsageTrackingSchema>;
 export type ApiUsageTracking = typeof apiUsageTracking.$inferSelect;
 
+// Profile Viewers - who viewed my LinkedIn profile
+export const profileViewers = pgTable("profile_viewers", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  viewerUrn: text("viewer_urn").notNull(),
+  viewerName: text("viewer_name"),
+  viewerHeadline: text("viewer_headline"),
+  viewerProfileUrl: text("viewer_profile_url"),
+  viewerAvatar: text("viewer_avatar"),
+  viewerCompany: text("viewer_company"),
+  viewedAt: timestamp("viewed_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("profile_viewers_account_viewer_idx").on(table.linkedinAccountId, table.viewerUrn),
+]);
+
+// Engagement Tracking - track who engages with your posts
+export const postEngagementTracking = pgTable("post_engagement_tracking", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  postId: text("post_id").notNull(),
+  engagerUrn: text("engager_urn").notNull(),
+  engagerName: text("engager_name"),
+  engagerHeadline: text("engager_headline"),
+  engagerAvatar: text("engager_avatar"),
+  engagementType: text("engagement_type").notNull(),
+  engagedAt: timestamp("engaged_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Engagement Leaderboard - aggregated engagement scores per connection
+export const engagementLeaderboard = pgTable("engagement_leaderboard", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  connectionUrn: text("connection_urn").notNull(),
+  connectionName: text("connection_name"),
+  connectionHeadline: text("connection_headline"),
+  connectionAvatar: text("connection_avatar"),
+  likesGiven: integer("likes_given").notNull().default(0),
+  commentsGiven: integer("comments_given").notNull().default(0),
+  sharesGiven: integer("shares_given").notNull().default(0),
+  totalEngagements: integer("total_engagements").notNull().default(0),
+  engagementScore: integer("engagement_score").notNull().default(0),
+  lastEngagedAt: timestamp("last_engaged_at"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("engagement_leaderboard_account_connection_idx").on(table.linkedinAccountId, table.connectionUrn),
+]);
+
+// Post Analytics - detailed analytics for each post
+export const postAnalytics = pgTable("post_analytics", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  postId: text("post_id").notNull(),
+  postUrl: text("post_url"),
+  postContent: text("post_content"),
+  postType: text("post_type"),
+  impressions: integer("impressions").notNull().default(0),
+  uniqueViews: integer("unique_views").notNull().default(0),
+  reactions: integer("reactions").notNull().default(0),
+  comments: integer("comments").notNull().default(0),
+  shares: integer("shares").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  engagementRate: text("engagement_rate"),
+  postedAt: timestamp("posted_at"),
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("post_analytics_account_post_idx").on(table.linkedinAccountId, table.postId),
+]);
+
+// Growth Metrics - daily snapshots of account growth
+export const growthMetrics = pgTable("growth_metrics", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  followers: integer("followers").notNull().default(0),
+  connections: integer("connections").notNull().default(0),
+  profileViews: integer("profile_views").notNull().default(0),
+  searchAppearances: integer("search_appearances").notNull().default(0),
+  postImpressions: integer("post_impressions").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("growth_metrics_account_date_idx").on(table.linkedinAccountId, table.date),
+]);
+
+export const insertProfileViewerSchema = createInsertSchema(profileViewers).omit({ id: true, createdAt: true });
+export const insertPostEngagementTrackingSchema = createInsertSchema(postEngagementTracking).omit({ id: true, createdAt: true });
+export const insertEngagementLeaderboardSchema = createInsertSchema(engagementLeaderboard).omit({ id: true, updatedAt: true });
+export const insertPostAnalyticsSchema = createInsertSchema(postAnalytics).omit({ id: true, fetchedAt: true });
+export const insertGrowthMetricsSchema = createInsertSchema(growthMetrics).omit({ id: true, createdAt: true });
+
+export type InsertProfileViewer = z.infer<typeof insertProfileViewerSchema>;
+export type ProfileViewer = typeof profileViewers.$inferSelect;
+export type InsertPostEngagementTracking = z.infer<typeof insertPostEngagementTrackingSchema>;
+export type PostEngagementTracking = typeof postEngagementTracking.$inferSelect;
+export type InsertEngagementLeaderboard = z.infer<typeof insertEngagementLeaderboardSchema>;
+export type EngagementLeaderboard = typeof engagementLeaderboard.$inferSelect;
+export type InsertPostAnalytics = z.infer<typeof insertPostAnalyticsSchema>;
+export type PostAnalytics = typeof postAnalytics.$inferSelect;
+export type InsertGrowthMetrics = z.infer<typeof insertGrowthMetricsSchema>;
+export type GrowthMetrics = typeof growthMetrics.$inferSelect;
+
 // AI Sidekick schemas and types
 export const insertSidekickTopicSchema = createInsertSchema(sidekickTopics).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSidekickProfileCriteriaSchema = createInsertSchema(sidekickProfileCriteria).omit({ id: true, createdAt: true, updatedAt: true });

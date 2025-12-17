@@ -1,11 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, LinkedInPost } from "@/lib/api";
+import { api, LinkedInPost, analyticsApi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   LinkedinLogo,
   Spinner,
@@ -17,7 +19,14 @@ import {
   Eye,
   TrendUp,
   Trophy,
-  ArrowSquareOut
+  ArrowSquareOut,
+  Users,
+  UsersFour,
+  Lightning,
+  Clock,
+  CalendarBlank,
+  ArrowUp,
+  Lightbulb
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import {
@@ -58,6 +67,9 @@ function getEngagementRate(post: LinkedInPost): number {
 }
 
 export default function AnalyticsPage() {
+  const [activeTab, setActiveTab] = useState("overview");
+  const queryClient = useQueryClient();
+
   const { data: linkedinAccounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
     queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
@@ -75,6 +87,25 @@ export default function AnalyticsPage() {
     queryKey: ['linkedin-profile', connectedAccount?.unipileAccountId],
     queryFn: () => api.linkedin.getProfile(DEMO_USER_ID, connectedAccount!.unipileAccountId),
     enabled: !!connectedAccount,
+  });
+
+  const { data: leaderboard = [], isLoading: leaderboardLoading } = useQuery({
+    queryKey: ['engagement-leaderboard', DEMO_USER_ID],
+    queryFn: () => analyticsApi.getLeaderboard(DEMO_USER_ID),
+    enabled: !!connectedAccount && activeTab === 'leaderboard',
+  });
+
+  const { data: insights, isLoading: insightsLoading } = useQuery({
+    queryKey: ['content-insights', DEMO_USER_ID],
+    queryFn: () => analyticsApi.getInsights(DEMO_USER_ID),
+    enabled: !!connectedAccount && activeTab === 'insights',
+  });
+
+  const buildLeaderboardMutation = useMutation({
+    mutationFn: () => analyticsApi.buildLeaderboard(DEMO_USER_ID),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['engagement-leaderboard'] });
+    },
   });
 
   const posts = postsData?.items || [];
@@ -151,7 +182,23 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
         ) : (
-          <>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="overview" className="gap-2" data-testid="tab-overview">
+                <ChartLineUp className="h-4 w-4" />
+                Overview
+              </TabsTrigger>
+              <TabsTrigger value="leaderboard" className="gap-2" data-testid="tab-leaderboard">
+                <Trophy className="h-4 w-4" />
+                Leaderboard
+              </TabsTrigger>
+              <TabsTrigger value="insights" className="gap-2" data-testid="tab-insights">
+                <Lightbulb className="h-4 w-4" />
+                Insights
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <Card data-testid="stat-total-posts">
                 <CardContent className="pt-6">
@@ -407,7 +454,194 @@ export default function AnalyticsPage() {
                 )}
               </CardContent>
             </Card>
-          </>
+            </TabsContent>
+
+            <TabsContent value="leaderboard" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Trophy className="h-5 w-5 text-primary" />
+                      <CardTitle>Engagement Leaderboard</CardTitle>
+                    </div>
+                    <Button 
+                      onClick={() => buildLeaderboardMutation.mutate()}
+                      disabled={buildLeaderboardMutation.isPending}
+                      variant="outline"
+                      className="gap-2"
+                      data-testid="button-build-leaderboard"
+                    >
+                      {buildLeaderboardMutation.isPending ? (
+                        <Spinner className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ArrowUp className="h-4 w-4" />
+                      )}
+                      Update Leaderboard
+                    </Button>
+                  </div>
+                  <CardDescription>
+                    People who engage most with your content - your biggest supporters
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {leaderboardLoading ? (
+                    <div className="flex items-center justify-center py-12">
+                      <Spinner className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                  ) : leaderboard.length === 0 ? (
+                    <div className="text-center py-12">
+                      <UsersFour className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No leaderboard data yet</h3>
+                      <p className="text-muted-foreground mb-4">
+                        Click "Update Leaderboard" to analyze who engages with your content most.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {leaderboard.map((entry, idx) => (
+                        <div 
+                          key={entry.id}
+                          className={cn(
+                            "flex items-center gap-4 p-4 rounded-lg border",
+                            idx === 0 && "bg-amber-50 border-amber-200",
+                            idx === 1 && "bg-slate-50 border-slate-200",
+                            idx === 2 && "bg-orange-50 border-orange-200"
+                          )}
+                          data-testid={`leaderboard-entry-${idx}`}
+                        >
+                          <div className={cn(
+                            "flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm",
+                            idx === 0 && "bg-amber-500 text-white",
+                            idx === 1 && "bg-slate-400 text-white",
+                            idx === 2 && "bg-orange-400 text-white",
+                            idx > 2 && "bg-muted text-muted-foreground"
+                          )}>
+                            {idx + 1}
+                          </div>
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={entry.connectionAvatar} />
+                            <AvatarFallback>{entry.connectionName?.slice(0, 2) || '?'}</AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{entry.connectionName || 'Unknown'}</p>
+                            <p className="text-sm text-muted-foreground truncate">{entry.connectionHeadline}</p>
+                          </div>
+                          <div className="flex items-center gap-4 text-sm">
+                            <div className="flex items-center gap-1 text-purple-600">
+                              <ChatCircle className="h-4 w-4" />
+                              <span>{entry.commentsGiven}</span>
+                            </div>
+                            <Badge variant="secondary">
+                              Score: {entry.engagementScore}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="insights" className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Lightbulb className="h-5 w-5 text-primary" />
+                    <CardTitle>Content Insights</CardTitle>
+                  </div>
+                  <CardDescription>
+                    AI-powered recommendations based on your posting patterns
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {insightsLoading ? (
+                    <div className="flex items-center justify-center py-12">
+                      <Spinner className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                  ) : !insights ? (
+                    <div className="text-center py-12">
+                      <Lightbulb className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <p className="text-muted-foreground">Unable to generate insights at this time.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <Card className="bg-blue-50 border-blue-200">
+                          <CardContent className="pt-6">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Clock className="h-5 w-5 text-blue-600" />
+                              <h3 className="font-semibold text-blue-900">Best Times</h3>
+                            </div>
+                            <div className="space-y-1">
+                              {insights.bestHours.map((hour, idx) => (
+                                <Badge key={idx} variant="outline" className="mr-1 bg-white">
+                                  {hour}
+                                </Badge>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                        <Card className="bg-green-50 border-green-200">
+                          <CardContent className="pt-6">
+                            <div className="flex items-center gap-2 mb-3">
+                              <CalendarBlank className="h-5 w-5 text-green-600" />
+                              <h3 className="font-semibold text-green-900">Best Days</h3>
+                            </div>
+                            <div className="space-y-1">
+                              {insights.bestDays.map((day, idx) => (
+                                <Badge key={idx} variant="outline" className="mr-1 bg-white">
+                                  {day}
+                                </Badge>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                        <Card className="bg-purple-50 border-purple-200">
+                          <CardContent className="pt-6">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Lightning className="h-5 w-5 text-purple-600" />
+                              <h3 className="font-semibold text-purple-900">Top Content Types</h3>
+                            </div>
+                            <div className="space-y-1">
+                              {insights.bestContentTypes.slice(0, 3).map((type, idx) => (
+                                <div key={idx} className="text-sm">
+                                  <span className="font-medium">{type.type}</span>
+                                  <span className="text-muted-foreground ml-2">({type.count} posts)</span>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <Card className="bg-amber-50 border-amber-200">
+                        <CardHeader>
+                          <CardTitle className="text-lg flex items-center gap-2 text-amber-900">
+                            <Lightbulb className="h-5 w-5" />
+                            Recommendations
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="space-y-2">
+                            {insights.recommendations.map((rec, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                <TrendUp className="h-5 w-5 text-amber-600 mt-0.5" />
+                                <span>{rec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="text-sm text-muted-foreground mt-4">
+                            Based on analysis of {insights.analyzedPosts} posts
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </Layout>

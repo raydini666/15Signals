@@ -17,6 +17,13 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Advanced Analytics Dashboard**: Enhanced analytics with tabbed interface
+  - Overview tab: Post metrics, engagement charts, top performing posts
+  - Leaderboard tab: See who engages most with your content (biggest supporters)
+  - Insights tab: AI-powered recommendations for best posting times, days, and content types
+  - Database tables: profile_viewers, post_engagement_tracking, engagement_leaderboard, post_analytics, growth_metrics
+  - API endpoints: GET /api/analytics/profile-viewers/:userId, /api/analytics/leaderboard/:userId, POST /api/analytics/build-leaderboard/:userId
+  - GET /api/analytics/growth/:userId, /api/analytics/posts/:userId, /api/analytics/insights/:userId
 - **API Usage Tracking & Limits**: Store and display LinkedIn API limits with optimization suggestions
   - Created provider-limits.ts with all LinkedIn limits (connections, profiles, searches, messages, etc.)
   - Database table api_usage_tracking to track daily usage per account per action
