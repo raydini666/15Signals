@@ -924,7 +924,39 @@ export const discoveryApi = {
     if (!res.ok) throw new Error('Failed to analyze posts');
     return res.json();
   },
+
+  generateContentKit: async (params: {
+    userId: number;
+    postText: string;
+    platform?: string;
+    authorName?: string;
+    topicContext?: string;
+  }): Promise<ContentKit> => {
+    const res = await fetch(`${API_BASE}/discover/generate-content-kit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.error || 'Failed to generate content kit');
+    }
+    return res.json();
+  },
 };
+
+export interface ContentKit {
+  headlines: string[];
+  talkingPoints: string[];
+  contrarianTake: string;
+  callToAction: string;
+  hashtags: string[];
+  estimatedReadTime: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  suggestedFormat: 'story' | 'listicle' | 'how-to' | 'opinion' | 'case-study';
+  sourcePlatform: string;
+  generatedAt: string;
+}
 
 export interface PostAnalysis {
   topics: string[];

@@ -1654,6 +1654,82 @@ ${postTexts}`
     }
   });
 
+  // Generate AI-powered Content Kit from a discovered topic/post
+  app.post("/api/discover/generate-content-kit", async (req, res) => {
+    try {
+      const { userId, postText, platform, authorName, topicContext } = req.body;
+      
+      if (!postText) {
+        return res.status(400).json({ error: "Post text is required" });
+      }
+      
+      const openaiBaseUrl = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+      const openaiApiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+      
+      if (!openaiBaseUrl || !openaiApiKey) {
+        return res.status(500).json({ error: "AI integration not configured" });
+      }
+      
+      // Get user's Sidekick topics for personalization
+      let userTopics: string[] = [];
+      if (userId) {
+        const topics = await storage.getSidekickTopics(userId);
+        userTopics = topics.map((t: any) => t.name);
+      }
+      
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        baseURL: openaiBaseUrl,
+        apiKey: openaiApiKey,
+      });
+      
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You are a LinkedIn thought leadership content strategist. Given a trending topic or post, generate a "Content Kit" - a complete package for creating an engaging LinkedIn post.
+
+Return a JSON object with:
+- headlines: array of 3 compelling post headline/hook options (first 1-2 lines that grab attention)
+- talkingPoints: array of 4-5 key points to cover in the post
+- contrarianTake: a thought-provoking contrarian perspective on this topic (start with "Most people think X, but...")
+- callToAction: a suggested call-to-action or question to end the post
+- hashtags: array of 5-7 relevant hashtags
+- estimatedReadTime: estimated time to read the full post in minutes
+- difficulty: "easy" | "medium" | "hard" based on topic complexity
+- suggestedFormat: one of "story", "listicle", "how-to", "opinion", "case-study"
+
+Make the content kit actionable and ready to use. Be specific, not generic.`
+          },
+          {
+            role: "user",
+            content: `Generate a content kit based on this ${platform || 'LinkedIn'} post${authorName ? ` by ${authorName}` : ''}:
+
+"${postText.substring(0, 1500)}"
+
+${topicContext ? `Topic context: ${topicContext}` : ''}
+${userTopics.length > 0 ? `User's expertise areas: ${userTopics.join(', ')}` : ''}
+
+Create a content kit that helps the user write their own post inspired by or responding to this topic.`
+          }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.7,
+      });
+      
+      const result = JSON.parse(response.choices[0]?.message?.content || "{}");
+      res.json({
+        ...result,
+        sourcePlatform: platform || 'linkedin',
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error("Error generating content kit:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/usage/limits", async (_req, res) => {
     try {
       const limits = getAllLimits();

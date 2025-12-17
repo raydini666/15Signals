@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const DEMO_USER_ID = 1;
 
@@ -29,7 +31,162 @@ function formatTimeAgo(dateString?: string): string {
   return 'Just now';
 }
 
-function PostCard({ post }: { post: DiscoveredPost }) {
+interface ContentKitModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  contentKit: ContentKit | null;
+  isLoading: boolean;
+  postText?: string;
+}
+
+function ContentKitModal({ isOpen, onClose, contentKit, isLoading, postText }: ContentKitModalProps) {
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  const copyToClipboard = (text: string, index: number) => {
+    navigator.clipboard.writeText(text);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[85vh]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Wand2 className="h-5 w-5 text-primary" />
+            Content Kit
+          </DialogTitle>
+          <DialogDescription>
+            AI-generated content ideas based on this topic
+          </DialogDescription>
+        </DialogHeader>
+        
+        <ScrollArea className="max-h-[65vh] pr-4">
+          {isLoading ? (
+            <div className="space-y-4 py-4">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : contentKit ? (
+            <div className="space-y-6 py-4">
+              <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <Clock className="h-4 w-4" />
+                  {contentKit.estimatedReadTime} min read
+                </span>
+                <Badge variant="outline">{contentKit.suggestedFormat}</Badge>
+                <Badge variant={contentKit.difficulty === 'easy' ? 'secondary' : contentKit.difficulty === 'medium' ? 'outline' : 'destructive'}>
+                  {contentKit.difficulty}
+                </Badge>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Lightbulb className="h-4 w-4 text-yellow-500" />
+                  Headlines / Hooks
+                </h4>
+                <div className="space-y-2">
+                  {contentKit.headlines.map((headline, i) => (
+                    <div key={i} className="group flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
+                      <span className="flex-1 text-sm">{headline}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                        onClick={() => copyToClipboard(headline, i)}
+                        data-testid={`button-copy-headline-${i}`}
+                      >
+                        {copiedIndex === i ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-blue-500" />
+                  Key Talking Points
+                </h4>
+                <ul className="space-y-2">
+                  {contentKit.talkingPoints.map((point, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <span className="text-primary font-bold mt-0.5">•</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-purple-500" />
+                  Contrarian Take
+                </h4>
+                <div className="group flex items-start gap-2 p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                  <span className="flex-1 text-sm italic">{contentKit.contrarianTake}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                    onClick={() => copyToClipboard(contentKit.contrarianTake, 100)}
+                    data-testid="button-copy-contrarian"
+                  >
+                    {copiedIndex === 100 ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Call to Action</h4>
+                <div className="group flex items-start gap-2 p-3 bg-muted/50 rounded-lg">
+                  <span className="flex-1 text-sm">{contentKit.callToAction}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 opacity-0 group-hover:opacity-100"
+                    onClick={() => copyToClipboard(contentKit.callToAction, 101)}
+                    data-testid="button-copy-cta"
+                  >
+                    {copiedIndex === 101 ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                  </Button>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Hash className="h-4 w-4 text-primary" />
+                  Hashtags
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {contentKit.hashtags.map((tag, i) => (
+                    <Badge 
+                      key={i} 
+                      variant="secondary" 
+                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
+                      onClick={() => copyToClipboard(tag.startsWith('#') ? tag : `#${tag}`, 200 + i)}
+                    >
+                      {tag.startsWith('#') ? tag : `#${tag}`}
+                      {copiedIndex === 200 + i && <Check className="h-3 w-3 ml-1" />}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              <AlertCircle className="h-8 w-8 mx-auto mb-2" />
+              <p>No content kit generated</p>
+            </div>
+          )}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit?: (post: DiscoveredPost) => void }) {
   const authorName = post.author?.name || 'Unknown';
   const headline = post.author?.headline || '';
   const text = post.text || '';
@@ -127,13 +284,25 @@ function PostCard({ post }: { post: DiscoveredPost }) {
             Draft Reply
             <MessageCircle className="ml-2 h-3 w-3" />
           </Button>
+          {onGenerateKit && (
+            <Button 
+              size="sm" 
+              variant="default" 
+              className="h-8 px-3 gap-1"
+              onClick={() => onGenerateKit(post)}
+              data-testid={`button-content-kit-${post.id}`}
+            >
+              <Wand2 className="h-3 w-3" />
+              Content Kit
+            </Button>
+          )}
         </div>
       </CardFooter>
     </Card>
   );
 }
 
-function QuoraPostCard({ post }: { post: QuoraPost }) {
+function QuoraPostCard({ post, onGenerateKit }: { post: QuoraPost; onGenerateKit?: (post: QuoraPost) => void }) {
   const authorName = post.author?.name || 'Quora User';
   const text = post.text || '';
   const answer = post.answer || '';
@@ -229,13 +398,25 @@ function QuoraPostCard({ post }: { post: QuoraPost }) {
             Answer
             <MessageCircle className="ml-2 h-3 w-3" />
           </Button>
+          {onGenerateKit && (
+            <Button 
+              size="sm" 
+              variant="default" 
+              className="h-8 px-3 gap-1 bg-orange-600 hover:bg-orange-700"
+              onClick={() => onGenerateKit(post)}
+              data-testid={`button-content-kit-quora-${post.id}`}
+            >
+              <Wand2 className="h-3 w-3" />
+              Content Kit
+            </Button>
+          )}
         </div>
       </CardFooter>
     </Card>
   );
 }
 
-function RedditPostCard({ post }: { post: RedditPost }) {
+function RedditPostCard({ post, onGenerateKit }: { post: RedditPost; onGenerateKit?: (post: RedditPost) => void }) {
   const title = post.title || '';
   const body = post.selftext || '';
   const truncatedTitle = title.length > 150 ? title.substring(0, 150) + '...' : title;
@@ -324,6 +505,18 @@ function RedditPostCard({ post }: { post: RedditPost }) {
             Comment
             <MessageCircle className="ml-2 h-3 w-3" />
           </Button>
+          {onGenerateKit && (
+            <Button 
+              size="sm" 
+              variant="default" 
+              className="h-8 px-3 gap-1 bg-red-600 hover:bg-red-700"
+              onClick={() => onGenerateKit(post)}
+              data-testid={`button-content-kit-reddit-${post.id}`}
+            >
+              <Wand2 className="h-3 w-3" />
+              Content Kit
+            </Button>
+          )}
         </div>
       </CardFooter>
     </Card>
@@ -399,6 +592,52 @@ export default function EngagePage() {
   const [activeTab, setActiveTab] = useState("topics");
   const [topicSearch, setTopicSearch] = useState("");
   const [submittedTopic, setSubmittedTopic] = useState("");
+  const [contentKitOpen, setContentKitOpen] = useState(false);
+  const [currentContentKit, setCurrentContentKit] = useState<ContentKit | null>(null);
+  const [selectedPostText, setSelectedPostText] = useState("");
+
+  const contentKitMutation = useMutation({
+    mutationFn: (params: { postText: string; platform: string; authorName?: string; topicContext?: string }) =>
+      discoveryApi.generateContentKit({
+        userId: DEMO_USER_ID,
+        postText: params.postText,
+        platform: params.platform,
+        authorName: params.authorName,
+        topicContext: params.topicContext,
+      }),
+    onSuccess: (data) => {
+      setCurrentContentKit(data);
+    },
+  });
+
+  const handleGenerateContentKit = (post: DiscoveredPost | QuoraPost | RedditPost, platform: string) => {
+    let postText = '';
+    let authorName = '';
+    
+    if ('title' in post && platform === 'reddit') {
+      const redditPost = post as RedditPost;
+      postText = `${redditPost.title}\n\n${redditPost.selftext || ''}`;
+      authorName = redditPost.author || '';
+    } else if ('answer' in post && platform === 'quora') {
+      const quoraPost = post as QuoraPost;
+      postText = `${quoraPost.text || ''}\n\n${quoraPost.answer || ''}`;
+      authorName = quoraPost.author?.name || '';
+    } else {
+      const linkedinPost = post as DiscoveredPost;
+      postText = linkedinPost.text || '';
+      authorName = linkedinPost.author?.name || '';
+    }
+    
+    setSelectedPostText(postText);
+    setCurrentContentKit(null);
+    setContentKitOpen(true);
+    contentKitMutation.mutate({
+      postText,
+      platform,
+      authorName,
+      topicContext: (post as any).matchedTopics?.join(', '),
+    });
+  };
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
@@ -651,7 +890,7 @@ export default function EngagePage() {
                 </div>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {topicPosts.map((post) => (
-                    <PostCard key={post.id} post={post} />
+                    <PostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'linkedin')} />
                   ))}
                 </div>
               </>
@@ -688,7 +927,7 @@ export default function EngagePage() {
                 </div>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {quoraPosts.map((post) => (
-                    <QuoraPostCard key={post.id} post={post} />
+                    <QuoraPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'quora')} />
                   ))}
                 </div>
               </>
@@ -724,7 +963,7 @@ export default function EngagePage() {
                 </div>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {redditPosts.map((post) => (
-                    <RedditPostCard key={post.id} post={post} />
+                    <RedditPostCard key={post.id} post={post} onGenerateKit={(p) => handleGenerateContentKit(p, 'reddit')} />
                   ))}
                 </div>
               </>
@@ -732,6 +971,14 @@ export default function EngagePage() {
           </TabsContent>
         </Tabs>
       </div>
+      
+      <ContentKitModal 
+        isOpen={contentKitOpen}
+        onClose={() => setContentKitOpen(false)}
+        contentKit={currentContentKit}
+        isLoading={contentKitMutation.isPending}
+        postText={selectedPostText}
+      />
     </Layout>
   );
 }
