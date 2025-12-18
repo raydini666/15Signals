@@ -410,6 +410,13 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
   );
 }
 
+interface EnrichmentResult {
+  memberUrn: string;
+  status: 'pending' | 'loading' | 'success' | 'error' | 'already_enriched';
+  data?: any;
+  error?: string;
+}
+
 export default function ConnectionsPage() {
   const [activeTab, setActiveTab] = useState("connections");
   const [viewMode, setViewMode] = useState<"cards" | "table">("table");
@@ -419,6 +426,10 @@ export default function ConnectionsPage() {
   const [showIcpSettings, setShowIcpSettings] = useState(false);
   const [titleInput, setTitleInput] = useState('');
   const [industryInput, setIndustryInput] = useState('');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [enrichmentResults, setEnrichmentResults] = useState<Map<string, EnrichmentResult>>(new Map());
+  const [isEnriching, setIsEnriching] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: linkedinAccounts = [] } = useQuery({
@@ -524,6 +535,92 @@ export default function ConnectionsPage() {
     }));
   };
 
+  const toggleSelectionMode = () => {
+    if (selectionMode) {
+      setSelectionMode(false);
+      setSelectedIds(new Set());
+    } else {
+      setSelectionMode(true);
+    }
+  };
+
+  const handleBulkEnrich = async () => {
+    if (selectedIds.size === 0 || !connectedAccount) return;
+    
+    setIsEnriching(true);
+    
+    // Get selected profiles
+    const currentItems = activeTab === 'connections' ? filteredConnections : filteredFollowers;
+    const selectedProfiles = currentItems.filter(item => {
+      const id = (item as any).memberUrn || (item as any).publicIdentifier || String((item as any).id);
+      return selectedIds.has(id);
+    });
+
+    // Set all selected as loading
+    const newResults = new Map(enrichmentResults);
+    selectedProfiles.forEach(profile => {
+      const id = (profile as any).memberUrn || (profile as any).publicIdentifier || String((profile as any).id);
+      newResults.set(id, { memberUrn: id, status: 'loading' });
+    });
+    setEnrichmentResults(newResults);
+
+    try {
+      const response = await fetch('/api/enrichment/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: DEMO_USER_ID,
+          linkedinAccountId: connectedAccount.id,
+          profiles: selectedProfiles.map(profile => ({
+            memberUrn: (profile as any).memberUrn,
+            publicIdentifier: (profile as any).publicIdentifier,
+            targetName: (profile as any).name || `${(profile as any).firstName || ''} ${(profile as any).lastName || ''}`.trim(),
+          })),
+        }),
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        const updatedResults = new Map(enrichmentResults);
+        data.results.forEach((result: any) => {
+          const id = result.memberUrn || result.publicIdentifier;
+          updatedResults.set(id, {
+            memberUrn: id,
+            status: result.status === 'already_enriched' ? 'already_enriched' : result.status,
+            data: result.data,
+            error: result.error,
+          });
+        });
+        setEnrichmentResults(updatedResults);
+        
+        toast.success(
+          `Enriched ${data.summary.success} profiles${data.summary.alreadyEnriched > 0 ? ` (${data.summary.alreadyEnriched} already enriched)` : ''}${data.summary.errors > 0 ? `, ${data.summary.errors} failed` : ''}`
+        );
+        
+        if (data.summary.skipped > 0) {
+          toast.warning(`${data.summary.skipped} profiles skipped due to monthly limit`);
+        }
+      } else {
+        toast.error(data.error || 'Failed to enrich profiles');
+        // Clear loading states
+        const clearedResults = new Map(enrichmentResults);
+        selectedProfiles.forEach(profile => {
+          const id = (profile as any).memberUrn || (profile as any).publicIdentifier || String((profile as any).id);
+          clearedResults.set(id, { memberUrn: id, status: 'error', error: data.error });
+        });
+        setEnrichmentResults(clearedResults);
+      }
+    } catch (error: any) {
+      console.error('Bulk enrichment error:', error);
+      toast.error('Failed to enrich profiles');
+    } finally {
+      setIsEnriching(false);
+      setSelectionMode(false);
+      setSelectedIds(new Set());
+    }
+  };
+
   const isLoading = activeTab === 'connections' ? connectionsLoading : 
                     activeTab === 'followers' ? followersLoading : invitationsLoading;
   const error = activeTab === 'connections' ? connectionsError : 
@@ -556,6 +653,17 @@ export default function ConnectionsPage() {
                   <ArrowsClockwise className="h-4 w-4" />
                 )}
                 {syncMutation.isPending || syncStatus?.syncInProgress ? 'Syncing...' : 'Sync Network'}
+              </Button>
+            )}
+            {connectedAccount && viewMode === "table" && (activeTab === 'connections' || activeTab === 'followers') && (
+              <Button 
+                variant={selectionMode ? "default" : "outline"} 
+                className="gap-2"
+                onClick={toggleSelectionMode}
+                data-testid="button-enrich-profiles"
+              >
+                <Sparkle className="h-4 w-4" />
+                {selectionMode ? 'Cancel Selection' : 'Enrich Profiles'}
               </Button>
             )}
             <Button 
@@ -864,6 +972,10 @@ export default function ConnectionsPage() {
                         const data = await response.json();
                         if (data.success || data.alreadyEnriched) {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
+                          const newResults = new Map(enrichmentResults);
+                          const id = connection.memberUrn || connection.publicIdentifier;
+                          newResults.set(id, { memberUrn: id, status: data.alreadyEnriched ? 'already_enriched' : 'success', data: data.data });
+                          setEnrichmentResults(newResults);
                         } else {
                           toast.error(data.error || 'Failed to enrich profile');
                         }
@@ -873,6 +985,10 @@ export default function ConnectionsPage() {
                       }
                     }}
                     isLoading={connectionsLoading}
+                    selectionMode={selectionMode}
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                    enrichmentResults={enrichmentResults}
                   />
                 ) : (
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -947,6 +1063,10 @@ export default function ConnectionsPage() {
                         const data = await response.json();
                         if (data.success || data.alreadyEnriched) {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
+                          const newResults = new Map(enrichmentResults);
+                          const id = follower.memberUrn || follower.publicIdentifier;
+                          newResults.set(id, { memberUrn: id, status: data.alreadyEnriched ? 'already_enriched' : 'success', data: data.data });
+                          setEnrichmentResults(newResults);
                         } else {
                           toast.error(data.error || 'Failed to enrich profile');
                         }
@@ -956,6 +1076,10 @@ export default function ConnectionsPage() {
                       }
                     }}
                     isLoading={followersLoading}
+                    selectionMode={selectionMode}
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
+                    enrichmentResults={enrichmentResults}
                   />
                 ) : (
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1054,6 +1178,56 @@ export default function ConnectionsPage() {
           </>
         )}
       </div>
+
+      {/* Floating Action Bar for Bulk Enrichment */}
+      {selectionMode && selectedIds.size > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 bg-background border-t shadow-lg z-50 animate-in slide-in-from-bottom duration-300">
+          <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Users className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-medium">{selectedIds.size} profile{selectedIds.size !== 1 ? 's' : ''} selected</p>
+                  <p className="text-xs text-muted-foreground">
+                    Ready to enrich with detailed information
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSelectedIds(new Set());
+                }}
+                data-testid="button-clear-selection"
+              >
+                Clear Selection
+              </Button>
+              <Button
+                onClick={handleBulkEnrich}
+                disabled={isEnriching}
+                className="gap-2"
+                data-testid="button-enrich-selected"
+              >
+                {isEnriching ? (
+                  <>
+                    <Spinner className="h-4 w-4 animate-spin" />
+                    Enriching...
+                  </>
+                ) : (
+                  <>
+                    <Sparkle className="h-4 w-4" />
+                    Enrich Selected
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }

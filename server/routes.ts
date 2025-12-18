@@ -988,6 +988,187 @@ export async function registerRoutes(
     }
   });
 
+  // Bulk profile enrichment endpoint
+  app.post("/api/enrichment/bulk", async (req, res) => {
+    try {
+      const { userId, linkedinAccountId, profiles } = req.body;
+      
+      if (!userId || !linkedinAccountId || !profiles || !Array.isArray(profiles)) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Validate account ownership
+      const account = await db.execute(sql`
+        SELECT * FROM linkedin_accounts WHERE id = ${linkedinAccountId} AND user_id = ${userId}
+      `);
+      
+      if (!account.rows.length) {
+        return res.status(403).json({ error: "LinkedIn account does not belong to this user" });
+      }
+      
+      const linkedinAccount = account.rows[0] as any;
+      if (!linkedinAccount?.unipile_account_id) {
+        return res.status(400).json({ error: "LinkedIn account not connected to Unipile" });
+      }
+
+      // Check monthly limit
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      
+      const usageResult = await db.execute(sql`
+        SELECT COUNT(*) as count 
+        FROM profile_enrichments 
+        WHERE user_id = ${userId} 
+        AND enriched_at >= ${startOfMonth}
+        AND status = 'completed'
+      `);
+      
+      const usedCount = parseInt(usageResult.rows[0]?.count as string || '0');
+      const remaining = 500 - usedCount;
+      
+      if (remaining <= 0) {
+        return res.status(429).json({ 
+          error: "Monthly enrichment limit reached (500/month)",
+          used: usedCount,
+          limit: 500
+        });
+      }
+
+      // Limit batch size to remaining quota
+      const profilesToProcess = profiles.slice(0, Math.min(profiles.length, remaining, 50)); // Max 50 per batch
+      
+      const results: Array<{
+        memberUrn: string;
+        publicIdentifier?: string;
+        status: 'success' | 'already_enriched' | 'error';
+        data?: any;
+        error?: string;
+      }> = [];
+
+      // Process profiles sequentially to respect rate limits
+      for (const profile of profilesToProcess) {
+        const { memberUrn, publicIdentifier, targetName } = profile;
+        const targetUrn = memberUrn || `urn:li:member:${publicIdentifier}`;
+        
+        try {
+          // Check if already enriched
+          const existingResult = await db.execute(sql`
+            SELECT enriched_data FROM profile_enrichments 
+            WHERE linkedin_account_id = ${linkedinAccountId} 
+            AND target_member_urn = ${targetUrn}
+            AND status = 'completed'
+          `);
+          
+          if (existingResult.rows.length > 0) {
+            const existing = existingResult.rows[0];
+            results.push({
+              memberUrn: targetUrn,
+              publicIdentifier,
+              status: 'already_enriched',
+              data: existing.enriched_data ? JSON.parse(existing.enriched_data as string) : null,
+            });
+            continue;
+          }
+
+          // Fetch profile from Unipile
+          const identifier = publicIdentifier || memberUrn;
+          const profileData = await getLinkedinProfile(linkedinAccount.unipile_account_id, identifier);
+          
+          if (!profileData) {
+            results.push({
+              memberUrn: targetUrn,
+              publicIdentifier,
+              status: 'error',
+              error: 'Could not fetch profile',
+            });
+            continue;
+          }
+
+          // Store enrichment record
+          const profileAny = profileData as any;
+          const profileName = targetName || `${profileAny.first_name || ''} ${profileAny.last_name || ''}`.trim() || 'Unknown';
+          await db.execute(sql`
+            INSERT INTO profile_enrichments (user_id, linkedin_account_id, target_member_urn, target_name, enriched_data, status, enriched_at)
+            VALUES (${userId}, ${linkedinAccountId}, ${targetUrn}, ${profileName}, ${JSON.stringify(profileData)}, 'completed', NOW())
+            ON CONFLICT (linkedin_account_id, target_member_urn) 
+            DO UPDATE SET enriched_data = ${JSON.stringify(profileData)}, status = 'completed', enriched_at = NOW()
+          `);
+
+          // Track API usage
+          await trackApiUsage(linkedinAccountId, 'profile_view');
+
+          results.push({
+            memberUrn: targetUrn,
+            publicIdentifier,
+            status: 'success',
+            data: profileData,
+          });
+
+          // Small delay between requests to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 500));
+        } catch (error: any) {
+          results.push({
+            memberUrn: targetUrn,
+            publicIdentifier,
+            status: 'error',
+            error: error.message,
+          });
+        }
+      }
+
+      const successCount = results.filter(r => r.status === 'success').length;
+      const alreadyEnrichedCount = results.filter(r => r.status === 'already_enriched').length;
+      const errorCount = results.filter(r => r.status === 'error').length;
+
+      res.json({
+        success: true,
+        results,
+        summary: {
+          total: profilesToProcess.length,
+          success: successCount,
+          alreadyEnriched: alreadyEnrichedCount,
+          errors: errorCount,
+          skipped: profiles.length - profilesToProcess.length,
+        },
+        quota: {
+          used: usedCount + successCount,
+          limit: 500,
+          remaining: remaining - successCount,
+        },
+      });
+    } catch (error: any) {
+      console.error('Bulk enrichment error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get enrichment data for a profile
+  app.get("/api/enrichment/:linkedinAccountId/:memberUrn", async (req, res) => {
+    try {
+      const { linkedinAccountId, memberUrn } = req.params;
+      
+      const result = await db.execute(sql`
+        SELECT * FROM profile_enrichments 
+        WHERE linkedin_account_id = ${parseInt(linkedinAccountId)} 
+        AND target_member_urn = ${decodeURIComponent(memberUrn)}
+        AND status = 'completed'
+      `);
+      
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Enrichment not found" });
+      }
+      
+      const enrichment = result.rows[0] as any;
+      res.json({
+        data: enrichment.enriched_data ? JSON.parse(enrichment.enriched_data) : null,
+        enrichedAt: enrichment.enriched_at,
+        targetName: enrichment.target_name,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // === AI Sidekick Training Routes ===
 
   // Topics
