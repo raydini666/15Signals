@@ -24,6 +24,11 @@ Core features include:
   - Dialog UI showing top engagers ranked by total engagement (reactions + comments)
   - Caching system: Shows cached results instantly, with "Refresh" button to fetch new data
   - Automation logging: Tracks each analysis run with duration and items found
+- **LinkedIn Connection Invitations**: Send connection requests directly from the platform
+  - API endpoint: POST /api/linkedin/invite with optional message (up to 300 chars)
+  - Uses Unipile API to lookup profile by public identifier then send invitation
+  - "Invite to Connect" option added to dropdown menu on Connections/Followers tables
+  - Dialog UI showing target profile with optional message field and character counter
 - **Bulk Profile Enrichment**: Enrich multiple profiles at once with checkbox selection
   - Selection mode with checkboxes in table view, 50-profile batch limit
   - POST /api/enrichment/bulk endpoint with ownership validation and 500/month quota
