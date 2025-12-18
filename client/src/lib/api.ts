@@ -1143,6 +1143,19 @@ export interface ResearchBriefing {
   createdAt: string;
 }
 
+export interface Headline {
+  title: string;
+  url: string;
+  source: string;
+  publishedAt?: string;
+}
+
+export interface HeadlinesResponse {
+  headlines: Headline[];
+  topics: string[];
+  message?: string;
+}
+
 export const researchApi = {
   getBriefings: async (userId: number): Promise<ResearchBriefing[]> => {
     const res = await fetch(`${API_BASE}/research/briefings/${userId}`);
@@ -1157,6 +1170,12 @@ export const researchApi = {
       body: JSON.stringify({}),
     });
     if (!res.ok) throw new Error('Research failed');
+    return res.json();
+  },
+
+  getHeadlines: async (userId: number): Promise<HeadlinesResponse> => {
+    const res = await fetch(`${API_BASE}/research/headlines/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch headlines');
     return res.json();
   },
 };

@@ -2512,5 +2512,89 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Get top 10 headlines matching user's topics
+  app.get("/api/research/headlines/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getUserTopics } = await import("./deep-research-agent");
+      
+      const topics = await getUserTopics(userId);
+      if (topics.length === 0) {
+        return res.json({ headlines: [], message: "No topics configured" });
+      }
+
+      const headlines: { title: string; url: string; source: string; publishedAt?: string }[] = [];
+      
+      // Try NewsAPI first (better for headlines)
+      const newsApiKey = process.env.NEWSAPI_KEY;
+      if (newsApiKey) {
+        const query = topics.slice(0, 3).join(" OR ");
+        const url = new URL("https://newsapi.org/v2/everything");
+        url.searchParams.set("q", query);
+        url.searchParams.set("language", "en");
+        url.searchParams.set("sortBy", "publishedAt");
+        url.searchParams.set("pageSize", "10");
+        url.searchParams.set("apiKey", newsApiKey);
+
+        try {
+          const response = await fetch(url.toString());
+          if (response.ok) {
+            const data = await response.json();
+            if (data.articles) {
+              for (const article of data.articles) {
+                headlines.push({
+                  title: article.title || "Untitled",
+                  url: article.url || "",
+                  source: article.source?.name || "News",
+                  publishedAt: article.publishedAt
+                });
+              }
+            }
+          }
+        } catch (e) {
+          console.error("NewsAPI error:", e);
+        }
+      }
+
+      // Fallback to Jina if NewsAPI didn't return enough
+      if (headlines.length < 10) {
+        const jinaApiKey = process.env.JINA_API_KEY;
+        if (jinaApiKey) {
+          const query = topics.slice(0, 2).join(" ");
+          try {
+            const response = await fetch(`https://s.jina.ai/${encodeURIComponent(query + " news")}`, {
+              headers: {
+                "Authorization": `Bearer ${jinaApiKey}`,
+                "Accept": "application/json"
+              }
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              if (data.data && Array.isArray(data.data)) {
+                for (const item of data.data.slice(0, 10 - headlines.length)) {
+                  headlines.push({
+                    title: item.title || "Untitled",
+                    url: item.url || "",
+                    source: "Web"
+                  });
+                }
+              }
+            }
+          } catch (e) {
+            console.error("Jina error:", e);
+          }
+        }
+      }
+
+      res.json({ 
+        headlines: headlines.slice(0, 10),
+        topics: topics.slice(0, 3)
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

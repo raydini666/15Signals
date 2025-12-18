@@ -18,7 +18,8 @@ import {
   Settings,
   TrendingUp,
   Target,
-  Brain
+  Brain,
+  FileText
 } from "lucide-react";
 
 interface FeedSource {
@@ -118,6 +119,16 @@ export default function FeedSidebar({
           >
             <Brain className="w-4 h-4 text-purple-500" />
             AI Research
+          </Button>
+
+          <Button
+            variant={activeView === "headlines" ? "secondary" : "ghost"}
+            className="w-full justify-start gap-2 mb-1"
+            onClick={() => onViewChange("headlines")}
+            data-testid="sidebar-headlines"
+          >
+            <FileText className="w-4 h-4 text-red-500" />
+            Top Headlines
           </Button>
 
           <Button

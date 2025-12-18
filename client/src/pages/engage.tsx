@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent, researchApi, ResearchBriefing } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent, researchApi, ResearchBriefing, Headline, HeadlinesResponse } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -969,6 +969,22 @@ export default function EngagePage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Top headlines from topics
+  const {
+    data: headlinesData,
+    isLoading: loadingHeadlines,
+    refetch: refetchHeadlines,
+    isRefetching: isRefetchingHeadlines,
+  } = useQuery({
+    queryKey: ['headlines', DEMO_USER_ID],
+    queryFn: () => researchApi.getHeadlines(DEMO_USER_ID),
+    enabled: activeFeedView === 'headlines',
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const headlines = headlinesData?.headlines || [];
+  const headlineTopics = headlinesData?.topics || [];
+
   const trendingItems = trendingData?.items || [];
   const isTrendingCached = trendingData?.cached || false;
 
@@ -1163,6 +1179,7 @@ export default function EngagePage() {
                        activeFeedView === 'saved' ? 'Read Later' :
                        activeFeedView === 'recent' ? 'Recently Read' :
                        activeFeedView === 'research' ? 'AI Research' :
+                       activeFeedView === 'headlines' ? 'Top Headlines' :
                        activeFeedView === 'web' ? 'Web Search' :
                        activeFeedView === 'newsletter' ? 'Newsletters' :
                        activeFeedView === 'rss' ? 'RSS Feeds' :
@@ -1170,7 +1187,9 @@ export default function EngagePage() {
                        activeFeedView}
                     </h2>
                     <Badge variant="secondary" className="text-xs">
-                      {activeFeedView === 'research' ? researchBriefings.length : filteredTrendingItems.length} items
+                      {activeFeedView === 'research' ? researchBriefings.length : 
+                       activeFeedView === 'headlines' ? headlines.length :
+                       filteredTrendingItems.length} items
                     </Badge>
                     {isTrendingCached && (
                       <Badge variant="outline" className="text-xs">cached</Badge>
@@ -1183,15 +1202,17 @@ export default function EngagePage() {
                       onClick={() => { 
                         if (activeFeedView === 'research') {
                           refetchBriefings();
+                        } else if (activeFeedView === 'headlines') {
+                          refetchHeadlines();
                         } else {
                           setRefreshTrending(true); 
                           refetchTrending().finally(() => setRefreshTrending(false)); 
                         }
                       }}
-                      disabled={isRefetchingTrending || isRefetchingBriefings}
+                      disabled={isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines}
                       data-testid="button-refresh-intelligence"
                     >
-                      <RefreshCw className={cn("h-4 w-4 mr-2", (isRefetchingTrending || isRefetchingBriefings) && "animate-spin")} />
+                      <RefreshCw className={cn("h-4 w-4 mr-2", (isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines) && "animate-spin")} />
                       Refresh
                     </Button>
                   </div>
@@ -1200,7 +1221,66 @@ export default function EngagePage() {
                 {/* Article List */}
                 <ScrollArea className="flex-1">
                   <div className="p-4 space-y-2">
-                    {activeFeedView === 'research' ? (
+                    {activeFeedView === 'headlines' ? (
+                      loadingHeadlines || isRefetchingHeadlines ? (
+                        Array.from({ length: 10 }).map((_, i) => (
+                          <div key={i} className="p-3 border rounded-lg">
+                            <Skeleton className="h-5 w-full" />
+                          </div>
+                        ))
+                      ) : headlines.length === 0 ? (
+                        <Card className="border-dashed">
+                          <CardContent className="py-12 text-center">
+                            <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                            <h3 className="text-lg font-semibold mb-2">No Headlines Found</h3>
+                            <p className="text-muted-foreground mb-4">
+                              Configure your topics in Training to find relevant headlines.
+                            </p>
+                            <Button asChild>
+                              <Link href="/training">
+                                <Target className="w-4 h-4 mr-2" />
+                                Configure Topics
+                              </Link>
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <div className="space-y-1">
+                          {headlineTopics.length > 0 && (
+                            <div className="flex items-center gap-2 mb-4 pb-3 border-b">
+                              <span className="text-sm text-muted-foreground">Topics:</span>
+                              {headlineTopics.map((topic, i) => (
+                                <Badge key={i} variant="secondary" className="text-xs">{topic}</Badge>
+                              ))}
+                            </div>
+                          )}
+                          {headlines.map((headline, idx) => (
+                            <a
+                              key={idx}
+                              href={headline.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-start gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
+                              data-testid={`headline-${idx}`}
+                            >
+                              <span className="text-muted-foreground font-medium min-w-[24px]">{idx + 1}.</span>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-medium text-red-600 group-hover:underline line-clamp-2">
+                                  {headline.title}
+                                </h4>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge variant="outline" className="text-xs">{headline.source}</Badge>
+                                  {headline.publishedAt && (
+                                    <span className="text-xs text-muted-foreground">{formatTimeAgo(headline.publishedAt)}</span>
+                                  )}
+                                </div>
+                              </div>
+                              <ExternalLink className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                            </a>
+                          ))}
+                        </div>
+                      )
+                    ) : activeFeedView === 'research' ? (
                       loadingBriefings || isRefetchingBriefings ? (
                         Array.from({ length: 3 }).map((_, i) => (
                           <div key={i} className="p-4 border rounded-lg space-y-3">
