@@ -113,6 +113,19 @@ Core features include:
 - Created Analytics dashboard with engagement trends charts and top performing posts
 - Added API routes for pending invitations, post comments, company profiles
 - Saved Unipile SDK documentation to docs/unipile-api.md for future reference
+- **LinkedIn Boolean Search**: Enhanced LinkedIn post search with advanced filtering
+  - LinkedInSearchOptions interface: keyword, limit, dateFilter, sortType, pageNumber
+  - dateFilter options: past-24h, past-week, past-month
+  - sortType options: top_match, date_posted
+  - Pagination support via pageNumber
+  - API endpoint: GET /api/discover/posts/:userId with optional query params
+- **Automation Logging System**: Track all scraper and research operations
+  - Database table: automation_logs with provider, taskType, status, durationMs, itemsFound, error, query, parameters (jsonb)
+  - Storage methods: createAutomationLog, updateAutomationLog, getAutomationLogs
+  - API endpoint: GET /api/automation/logs/:userId with limit param
+  - LinkedIn and Quora discovery routes instrumented with logging
+  - AutomationLogsSection component on Settings page with live polling every 30s
+  - Shows provider badges (LinkedIn/Quora/Reddit/Research), status badges, duration, and items found
 
 ## User Preferences
 
