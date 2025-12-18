@@ -740,3 +740,17 @@ export const automationLogs = pgTable("automation_logs", {
 export const insertAutomationLogSchema = createInsertSchema(automationLogs).omit({ id: true, startedAt: true });
 export type InsertAutomationLog = z.infer<typeof insertAutomationLogSchema>;
 export type AutomationLog = typeof automationLogs.$inferSelect;
+
+// Scraper settings - configurable limits for content discovery
+export const scraperSettings = pgTable("scraper_settings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  linkedinLimit: integer("linkedin_limit").notNull().default(20),
+  quoraLimit: integer("quora_limit").notNull().default(20),
+  redditLimit: integer("reddit_limit").notNull().default(20),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertScraperSettingsSchema = createInsertSchema(scraperSettings).omit({ id: true, updatedAt: true });
+export type InsertScraperSettings = z.infer<typeof insertScraperSettingsSchema>;
+export type ScraperSettings = typeof scraperSettings.$inferSelect;

@@ -1267,3 +1267,29 @@ export const automationApi = {
     return res.json();
   },
 };
+
+// Scraper Settings
+export interface ScraperSettings {
+  userId: number;
+  linkedinLimit: number;
+  quoraLimit: number;
+  redditLimit: number;
+}
+
+export const scraperSettingsApi = {
+  get: async (userId: number): Promise<ScraperSettings> => {
+    const res = await fetch(`${API_BASE}/settings/scraper/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch scraper settings');
+    return res.json();
+  },
+  
+  update: async (userId: number, settings: Partial<ScraperSettings>): Promise<ScraperSettings> => {
+    const res = await fetch(`${API_BASE}/settings/scraper/${userId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    if (!res.ok) throw new Error('Failed to update scraper settings');
+    return res.json();
+  },
+};

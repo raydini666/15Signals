@@ -79,6 +79,9 @@ import {
   automationLogs,
   type AutomationLog,
   type InsertAutomationLog,
+  scraperSettings,
+  type ScraperSettings,
+  type InsertScraperSettings,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -898,6 +901,27 @@ export class DatabaseStorage implements IStorage {
       .update(automationLogs)
       .set(updates)
       .where(eq(automationLogs.id, id));
+  }
+
+  // Scraper Settings
+  async getScraperSettings(userId: number): Promise<ScraperSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(scraperSettings)
+      .where(eq(scraperSettings.userId, userId));
+    return settings;
+  }
+
+  async upsertScraperSettings(userId: number, updates: Partial<InsertScraperSettings>): Promise<ScraperSettings> {
+    const [result] = await db
+      .insert(scraperSettings)
+      .values({ userId, ...updates })
+      .onConflictDoUpdate({
+        target: scraperSettings.userId,
+        set: { ...updates, updatedAt: new Date() },
+      })
+      .returning();
+    return result;
   }
 }
 

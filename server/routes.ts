@@ -1416,8 +1416,11 @@ export async function registerRoutes(
     
     try {
       const userId = parseInt(req.params.userId);
-      const limit = parseInt(req.query.limit as string) || 20;
       const customTopic = (req.query.topic as string || '').trim();
+      
+      // Get user's configured scraper settings
+      const scraperSettings = await storage.getScraperSettings(userId);
+      const configuredLimit = scraperSettings?.quoraLimit || 20;
       
       const apifyToken = process.env.APIFY_API_TOKEN;
       if (!apifyToken) {
@@ -1452,7 +1455,7 @@ export async function registerRoutes(
         taskType: 'scrape',
         status: 'running',
         query: searchQuery,
-        parameters: { limit, customTopic: customTopic || undefined, maxItemsPerQuery: Math.min(limit, 20) },
+        parameters: { configuredLimit, customTopic: customTopic || undefined, maxItemsPerQuery: configuredLimit },
       });
       logId = log.id;
       
@@ -1467,7 +1470,7 @@ export async function registerRoutes(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          maxItemsPerQuery: Math.min(limit, 20),
+          maxItemsPerQuery: configuredLimit,
           queries: queries,
         }),
       });
@@ -2749,6 +2752,39 @@ Create a content kit that helps the user write their own post inspired by or res
       const limit = Number(req.query.limit) || 50;
       const logs = await storage.getAutomationLogs(userId, limit);
       res.json({ logs });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Scraper Settings - get configurable limits
+  app.get("/api/settings/scraper/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const settings = await storage.getScraperSettings(userId);
+      // Return defaults if no settings exist
+      res.json(settings || {
+        userId,
+        linkedinLimit: 20,
+        quoraLimit: 20,
+        redditLimit: 20,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Scraper Settings - update limits
+  app.put("/api/settings/scraper/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { linkedinLimit, quoraLimit, redditLimit } = req.body;
+      const settings = await storage.upsertScraperSettings(userId, {
+        linkedinLimit: linkedinLimit !== undefined ? Number(linkedinLimit) : undefined,
+        quoraLimit: quoraLimit !== undefined ? Number(quoraLimit) : undefined,
+        redditLimit: redditLimit !== undefined ? Number(redditLimit) : undefined,
+      });
+      res.json(settings);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

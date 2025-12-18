@@ -25,7 +25,8 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { UsageDashboard } from "@/components/UsageDashboard";
-import { automationApi, AutomationLog } from "@/lib/api";
+import { automationApi, AutomationLog, scraperSettingsApi, ScraperSettings } from "@/lib/api";
+import { Slider } from "@/components/ui/slider";
 
 const DEMO_USER_ID = 1;
 
@@ -464,6 +465,8 @@ export default function SettingsPage() {
             </div>
           )}
 
+          <ScraperLimitsSection userId={DEMO_USER_ID} />
+
           <AutomationLogsSection userId={DEMO_USER_ID} />
 
           <div className="flex justify-end gap-4">
@@ -576,6 +579,124 @@ function AutomationLogsSection({ userId }: { userId: number }) {
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// Scraper Limits Section Component
+function ScraperLimitsSection({ userId }: { userId: number }) {
+  const queryClient = useQueryClient();
+  
+  const { data: settings, isLoading } = useQuery({
+    queryKey: ['scraper-settings', userId],
+    queryFn: () => scraperSettingsApi.get(userId),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (updates: Partial<ScraperSettings>) => 
+      scraperSettingsApi.update(userId, updates),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['scraper-settings', userId] });
+      toast.success('Scraper limits updated');
+    },
+    onError: () => {
+      toast.error('Failed to update limits');
+    },
+  });
+
+  const handleSliderChange = (key: 'linkedinLimit' | 'quoraLimit' | 'redditLimit', value: number[]) => {
+    updateMutation.mutate({ [key]: value[0] });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-xl font-heading font-semibold">Scraper Limits</h2>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="h-32 bg-muted animate-pulse rounded" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-heading font-semibold">Scraper Limits</h2>
+      <Card>
+        <CardHeader>
+          <CardTitle>Content Discovery Limits</CardTitle>
+          <CardDescription>
+            Configure how many posts to fetch from each platform
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-8">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-2">
+                <Badge variant="outline" className="text-blue-600 border-blue-300">LinkedIn</Badge>
+                Posts per search
+              </Label>
+              <span className="font-medium text-lg" data-testid="linkedin-limit-value">
+                {settings?.linkedinLimit || 20}
+              </span>
+            </div>
+            <Slider
+              value={[settings?.linkedinLimit || 20]}
+              onValueCommit={(value) => handleSliderChange('linkedinLimit', value)}
+              min={5}
+              max={100}
+              step={5}
+              data-testid="slider-linkedin-limit"
+            />
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-2">
+                <Badge variant="outline" className="text-orange-600 border-orange-300">Quora</Badge>
+                Questions per search
+              </Label>
+              <span className="font-medium text-lg" data-testid="quora-limit-value">
+                {settings?.quoraLimit || 20}
+              </span>
+            </div>
+            <Slider
+              value={[settings?.quoraLimit || 20]}
+              onValueCommit={(value) => handleSliderChange('quoraLimit', value)}
+              min={5}
+              max={100}
+              step={5}
+              data-testid="slider-quora-limit"
+            />
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-2">
+                <Badge variant="outline" className="text-red-600 border-red-300">Reddit</Badge>
+                Posts per search
+              </Label>
+              <span className="font-medium text-lg" data-testid="reddit-limit-value">
+                {settings?.redditLimit || 20}
+              </span>
+            </div>
+            <Slider
+              value={[settings?.redditLimit || 20]}
+              onValueCommit={(value) => handleSliderChange('redditLimit', value)}
+              min={5}
+              max={100}
+              step={5}
+              data-testid="slider-reddit-limit"
+            />
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Higher limits fetch more content but may take longer and use more API credits.
+          </p>
         </CardContent>
       </Card>
     </div>
