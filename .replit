@@ -46,3 +46,8 @@ waitForPort = 5000
 [agent]
 mockupState = "FULLSTACK"
 integrations = ["javascript_database:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+PostHog = "phc_CpdRTyvecugU1ia8l0K3lfCbUKnA5G2h3FYKw9HFtAn"
