@@ -152,7 +152,7 @@ export function ConnectionsTableView({ connections, onUpdateStage, isLoading }: 
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-red-600 truncate">{displayName}</span>
+                          <span className="font-medium truncate">{displayName}</span>
                           {connection.publicIdentifier && (
                             <a 
                               href={`https://linkedin.com/in/${connection.publicIdentifier}`}
@@ -164,7 +164,7 @@ export function ConnectionsTableView({ connections, onUpdateStage, isLoading }: 
                             </a>
                           )}
                         </div>
-                        <p className="text-sm text-red-600 font-bold truncate max-w-[250px]">
+                        <p className="text-sm text-muted-foreground truncate max-w-[250px]">
                           {connection.headline || 'No headline'}
                         </p>
                       </div>
