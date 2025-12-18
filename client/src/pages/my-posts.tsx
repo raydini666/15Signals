@@ -267,7 +267,7 @@ function PostEngagers({ postId, unipileAccountId, commentsCount }: PostEngagersP
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium">Who engaged</span>
+            <span className="text-sm font-bold text-red-600">Who engaged</span>
             {isLoading ? (
               <Spinner className="h-4 w-4 animate-spin text-muted-foreground" />
             ) : totalCommenters > 0 ? (
@@ -309,20 +309,20 @@ function PostEngagers({ postId, unipileAccountId, commentsCount }: PostEngagersP
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-sm">{comment.author?.name || 'Unknown'}</span>
+                    <span className="font-bold text-red-600 text-sm">{comment.author?.name || 'Unknown'}</span>
                     {comment.author?.relationship === 'connection' && (
-                      <Badge variant="outline" className="text-[10px] h-5 bg-blue-50 text-blue-700 border-blue-200">
+                      <Badge variant="outline" className="text-[10px] h-5 bg-red-100 text-red-700 border-red-200 font-bold">
                         1st Connection
                       </Badge>
                     )}
                     {comment.author?.relationship === 'follower' && (
-                      <Badge variant="outline" className="text-[10px] h-5 bg-green-50 text-green-700 border-green-200">
+                      <Badge variant="outline" className="text-[10px] h-5 bg-red-100 text-red-700 border-red-200 font-bold">
                         Follower
                       </Badge>
                     )}
                   </div>
                   {comment.author?.headline && (
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    <p className="text-xs text-red-600 truncate mt-0.5 font-bold">
                       {comment.author.headline}
                     </p>
                   )}
