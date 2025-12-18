@@ -184,16 +184,16 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
           )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-red-600 truncate">
+              <h3 className="font-medium text-foreground truncate">
                 {displayName}
               </h3>
               {isICP && showIcpScore && (
-                <Badge variant="default" className="bg-red-500 text-white flex-shrink-0 font-bold">
+                <Badge variant="default" className="bg-primary text-white flex-shrink-0">
                   ICP
                 </Badge>
               )}
             </div>
-            <p className="text-sm text-red-600 line-clamp-2 mt-1 font-bold">
+            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
               {person.headline || 'No headline'}
             </p>
             {location && (

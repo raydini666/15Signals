@@ -14,6 +14,7 @@ interface FunnelStageIndicatorProps {
   stage: FunnelStage;
   size?: "sm" | "md" | "lg";
   showLabels?: boolean;
+  showCurrentLabel?: boolean;
   className?: string;
 }
 
@@ -21,9 +22,11 @@ export function FunnelStageIndicator({
   stage, 
   size = "md",
   showLabels = false,
+  showCurrentLabel = true,
   className 
 }: FunnelStageIndicatorProps) {
   const currentIndex = FUNNEL_STAGES.findIndex(s => s.key === stage);
+  const currentStage = FUNNEL_STAGES[currentIndex];
   
   const sizeClasses = {
     sm: { circle: "w-3 h-3", line: "w-4 h-0.5", gap: "gap-0" },
@@ -34,52 +37,59 @@ export function FunnelStageIndicator({
   const sizes = sizeClasses[size];
 
   return (
-    <div className={cn("flex items-center", sizes.gap, className)}>
-      {FUNNEL_STAGES.map((s, index) => {
-        const isCompleted = index <= currentIndex;
-        const isCurrent = index === currentIndex;
-        
-        return (
-          <div key={s.key} className="flex items-center">
-            <div className="flex flex-col items-center">
-              <div
-                className={cn(
-                  sizes.circle,
-                  "rounded-full transition-all duration-200 flex items-center justify-center",
-                  isCompleted ? s.color : "bg-muted",
-                  isCurrent && "ring-2 ring-offset-1 ring-offset-background",
-                  isCurrent && s.color.replace("bg-", "ring-")
-                )}
-                title={s.label}
-              >
-                {isCompleted && (
-                  <div className={cn(
-                    "rounded-full bg-white/30",
-                    size === "sm" ? "w-1 h-1" : size === "md" ? "w-1.5 h-1.5" : "w-2 h-2"
-                  )} />
+    <div className={cn("flex items-center gap-2", className)}>
+      <div className="flex items-center">
+        {FUNNEL_STAGES.map((s, index) => {
+          const isCompleted = index <= currentIndex;
+          const isCurrent = index === currentIndex;
+          
+          return (
+            <div key={s.key} className="flex items-center">
+              <div className="flex flex-col items-center">
+                <div
+                  className={cn(
+                    sizes.circle,
+                    "rounded-full transition-all duration-200 flex items-center justify-center",
+                    isCompleted ? s.color : "bg-muted",
+                    isCurrent && "ring-2 ring-offset-1 ring-offset-background",
+                    isCurrent && s.color.replace("bg-", "ring-")
+                  )}
+                  title={s.label}
+                >
+                  {isCompleted && (
+                    <div className={cn(
+                      "rounded-full bg-white/30",
+                      size === "sm" ? "w-1 h-1" : size === "md" ? "w-1.5 h-1.5" : "w-2 h-2"
+                    )} />
+                  )}
+                </div>
+                {showLabels && (
+                  <span className={cn(
+                    "text-[10px] mt-1 text-muted-foreground whitespace-nowrap",
+                    isCurrent && "font-medium text-foreground"
+                  )}>
+                    {s.label}
+                  </span>
                 )}
               </div>
-              {showLabels && (
-                <span className={cn(
-                  "text-[10px] mt-1 text-muted-foreground whitespace-nowrap",
-                  isCurrent && "font-medium text-foreground"
-                )}>
-                  {s.label}
-                </span>
+              {index < FUNNEL_STAGES.length - 1 && (
+                <div 
+                  className={cn(
+                    sizes.line,
+                    "transition-all duration-200",
+                    index < currentIndex ? FUNNEL_STAGES[index + 1].color : "bg-muted"
+                  )}
+                />
               )}
             </div>
-            {index < FUNNEL_STAGES.length - 1 && (
-              <div 
-                className={cn(
-                  sizes.line,
-                  "transition-all duration-200",
-                  index < currentIndex ? FUNNEL_STAGES[index + 1].color : "bg-muted"
-                )}
-              />
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      {showCurrentLabel && currentStage && (
+        <span className="text-xs text-muted-foreground capitalize">
+          {currentStage.label}
+        </span>
+      )}
     </div>
   );
 }
