@@ -18,17 +18,32 @@ import {
   ArrowSquareOut,
   Trash,
   Warning,
-  ArrowsClockwise
+  ArrowsClockwise,
+  Brain,
+  Clock,
+  Play
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { UsageDashboard } from "@/components/UsageDashboard";
 
 const DEMO_USER_ID = 1;
 
+interface ResearchSchedule {
+  id: number;
+  userId: number;
+  enabled: boolean;
+  scheduleTime: string;
+  timezone: string;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+}
+
 export default function SettingsPage() {
   const [location] = useLocation();
   const queryClient = useQueryClient();
   const [isConnecting, setIsConnecting] = useState(false);
+  const [scheduleTime, setScheduleTime] = useState("07:00");
+  const [isRunningResearch, setIsRunningResearch] = useState(false);
 
   const { data: linkedinAccounts = [], isLoading } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
@@ -76,6 +91,59 @@ export default function SettingsPage() {
       toast.error(error.message || "Failed to sync accounts");
     },
   });
+
+  const { data: researchSchedule } = useQuery<ResearchSchedule | null>({
+    queryKey: ['research-schedule', DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/research/schedule/${DEMO_USER_ID}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  const updateScheduleMutation = useMutation({
+    mutationFn: async (data: { enabled: boolean; scheduleTime: string }) => {
+      const res = await fetch(`/api/research/schedule/${DEMO_USER_ID}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error('Failed to update schedule');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['research-schedule', DEMO_USER_ID] });
+      toast.success("Research schedule updated!");
+    },
+    onError: () => {
+      toast.error("Failed to update schedule");
+    },
+  });
+
+  const runResearchNow = async () => {
+    setIsRunningResearch(true);
+    try {
+      const res = await fetch(`/api/research/run/${DEMO_USER_ID}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error('Research failed');
+      const result = await res.json();
+      toast.success(`Research complete! Found ${result.sources?.length || 0} sources and generated ${result.contentIdeas?.length || 0} content ideas.`);
+      queryClient.invalidateQueries({ queryKey: ['research-schedule', DEMO_USER_ID] });
+    } catch (error) {
+      toast.error("Failed to run research. Check your Sidekick topics.");
+    } finally {
+      setIsRunningResearch(false);
+    }
+  };
+
+  useEffect(() => {
+    if (researchSchedule?.scheduleTime) {
+      setScheduleTime(researchSchedule.scheduleTime);
+    }
+  }, [researchSchedule]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -295,6 +363,96 @@ export default function SettingsPage() {
                 </div>
                 <Switch data-testid="switch-slack-alerts" />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Brain className="h-5 w-5 text-primary" />
+                <CardTitle>Deep Research Agent</CardTitle>
+              </div>
+              <CardDescription>
+                Automatically research your topics and fill your Discovery feed with fresh inspiration.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Enable Automatic Research</Label>
+                  <p className="text-sm text-muted-foreground">
+                    AI will research your Sidekick topics daily and generate content ideas.
+                  </p>
+                </div>
+                <Switch 
+                  checked={researchSchedule?.enabled || false}
+                  onCheckedChange={(enabled) => {
+                    updateScheduleMutation.mutate({ enabled, scheduleTime });
+                  }}
+                  disabled={updateScheduleMutation.isPending}
+                  data-testid="switch-research-enabled"
+                />
+              </div>
+              
+              <Separator />
+              
+              <div className="space-y-3">
+                <Label className="text-base">Research Time</Label>
+                <div className="flex items-center gap-3">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    type="time"
+                    value={scheduleTime}
+                    onChange={(e) => setScheduleTime(e.target.value)}
+                    onBlur={() => {
+                      if (researchSchedule?.enabled) {
+                        updateScheduleMutation.mutate({ enabled: true, scheduleTime });
+                      }
+                    }}
+                    className="w-32"
+                    data-testid="input-research-time"
+                  />
+                  <span className="text-sm text-muted-foreground">Daily</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Research will run at this time using your configured Sidekick topics.
+                </p>
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Run Research Now</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Manually trigger a deep research session on your topics.
+                  </p>
+                </div>
+                <Button 
+                  onClick={runResearchNow}
+                  disabled={isRunningResearch}
+                  className="gap-2"
+                  data-testid="button-run-research"
+                >
+                  {isRunningResearch ? (
+                    <>
+                      <Spinner className="h-4 w-4 animate-spin" />
+                      Researching...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" />
+                      Run Now
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {researchSchedule?.lastRunAt && (
+                <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg">
+                  Last research: {new Date(researchSchedule.lastRunAt).toLocaleString()}
+                </div>
+              )}
             </CardContent>
           </Card>
 

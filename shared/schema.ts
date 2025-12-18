@@ -702,3 +702,20 @@ export const dailyInspiration = pgTable("daily_inspiration", {
 export const insertDailyInspirationSchema = createInsertSchema(dailyInspiration).omit({ id: true, createdAt: true });
 export type InsertDailyInspiration = z.infer<typeof insertDailyInspirationSchema>;
 export type DailyInspiration = typeof dailyInspiration.$inferSelect;
+
+// Research schedule - for automated daily research
+export const researchSchedules = pgTable("research_schedules", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  enabled: boolean("enabled").notNull().default(false),
+  scheduleTime: text("schedule_time").notNull().default("07:00"), // 24h format HH:MM
+  timezone: text("timezone").notNull().default("UTC"),
+  lastRunAt: timestamp("last_run_at"),
+  nextRunAt: timestamp("next_run_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertResearchScheduleSchema = createInsertSchema(researchSchedules).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertResearchSchedule = z.infer<typeof insertResearchScheduleSchema>;
+export type ResearchSchedule = typeof researchSchedules.$inferSelect;

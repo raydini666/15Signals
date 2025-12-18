@@ -2451,5 +2451,66 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Get research schedule for user
+  app.get("/api/research/schedule/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { researchSchedules } = await import("@shared/schema");
+      
+      const [schedule] = await db.select()
+        .from(researchSchedules)
+        .where(eq(researchSchedules.userId, userId))
+        .limit(1);
+      
+      if (!schedule) {
+        return res.status(404).json({ error: "No schedule found" });
+      }
+      
+      res.json(schedule);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Create or update research schedule
+  app.post("/api/research/schedule/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { enabled, scheduleTime } = req.body;
+      const { researchSchedules } = await import("@shared/schema");
+      const { sql } = await import("drizzle-orm");
+      
+      const [existing] = await db.select()
+        .from(researchSchedules)
+        .where(eq(researchSchedules.userId, userId))
+        .limit(1);
+      
+      let schedule;
+      if (existing) {
+        [schedule] = await db.update(researchSchedules)
+          .set({ 
+            enabled: enabled ?? existing.enabled, 
+            scheduleTime: scheduleTime ?? existing.scheduleTime,
+            updatedAt: new Date()
+          })
+          .where(eq(researchSchedules.userId, userId))
+          .returning();
+      } else {
+        [schedule] = await db.insert(researchSchedules)
+          .values({
+            userId,
+            enabled: enabled ?? false,
+            scheduleTime: scheduleTime ?? "07:00",
+            timezone: "UTC"
+          })
+          .returning();
+      }
+      
+      res.json(schedule);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }
