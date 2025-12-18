@@ -1242,3 +1242,28 @@ export const analyticsApi = {
     return res.json();
   },
 };
+
+// Automation Logs
+export interface AutomationLog {
+  id: number;
+  userId: number;
+  linkedinAccountId?: number;
+  provider: string;
+  taskType: string;
+  status: string;
+  query?: string;
+  parameters?: Record<string, any>;
+  itemsFound?: number;
+  durationMs?: number;
+  error?: string;
+  startedAt: string;
+  completedAt?: string;
+}
+
+export const automationApi = {
+  getLogs: async (userId: number, limit = 50): Promise<{ logs: AutomationLog[] }> => {
+    const res = await fetch(`${API_BASE}/automation/logs/${userId}?limit=${limit}`);
+    if (!res.ok) throw new Error('Failed to fetch automation logs');
+    return res.json();
+  },
+};

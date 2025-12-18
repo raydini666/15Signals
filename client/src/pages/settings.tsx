@@ -25,6 +25,7 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { UsageDashboard } from "@/components/UsageDashboard";
+import { automationApi, AutomationLog } from "@/lib/api";
 
 const DEMO_USER_ID = 1;
 
@@ -463,6 +464,8 @@ export default function SettingsPage() {
             </div>
           )}
 
+          <AutomationLogsSection userId={DEMO_USER_ID} />
+
           <div className="flex justify-end gap-4">
             <Button variant="outline" data-testid="button-cancel">Cancel</Button>
             <Button data-testid="button-save">Save Changes</Button>
@@ -470,5 +473,111 @@ export default function SettingsPage() {
         </div>
       </div>
     </Layout>
+  );
+}
+
+// Automation Logs Section Component
+function AutomationLogsSection({ userId }: { userId: number }) {
+  const { data: logsData, isLoading } = useQuery({
+    queryKey: ['automation-logs', userId],
+    queryFn: () => automationApi.getLogs(userId, 20),
+    refetchInterval: 30000,
+  });
+
+  const logs = logsData?.logs || [];
+
+  const formatDuration = (ms?: number) => {
+    if (!ms) return '-';
+    if (ms < 1000) return `${ms}ms`;
+    return `${(ms / 1000).toFixed(1)}s`;
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <Badge className="bg-green-500/20 text-green-600">Completed</Badge>;
+      case 'running':
+        return <Badge className="bg-blue-500/20 text-blue-600">Running</Badge>;
+      case 'failed':
+        return <Badge className="bg-red-500/20 text-red-600">Failed</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getProviderBadge = (provider: string) => {
+    switch (provider) {
+      case 'linkedin':
+        return <Badge variant="outline" className="text-blue-600 border-blue-300">LinkedIn</Badge>;
+      case 'quora':
+        return <Badge variant="outline" className="text-orange-600 border-orange-300">Quora</Badge>;
+      case 'reddit':
+        return <Badge variant="outline" className="text-red-600 border-red-300">Reddit</Badge>;
+      case 'research':
+        return <Badge variant="outline" className="text-purple-600 border-purple-300">Research</Badge>;
+      default:
+        return <Badge variant="outline">{provider}</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-heading font-semibold">Automation Logs</h2>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Recent Activity
+          </CardTitle>
+          <CardDescription>
+            Track all scraper and research runs with query details and results
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-2">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="h-12 bg-muted animate-pulse rounded" />
+              ))}
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No automation runs yet</p>
+              <p className="text-sm">Run a search in the Discovery page to see logs</p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {logs.map(log => (
+                <div 
+                  key={log.id} 
+                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+                  data-testid={`automation-log-${log.id}`}
+                >
+                  <div className="flex items-center gap-3">
+                    {getProviderBadge(log.provider)}
+                    <div>
+                      <div className="text-sm font-medium">
+                        {log.taskType} {log.query && <span className="text-muted-foreground">• "{log.query?.slice(0, 40)}{log.query && log.query.length > 40 ? '...' : ''}"</span>}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {new Date(log.startedAt).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm">
+                    <span className="text-muted-foreground">{formatDuration(log.durationMs)}</span>
+                    {log.itemsFound !== undefined && log.itemsFound !== null && (
+                      <span className="font-medium text-red-600">{log.itemsFound} items</span>
+                    )}
+                    {getStatusBadge(log.status)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

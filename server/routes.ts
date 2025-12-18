@@ -1155,6 +1155,9 @@ export async function registerRoutes(
 
   // Topic Discovery - Get feed posts matching user's sidekick topics
   app.get("/api/discover/posts/:userId", async (req, res) => {
+    const startTime = Date.now();
+    let logId: number | undefined;
+    
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 50;
@@ -1175,6 +1178,18 @@ export async function registerRoutes(
       
       const allKeywords = activeTopics.flatMap(t => t.keywords || []);
       const searchQuery = allKeywords.slice(0, 5).join(" OR ");
+      
+      // Log the automation run
+      const log = await storage.createAutomationLog({
+        userId,
+        linkedinAccountId: connectedAccount.id,
+        provider: 'linkedin',
+        taskType: 'search',
+        status: 'running',
+        query: searchQuery,
+        parameters: { limit, topics: activeTopics.map(t => t.name) },
+      });
+      logId = log.id;
       
       const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, searchQuery, limit);
       await trackApiUsage(connectedAccount.id, 'search', 1);
@@ -1224,6 +1239,16 @@ export async function registerRoutes(
         .filter((p: any) => p.relevanceScore > 0)
         .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
       
+      // Update automation log with completion
+      if (logId) {
+        await storage.updateAutomationLog(logId, {
+          status: 'completed',
+          itemsFound: relevantPosts.length,
+          durationMs: Date.now() - startTime,
+          completedAt: new Date(),
+        });
+      }
+      
       res.json({
         items: relevantPosts,
         topics: activeTopics.map(t => ({ id: t.id, name: t.name, keywords: t.keywords })),
@@ -1231,6 +1256,15 @@ export async function registerRoutes(
         matchedPosts: relevantPosts.length,
       });
     } catch (error: any) {
+      // Update automation log with error
+      if (logId) {
+        await storage.updateAutomationLog(logId, {
+          status: 'failed',
+          error: error.message,
+          durationMs: Date.now() - startTime,
+          completedAt: new Date(),
+        });
+      }
       console.error("Error discovering posts:", error);
       res.status(500).json({ error: error.message });
     }
@@ -1377,6 +1411,9 @@ export async function registerRoutes(
 
   // Quora content discovery via Apify - supports custom topic or user's saved topics
   app.get("/api/discover/quora/:userId", async (req, res) => {
+    const startTime = Date.now();
+    let logId: number | undefined;
+    
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 20;
@@ -1407,6 +1444,17 @@ export async function registerRoutes(
         const allKeywords = activeTopics.flatMap((t: { keywords: string[] }) => t.keywords);
         searchQuery = allKeywords.slice(0, 5).join(" OR ");
       }
+      
+      // Log the automation run
+      const log = await storage.createAutomationLog({
+        userId,
+        provider: 'quora',
+        taskType: 'scrape',
+        status: 'running',
+        query: searchQuery,
+        parameters: { limit, customTopic: customTopic || undefined, maxItemsPerQuery: Math.min(limit, 20) },
+      });
+      logId = log.id;
       
       const apifyUrl = `https://api.apify.com/v2/acts/fatihtahta~quora-scraper/run-sync-get-dataset-items?token=${apifyToken}`;
       
@@ -1479,6 +1527,16 @@ export async function registerRoutes(
       
       items.sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
       
+      // Update automation log with completion
+      if (logId) {
+        await storage.updateAutomationLog(logId, {
+          status: 'completed',
+          itemsFound: items.length,
+          durationMs: Date.now() - startTime,
+          completedAt: new Date(),
+        });
+      }
+      
       res.json({
         items,
         topics: activeTopics.map((t: { id: number; name: string; keywords: string[] }) => ({ id: t.id, name: t.name, keywords: t.keywords })),
@@ -1487,6 +1545,15 @@ export async function registerRoutes(
         searchTopic: customTopic || null,
       });
     } catch (error: any) {
+      // Update automation log with error
+      if (logId) {
+        await storage.updateAutomationLog(logId, {
+          status: 'failed',
+          error: error.message,
+          durationMs: Date.now() - startTime,
+          completedAt: new Date(),
+        });
+      }
       console.error("Error discovering Quora content:", error);
       res.status(500).json({ error: error.message });
     }
@@ -2670,6 +2737,18 @@ Create a content kit that helps the user write their own post inspired by or res
         headlines: headlines.slice(0, 10),
         topics: topics.slice(0, 3)
       });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Automation Logs - View recent scraper/research runs
+  app.get("/api/automation/logs/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const limit = Number(req.query.limit) || 50;
+      const logs = await storage.getAutomationLogs(userId, limit);
+      res.json({ logs });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
