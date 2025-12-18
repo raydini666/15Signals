@@ -135,11 +135,13 @@ interface PersonCardProps {
   icpKeywords: typeof DEFAULT_ICP_KEYWORDS;
   showIcpScore?: boolean;
   unipileAccountId?: string;
+  enrichmentResults?: Map<string, EnrichmentResult>;
 }
 
-function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAccountId }: PersonCardProps) {
+function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAccountId, enrichmentResults }: PersonCardProps) {
   const [showPosts, setShowPosts] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
+  const [showEnriched, setShowEnriched] = useState(false);
   const icpScore = getICPScore(person, icpKeywords);
   const isICP = matchesICP(person, icpKeywords);
   const displayName = getConnectionName(person);
@@ -148,6 +150,12 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
   const location = getConnectionLocation(person);
   
   const identifier = publicIdentifier || (person as any).provider_id || (person as any).memberId;
+  const memberUrn = (person as any).memberUrn;
+  
+  // Get enrichment data for this profile
+  const enrichmentKey = memberUrn || publicIdentifier || identifier;
+  const enrichmentData = enrichmentResults?.get(enrichmentKey);
+  const isEnriched = enrichmentData?.status === 'success' || enrichmentData?.status === 'already_enriched';
   
   const { data: postsData, isLoading: postsLoading, error: postsError } = useQuery({
     queryKey: ['user-posts', unipileAccountId, identifier],
@@ -217,13 +225,13 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
           </div>
         </div>
         
-        <div className="flex gap-2 mt-4">
+        <div className="flex gap-2 mt-4 flex-wrap">
           {publicIdentifier && (
             <a 
               href={`https://linkedin.com/in/${publicIdentifier}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1"
+              className="flex-1 min-w-[100px]"
             >
               <Button variant="outline" size="sm" className="w-full gap-2">
                 <LinkedinLogo weight="fill" className="h-4 w-4" />
@@ -231,11 +239,24 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
               </Button>
             </a>
           )}
+          {isEnriched && (
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="flex-1 min-w-[100px] gap-2 bg-blue-50"
+              onClick={() => setShowEnriched(!showEnriched)}
+              data-testid={`button-enriched-${idx}`}
+            >
+              <Sparkle className="h-4 w-4 text-blue-600" />
+              Enriched
+              {showEnriched ? <CaretUp className="h-3 w-3" /> : <CaretDown className="h-3 w-3" />}
+            </Button>
+          )}
           {unipileAccountId && identifier && (
             <Button 
               variant="outline" 
               size="sm" 
-              className="flex-1 gap-2"
+              className="flex-1 min-w-[100px] gap-2"
               onClick={() => setShowPosts(!showPosts)}
               data-testid={`button-view-posts-${idx}`}
             >
@@ -248,7 +269,7 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
             <Button 
               variant="outline" 
               size="sm" 
-              className="flex-1 gap-2"
+              className="flex-1 min-w-[100px] gap-2"
               onClick={() => {
                 setShowAnalysis(!showAnalysis);
               }}
@@ -261,6 +282,56 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
           )}
         </div>
         
+        {showEnriched && isEnriched && enrichmentData?.data && (
+          <div className="mt-4 pt-4 border-t">
+            <p className="text-xs text-muted-foreground font-medium mb-3">Enriched Profile Data</p>
+            <div className="space-y-2 text-sm">
+              {enrichmentData.data.firstName && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">First Name:</span>
+                  <span className="font-medium">{enrichmentData.data.firstName}</span>
+                </div>
+              )}
+              {enrichmentData.data.lastName && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Last Name:</span>
+                  <span className="font-medium">{enrichmentData.data.lastName}</span>
+                </div>
+              )}
+              {enrichmentData.data.headline && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Headline:</span>
+                  <span className="font-medium text-right">{enrichmentData.data.headline}</span>
+                </div>
+              )}
+              {enrichmentData.data.title && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Title:</span>
+                  <span className="font-medium">{enrichmentData.data.title}</span>
+                </div>
+              )}
+              {enrichmentData.data.company && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Company:</span>
+                  <span className="font-medium">{enrichmentData.data.company}</span>
+                </div>
+              )}
+              {enrichmentData.data.location && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Location:</span>
+                  <span className="font-medium">{enrichmentData.data.location}</span>
+                </div>
+              )}
+              {enrichmentData.data.about && (
+                <div className="mt-3 p-2 bg-muted/50 rounded text-xs">
+                  <p className="text-muted-foreground mb-1">About:</p>
+                  <p className="line-clamp-3">{enrichmentData.data.about}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {showPosts && (
           <div className="mt-4 pt-4 border-t">
             {postsLoading ? (
@@ -1118,6 +1189,7 @@ export default function ConnectionsPage() {
                         idx={idx} 
                         icpKeywords={icpKeywords}
                         unipileAccountId={connectedAccount?.unipileAccountId}
+                        enrichmentResults={enrichmentResults}
                       />
                     ))}
                   </div>
@@ -1211,6 +1283,7 @@ export default function ConnectionsPage() {
                         idx={idx} 
                         icpKeywords={icpKeywords}
                         unipileAccountId={connectedAccount?.unipileAccountId}
+                        enrichmentResults={enrichmentResults}
                       />
                     ))}
                   </div>
