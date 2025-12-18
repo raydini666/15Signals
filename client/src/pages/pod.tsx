@@ -18,33 +18,33 @@ export default function PodPage() {
             </div>
             
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
+              <div className="inline-flex items-center gap-2 bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm font-bold">
                 <Sparkles className="w-4 h-4" />
                 Coming Soon
               </div>
               
-              <h1 className="text-3xl md:text-4xl font-heading font-bold text-foreground">
+              <h1 className="text-3xl md:text-4xl font-heading font-bold text-red-600">
                 Engagement Pods
               </h1>
             </div>
             
             <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 text-muted-foreground">
-                <Users className="w-6 h-6 text-primary" />
-                <p className="text-lg">
-                  Engage with <span className="font-semibold text-foreground">like-minded</span> professionals
+              <div className="flex items-center justify-center gap-3 text-red-600">
+                <Users className="w-6 h-6 text-red-600" />
+                <p className="text-lg font-bold">
+                  Engage with <span className="font-bold text-red-600">like-minded</span> professionals
                 </p>
               </div>
               
-              <p className="text-muted-foreground max-w-md mx-auto">
+              <p className="text-red-600 max-w-md mx-auto font-bold">
                 Join curated pods of trusted peers in your niche. Boost your reach through authentic engagement and build lasting professional relationships.
               </p>
             </div>
             
-            <div className="pt-4 flex flex-wrap justify-center gap-2 text-xs text-muted-foreground">
-              <span className="bg-muted px-2 py-1 rounded">Collaborative growth</span>
-              <span className="bg-muted px-2 py-1 rounded">Mutual support</span>
-              <span className="bg-muted px-2 py-1 rounded">Authentic engagement</span>
+            <div className="pt-4 flex flex-wrap justify-center gap-2 text-xs font-bold">
+              <span className="bg-red-100 text-red-700 px-2 py-1 rounded">Collaborative growth</span>
+              <span className="bg-red-100 text-red-700 px-2 py-1 rounded">Mutual support</span>
+              <span className="bg-red-100 text-red-700 px-2 py-1 rounded">Authentic engagement</span>
             </div>
           </CardContent>
         </Card>
