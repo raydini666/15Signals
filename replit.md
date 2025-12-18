@@ -17,6 +17,19 @@ Core features include:
 
 ## Recent Changes (December 2024)
 
+- **Engagement Pattern Analysis**: Analyze who a LinkedIn profile engages with most frequently
+  - Uses Apify actor (apimaestro~linkedin-profile-posts) to fetch profile's post reactions/comments
+  - Database table: engagement_analysis stores top engagers, reaction/comment counts
+  - API endpoints: POST /api/enrichment/engagement-analysis, GET /api/enrichment/engagement-analysis/:accountId/:profileId
+  - Dialog UI showing top engagers ranked by total engagement (reactions + comments)
+  - Caching system: Shows cached results instantly, with "Refresh" button to fetch new data
+  - Automation logging: Tracks each analysis run with duration and items found
+- **Bulk Profile Enrichment**: Enrich multiple profiles at once with checkbox selection
+  - Selection mode with checkboxes in table view, 50-profile batch limit
+  - POST /api/enrichment/bulk endpoint with ownership validation and 500/month quota
+  - Floating action bar showing selected count with "Enrich Selected" button
+  - Status icons showing loading/success/error states per profile
+  - Expandable row sections for viewing enriched data
 - **Intelligence Tab - Trending Content Discovery**: New multi-source content discovery combining web search, newsletters, and RSS feeds
   - Database table: trending_content for storing discovered content with source, relevance, and velocity tracking
   - Service: server/intelligence-service.ts with Tavily web search, Apify newsletter scraper, and RSS feed integration

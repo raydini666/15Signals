@@ -773,3 +773,24 @@ export const scraperSettings = pgTable("scraper_settings", {
 export const insertScraperSettingsSchema = createInsertSchema(scraperSettings).omit({ id: true, updatedAt: true });
 export type InsertScraperSettings = z.infer<typeof insertScraperSettingsSchema>;
 export type ScraperSettings = typeof scraperSettings.$inferSelect;
+
+// Engagement analysis - track who a profile engages with most
+export const engagementAnalysis = pgTable("engagement_analysis", {
+  id: serial("id").primaryKey(),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  profileIdentifier: text("profile_identifier").notNull(), // LinkedIn public identifier or URL
+  profileName: text("profile_name"),
+  engagedWith: jsonb("engaged_with").notNull().default(sql`'[]'::jsonb`), // Array of profiles they engage with
+  totalReactions: integer("total_reactions").notNull().default(0),
+  totalComments: integer("total_comments").notNull().default(0),
+  topEngagers: jsonb("top_engagers").notNull().default(sql`'[]'::jsonb`), // Top profiles sorted by engagement count
+  rawData: jsonb("raw_data"), // Full response from Apify
+  analyzedAt: timestamp("analyzed_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("engagement_analysis_account_profile_idx").on(table.linkedinAccountId, table.profileIdentifier),
+]);
+
+export const insertEngagementAnalysisSchema = createInsertSchema(engagementAnalysis).omit({ id: true, createdAt: true });
+export type InsertEngagementAnalysis = z.infer<typeof insertEngagementAnalysisSchema>;
+export type EngagementAnalysis = typeof engagementAnalysis.$inferSelect;

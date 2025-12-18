@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConnectionsTableView } from "@/components/ConnectionsTableView";
 import { FunnelStage } from "@/components/FunnelStageIndicator";
 import { 
@@ -430,6 +431,10 @@ export default function ConnectionsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [enrichmentResults, setEnrichmentResults] = useState<Map<string, EnrichmentResult>>(new Map());
   const [isEnriching, setIsEnriching] = useState(false);
+  const [engagementDialogOpen, setEngagementDialogOpen] = useState(false);
+  const [engagementAnalysis, setEngagementAnalysis] = useState<any>(null);
+  const [analyzingEngagement, setAnalyzingEngagement] = useState(false);
+  const [currentAnalysisConnection, setCurrentAnalysisConnection] = useState<any>(null);
   const queryClient = useQueryClient();
 
   const { data: linkedinAccounts = [] } = useQuery({
@@ -618,6 +623,73 @@ export default function ConnectionsPage() {
       setIsEnriching(false);
       setSelectionMode(false);
       setSelectedIds(new Set());
+    }
+  };
+
+  const handleAnalyzeEngagements = async (connection: any, forceRefresh = false) => {
+    if (!connectedAccount) return;
+    
+    const publicId = connection.publicIdentifier;
+    if (!publicId) {
+      toast.error('Cannot analyze: missing profile identifier');
+      return;
+    }
+
+    const profileName = `${connection.firstName || ''} ${connection.lastName || ''}`.trim() || publicId;
+    setCurrentAnalysisConnection(connection);
+    setEngagementDialogOpen(true);
+    setEngagementAnalysis(null);
+
+    // First, try to fetch cached data (unless forcing refresh)
+    if (!forceRefresh) {
+      try {
+        const cachedResponse = await fetch(`/api/enrichment/engagement-analysis/${connectedAccount.id}/${encodeURIComponent(publicId)}`);
+        if (cachedResponse.ok) {
+          const cachedData = await cachedResponse.json();
+          setEngagementAnalysis({
+            profileName,
+            cached: true,
+            ...cachedData,
+          });
+          return; // Use cached data
+        }
+      } catch (error) {
+        // No cached data, continue to fetch fresh
+      }
+    }
+
+    // Fetch fresh data from Apify
+    setAnalyzingEngagement(true);
+    try {
+      const profileUrl = `https://www.linkedin.com/in/${publicId}/`;
+      const response = await fetch('/api/enrichment/engagement-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          linkedinAccountId: connectedAccount.id,
+          profileUrl,
+        }),
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setEngagementAnalysis({
+          profileName,
+          cached: false,
+          ...data,
+        });
+        toast.success(`Analyzed ${data.postsAnalyzed} posts`);
+      } else {
+        toast.error(data.error || 'Failed to analyze engagements');
+        setEngagementDialogOpen(false);
+      }
+    } catch (error: any) {
+      console.error('Engagement analysis error:', error);
+      toast.error('Failed to analyze engagements');
+      setEngagementDialogOpen(false);
+    } finally {
+      setAnalyzingEngagement(false);
     }
   };
 
@@ -984,6 +1056,7 @@ export default function ConnectionsPage() {
                         toast.error('Failed to enrich profile');
                       }
                     }}
+                    onAnalyzeEngagements={handleAnalyzeEngagements}
                     isLoading={connectionsLoading}
                     selectionMode={selectionMode}
                     selectedIds={selectedIds}
@@ -1075,6 +1148,7 @@ export default function ConnectionsPage() {
                         toast.error('Failed to enrich profile');
                       }
                     }}
+                    onAnalyzeEngagements={handleAnalyzeEngagements}
                     isLoading={followersLoading}
                     selectionMode={selectionMode}
                     selectedIds={selectedIds}
@@ -1228,6 +1302,114 @@ export default function ConnectionsPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={engagementDialogOpen} onOpenChange={setEngagementDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className="h-5 w-5 text-primary" />
+              Engagement Analysis
+              {engagementAnalysis?.profileName && (
+                <span className="font-normal text-muted-foreground">
+                  - {engagementAnalysis.profileName}
+                </span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {analyzingEngagement ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <Spinner className="h-8 w-8 animate-spin text-primary mb-4" />
+              <p className="text-muted-foreground">Analyzing engagement patterns...</p>
+              <p className="text-xs text-muted-foreground mt-1">This may take a minute</p>
+            </div>
+          ) : engagementAnalysis ? (
+            <div className="space-y-6">
+              {engagementAnalysis.cached && (
+                <div className="flex items-center justify-between bg-muted/50 rounded-lg p-3">
+                  <div className="text-sm text-muted-foreground">
+                    Showing cached results from {engagementAnalysis.analyzedAt ? new Date(engagementAnalysis.analyzedAt).toLocaleDateString() : 'previous analysis'}
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => currentAnalysisConnection && handleAnalyzeEngagements(currentAnalysisConnection, true)}
+                    className="gap-2"
+                  >
+                    <ArrowsClockwise className="h-4 w-4" />
+                    Refresh
+                  </Button>
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-4">
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-primary">{engagementAnalysis.postsAnalyzed}</div>
+                    <div className="text-xs text-muted-foreground">Posts Analyzed</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-blue-600">{engagementAnalysis.totalReactions}</div>
+                    <div className="text-xs text-muted-foreground">Total Reactions</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-green-600">{engagementAnalysis.totalComments}</div>
+                    <div className="text-xs text-muted-foreground">Total Comments</div>
+                  </CardContent>
+                </Card>
+              </div>
+              
+              <div>
+                <h3 className="font-semibold mb-3">Top Engagers (who they interact with most)</h3>
+                {engagementAnalysis.topEngagers?.length > 0 ? (
+                  <div className="space-y-2">
+                    {engagementAnalysis.topEngagers.map((engager: any, idx: number) => (
+                      <div 
+                        key={idx} 
+                        className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-sm font-bold text-primary">{idx + 1}</span>
+                          </div>
+                          <div>
+                            <a 
+                              href={engager.profileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium hover:text-primary hover:underline"
+                            >
+                              {engager.name}
+                            </a>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4 text-sm">
+                          <div className="flex items-center gap-1 text-blue-600">
+                            <ThumbsUp className="h-4 w-4" />
+                            <span>{engager.reactions}</span>
+                          </div>
+                          <div className="flex items-center gap-1 text-green-600">
+                            <ChatCircle className="h-4 w-4" />
+                            <span>{engager.comments}</span>
+                          </div>
+                          <Badge variant="secondary">
+                            {engager.totalEngagements} total
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">No engagement data found</p>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

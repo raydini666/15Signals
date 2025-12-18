@@ -1169,6 +1169,195 @@ export async function registerRoutes(
     }
   });
 
+  // Analyze engagement patterns - who does this profile interact with most
+  app.post("/api/enrichment/engagement-analysis", async (req, res) => {
+    try {
+      const { linkedinAccountId, profileUrl } = req.body;
+      
+      if (!linkedinAccountId || !profileUrl) {
+        return res.status(400).json({ error: "linkedinAccountId and profileUrl are required" });
+      }
+
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      if (!apifyToken) {
+        return res.status(500).json({ error: "APIFY_API_TOKEN not configured" });
+      }
+
+      // Verify account ownership
+      const account = await storage.getLinkedInAccountById(linkedinAccountId);
+      if (!account || account.userId !== DEMO_USER_ID) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      // Extract profile identifier from URL
+      const profileIdentifier = profileUrl.includes('/in/') 
+        ? profileUrl.split('/in/')[1]?.replace(/\/$/, '') 
+        : profileUrl;
+
+      // Log the operation
+      const logEntry = await storage.createAutomationLog({
+        userId: DEMO_USER_ID,
+        linkedinAccountId,
+        provider: 'apify',
+        taskType: 'engagement_analysis',
+        status: 'running',
+        query: profileIdentifier,
+        parameters: { profileUrl },
+      });
+
+      const startTime = Date.now();
+
+      // Call the Apify actor
+      const apifyUrl = `https://api.apify.com/v2/acts/apimaestro~linkedin-profile-posts/run-sync-get-dataset-items?token=${apifyToken}`;
+      
+      const response = await fetch(apifyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: profileUrl }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        await storage.updateAutomationLog(logEntry.id, {
+          status: 'failed',
+          error: errorText,
+          durationMs: Date.now() - startTime,
+        });
+        return res.status(response.status).json({ error: `Apify error: ${errorText}` });
+      }
+
+      const data = await response.json() as any[];
+      
+      // Process the data to extract engagement patterns
+      const engagementMap = new Map<string, { 
+        name: string; 
+        profileUrl: string; 
+        reactions: number; 
+        comments: number;
+        totalEngagements: number;
+      }>();
+
+      let totalReactions = 0;
+      let totalComments = 0;
+
+      for (const post of data) {
+        // Count reactions this profile gave
+        if (post.reactions) {
+          for (const reaction of post.reactions) {
+            if (reaction.profile_url) {
+              const existing = engagementMap.get(reaction.profile_url) || {
+                name: reaction.name || 'Unknown',
+                profileUrl: reaction.profile_url,
+                reactions: 0,
+                comments: 0,
+                totalEngagements: 0,
+              };
+              existing.reactions++;
+              existing.totalEngagements++;
+              engagementMap.set(reaction.profile_url, existing);
+              totalReactions++;
+            }
+          }
+        }
+        
+        // Count comments this profile gave
+        if (post.comments) {
+          for (const comment of post.comments) {
+            if (comment.profile_url) {
+              const existing = engagementMap.get(comment.profile_url) || {
+                name: comment.name || 'Unknown',
+                profileUrl: comment.profile_url,
+                reactions: 0,
+                comments: 0,
+                totalEngagements: 0,
+              };
+              existing.comments++;
+              existing.totalEngagements++;
+              engagementMap.set(comment.profile_url, existing);
+              totalComments++;
+            }
+          }
+        }
+      }
+
+      // Sort by total engagements and get top engagers
+      const topEngagers = Array.from(engagementMap.values())
+        .sort((a, b) => b.totalEngagements - a.totalEngagements)
+        .slice(0, 20);
+
+      // Store the analysis result
+      await db.execute(sql`
+        INSERT INTO engagement_analysis (
+          linkedin_account_id, profile_identifier, profile_name, 
+          engaged_with, total_reactions, total_comments, top_engagers, raw_data, analyzed_at
+        ) VALUES (
+          ${linkedinAccountId}, ${profileIdentifier}, ${profileIdentifier},
+          ${JSON.stringify(Array.from(engagementMap.values()))}::jsonb,
+          ${totalReactions}, ${totalComments},
+          ${JSON.stringify(topEngagers)}::jsonb,
+          ${JSON.stringify(data)}::jsonb,
+          NOW()
+        )
+        ON CONFLICT (linkedin_account_id, profile_identifier) 
+        DO UPDATE SET
+          engaged_with = EXCLUDED.engaged_with,
+          total_reactions = EXCLUDED.total_reactions,
+          total_comments = EXCLUDED.total_comments,
+          top_engagers = EXCLUDED.top_engagers,
+          raw_data = EXCLUDED.raw_data,
+          analyzed_at = NOW()
+      `);
+
+      // Update automation log
+      await storage.updateAutomationLog(logEntry.id, {
+        status: 'completed',
+        itemsFound: topEngagers.length,
+        durationMs: Date.now() - startTime,
+      });
+
+      res.json({
+        success: true,
+        profileIdentifier,
+        totalReactions,
+        totalComments,
+        topEngagers,
+        postsAnalyzed: data.length,
+      });
+    } catch (error: any) {
+      console.error('Engagement analysis error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get engagement analysis for a profile
+  app.get("/api/enrichment/engagement-analysis/:linkedinAccountId/:profileIdentifier", async (req, res) => {
+    try {
+      const { linkedinAccountId, profileIdentifier } = req.params;
+      
+      const result = await db.execute(sql`
+        SELECT * FROM engagement_analysis 
+        WHERE linkedin_account_id = ${parseInt(linkedinAccountId)} 
+        AND profile_identifier = ${decodeURIComponent(profileIdentifier)}
+      `);
+      
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Analysis not found" });
+      }
+      
+      const analysis = result.rows[0] as any;
+      res.json({
+        profileIdentifier: analysis.profile_identifier,
+        totalReactions: analysis.total_reactions,
+        totalComments: analysis.total_comments,
+        topEngagers: analysis.top_engagers,
+        engagedWith: analysis.engaged_with,
+        analyzedAt: analysis.analyzed_at,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // === AI Sidekick Training Routes ===
 
   // Topics
