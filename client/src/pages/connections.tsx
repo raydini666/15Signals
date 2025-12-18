@@ -918,50 +918,6 @@ export default function ConnectionsPage() {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              {/* Search bar and tabs in same row */}
-              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-                <div className="flex gap-2 w-full md:w-auto">
-                  <div className="relative flex-1 md:w-64">
-                    <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                      placeholder="Search by name, title, company..." 
-                      className="pl-9 bg-card"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      data-testid="input-search"
-                    />
-                  </div>
-                  {activeTab !== 'invitations' && (
-                    <Button 
-                      variant={showICPOnly ? "default" : "outline"} 
-                      className="gap-2"
-                      onClick={() => setShowICPOnly(!showICPOnly)}
-                      data-testid="button-filter-icp"
-                    >
-                      <Funnel className="h-4 w-4" />
-                      {showICPOnly ? 'ICP Only' : 'Show ICP'}
-                    </Button>
-                  )}
-                </div>
-                <TabsList className="grid w-full md:w-auto grid-cols-3">
-                  <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
-                    <Users className="h-4 w-4" />
-                    Connections
-                    <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
-                    <UserCircle className="h-4 w-4" />
-                    Followers
-                    <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
-                    <UserPlus className="h-4 w-4" />
-                    Invitations
-                    <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
               {activeTab !== 'invitations' && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <Card>
@@ -1026,6 +982,50 @@ export default function ConnectionsPage() {
                   </Card>
                 </div>
               )}
+
+              {/* Search bar and tabs in same row */}
+              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+                <div className="flex gap-2 w-full md:w-auto">
+                  <div className="relative flex-1 md:w-64">
+                    <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      placeholder="Search by name, title, company..." 
+                      className="pl-9 bg-card"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search"
+                    />
+                  </div>
+                  {activeTab !== 'invitations' && (
+                    <Button 
+                      variant={showICPOnly ? "default" : "outline"} 
+                      className="gap-2"
+                      onClick={() => setShowICPOnly(!showICPOnly)}
+                      data-testid="button-filter-icp"
+                    >
+                      <Funnel className="h-4 w-4" />
+                      {showICPOnly ? 'ICP Only' : 'Show ICP'}
+                    </Button>
+                  )}
+                </div>
+                <TabsList className="grid w-full md:w-auto grid-cols-3">
+                  <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
+                    <Users className="h-4 w-4" />
+                    Connections
+                    <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
+                    <UserCircle className="h-4 w-4" />
+                    Followers
+                    <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
+                    <UserPlus className="h-4 w-4" />
+                    Invitations
+                    <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
               <TabsContent value="connections" className="mt-0">
                 {connectionsLoading ? (
