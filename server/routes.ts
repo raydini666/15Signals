@@ -1221,6 +1221,32 @@ export async function registerRoutes(
     }
   });
 
+  // Get all enrichments for a LinkedIn account
+  app.get("/api/enrichment/all/:linkedinAccountId", async (req, res) => {
+    try {
+      const linkedinAccountId = parseInt(req.params.linkedinAccountId);
+      
+      const result = await db.execute(sql`
+        SELECT target_member_urn, target_name, enriched_data, status, enriched_at 
+        FROM profile_enrichments 
+        WHERE linkedin_account_id = ${linkedinAccountId}
+        AND status = 'completed'
+      `);
+      
+      const enrichments = result.rows.map((row: any) => ({
+        memberUrn: row.target_member_urn,
+        targetName: row.target_name,
+        data: row.enriched_data ? JSON.parse(row.enriched_data) : null,
+        status: row.status,
+        enrichedAt: row.enriched_at,
+      }));
+      
+      res.json({ enrichments });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get enrichment data for a profile
   app.get("/api/enrichment/:linkedinAccountId/:memberUrn", async (req, res) => {
     try {

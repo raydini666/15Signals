@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -546,6 +546,37 @@ export default function ConnectionsPage() {
     queryFn: () => api.linkedin.getPendingInvitations(DEMO_USER_ID, connectedAccount!.unipileAccountId),
     enabled: !!connectedAccount,
   });
+
+  // Load existing enrichments from database
+  const { data: existingEnrichments } = useQuery({
+    queryKey: ['enrichments', connectedAccount?.id],
+    queryFn: async () => {
+      const response = await fetch(`/api/enrichment/all/${connectedAccount!.id}`);
+      if (!response.ok) throw new Error('Failed to load enrichments');
+      return response.json();
+    },
+    enabled: !!connectedAccount,
+  });
+
+  // Populate enrichmentResults from database on load
+  useEffect(() => {
+    if (existingEnrichments?.enrichments?.length > 0) {
+      const newResults = new Map<string, EnrichmentResult>();
+      for (const enrichment of existingEnrichments.enrichments) {
+        newResults.set(enrichment.memberUrn, {
+          memberUrn: enrichment.memberUrn,
+          status: 'already_enriched',
+          data: enrichment.data,
+        });
+      }
+      setEnrichmentResults(prev => {
+        // Merge with any existing results from current session
+        const merged = new Map(newResults);
+        prev.forEach((value, key) => merged.set(key, value));
+        return merged;
+      });
+    }
+  }, [existingEnrichments]);
 
   // Sync mutation
   const syncMutation = useMutation({
