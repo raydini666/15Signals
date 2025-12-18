@@ -788,26 +788,6 @@ export default function ConnectionsPage() {
               <Target className="h-4 w-4" />
               ICP Settings
             </Button>
-            <div className="flex border rounded-lg overflow-hidden">
-              <Button 
-                variant={viewMode === "cards" ? "default" : "ghost"} 
-                size="sm"
-                className="rounded-none"
-                onClick={() => setViewMode("cards")}
-                data-testid="button-view-cards"
-              >
-                <SquaresFour className="h-4 w-4" />
-              </Button>
-              <Button 
-                variant={viewMode === "table" ? "default" : "ghost"} 
-                size="sm"
-                className="rounded-none"
-                onClick={() => setViewMode("table")}
-                data-testid="button-view-table"
-              >
-                <List className="h-4 w-4" />
-              </Button>
-            </div>
           </div>
         </div>
 
@@ -1008,23 +988,47 @@ export default function ConnectionsPage() {
                     </Button>
                   )}
                 </div>
-                <TabsList className="grid w-full md:w-auto grid-cols-3">
-                  <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
-                    <Users className="h-4 w-4" />
-                    Connections
-                    <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
-                    <UserCircle className="h-4 w-4" />
-                    Followers
-                    <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
-                    <UserPlus className="h-4 w-4" />
-                    Invitations
-                    <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
-                  </TabsTrigger>
-                </TabsList>
+                <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end">
+                  <TabsList className="grid grid-cols-3">
+                    <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
+                      <Users className="h-4 w-4" />
+                      Connections
+                      <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
+                    </TabsTrigger>
+                    <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
+                      <UserCircle className="h-4 w-4" />
+                      Followers
+                      <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
+                    </TabsTrigger>
+                    <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
+                      <UserPlus className="h-4 w-4" />
+                      Invitations
+                      <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
+                    </TabsTrigger>
+                  </TabsList>
+                  <div className="flex border rounded-lg overflow-hidden">
+                    <Button 
+                      variant={viewMode === "cards" ? "default" : "ghost"} 
+                      size="sm"
+                      className="rounded-none"
+                      onClick={() => setViewMode("cards")}
+                      data-testid="button-view-cards"
+                      title="Card view"
+                    >
+                      <SquaresFour className="h-4 w-4" />
+                    </Button>
+                    <Button 
+                      variant={viewMode === "table" ? "default" : "ghost"} 
+                      size="sm"
+                      className="rounded-none"
+                      onClick={() => setViewMode("table")}
+                      data-testid="button-view-table"
+                      title="Table view"
+                    >
+                      <List className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
               </div>
 
               <TabsContent value="connections" className="mt-0">
