@@ -696,113 +696,113 @@ export default function ConnectionsPage() {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              <TabsList className="grid w-full max-w-md grid-cols-3">
-                <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
-                  <Users className="h-4 w-4" />
-                  Connections
-                  <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
-                </TabsTrigger>
-                <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
-                  <UserCircle className="h-4 w-4" />
-                  Followers
-                  <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
-                </TabsTrigger>
-                <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
-                  <UserPlus className="h-4 w-4" />
-                  Invitations
-                  <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
-                </TabsTrigger>
-              </TabsList>
+              {/* Search bar and tabs in same row */}
+              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
+                <div className="flex gap-2 w-full md:w-auto">
+                  <div className="relative flex-1 md:w-64">
+                    <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                      placeholder="Search by name, title, company..." 
+                      className="pl-9 bg-card"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      data-testid="input-search"
+                    />
+                  </div>
+                  {activeTab !== 'invitations' && (
+                    <Button 
+                      variant={showICPOnly ? "default" : "outline"} 
+                      className="gap-2"
+                      onClick={() => setShowICPOnly(!showICPOnly)}
+                      data-testid="button-filter-icp"
+                    >
+                      <Funnel className="h-4 w-4" />
+                      {showICPOnly ? 'ICP Only' : 'Show ICP'}
+                    </Button>
+                  )}
+                </div>
+                <TabsList className="grid w-full md:w-auto grid-cols-3">
+                  <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
+                    <Users className="h-4 w-4" />
+                    Connections
+                    <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
+                    <UserCircle className="h-4 w-4" />
+                    Followers
+                    <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
+                    <UserPlus className="h-4 w-4" />
+                    Invitations
+                    <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
               {activeTab !== 'invitations' && (
-                <>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Card>
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                            <UserCircle className="h-5 w-5 text-blue-600" />
-                          </div>
-                          <div>
-                            <p className="text-2xl font-bold">
-                              {activeTab === 'connections' ? connections.length : followers.length}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Total {activeTab === 'connections' ? 'Connections' : 'Followers'}
-                            </p>
-                          </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                          <UserCircle className="h-5 w-5 text-blue-600" />
                         </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-                            <Target className="h-5 w-5 text-green-600" />
-                          </div>
-                          <div>
-                            <p className="text-2xl font-bold">{icpMatches}</p>
-                            <p className="text-xs text-muted-foreground">ICP Matches</p>
-                          </div>
+                        <div>
+                          <p className="text-2xl font-bold">
+                            {activeTab === 'connections' ? connections.length : followers.length}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Total {activeTab === 'connections' ? 'Connections' : 'Followers'}
+                          </p>
                         </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
-                            <Buildings className="h-5 w-5 text-purple-600" />
-                          </div>
-                          <div>
-                            <p className="text-2xl font-bold">
-                              {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
-                            </p>
-                            <p className="text-xs text-muted-foreground">Match Rate</p>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                    <Card>
-                      <CardContent className="pt-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-                            <Check className="h-5 w-5 text-orange-600" />
-                          </div>
-                          <div>
-                            <p className="text-2xl font-bold">
-                              {activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Showing</p>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-
-                  <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between border-b pb-4">
-                    <div className="flex gap-2 w-full md:w-auto">
-                      <div className="relative flex-1 md:w-64">
-                        <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                          placeholder="Search by name, title, company..." 
-                          className="pl-9 bg-card"
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          data-testid="input-search"
-                        />
                       </div>
-                      <Button 
-                        variant={showICPOnly ? "default" : "outline"} 
-                        className="gap-2"
-                        onClick={() => setShowICPOnly(!showICPOnly)}
-                        data-testid="button-filter-icp"
-                      >
-                        <Funnel className="h-4 w-4" />
-                        {showICPOnly ? 'Showing ICP Only' : 'Show ICP Only'}
-                      </Button>
-                    </div>
-                  </div>
-                </>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                          <Target className="h-5 w-5 text-green-600" />
+                        </div>
+                        <div>
+                          <p className="text-2xl font-bold">{icpMatches}</p>
+                          <p className="text-xs text-muted-foreground">ICP Matches</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                          <Buildings className="h-5 w-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <p className="text-2xl font-bold">
+                            {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
+                          </p>
+                          <p className="text-xs text-muted-foreground">Match Rate</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                          <Check className="h-5 w-5 text-orange-600" />
+                        </div>
+                        <div>
+                          <p className="text-2xl font-bold">
+                            {activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Showing</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
               )}
 
               <TabsContent value="connections" className="mt-0">
@@ -953,10 +953,10 @@ export default function ConnectionsPage() {
                               </div>
                             )}
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-bold text-red-600 truncate">
+                              <h3 className="font-medium text-foreground truncate">
                                 {invitation.first_name || ''} {invitation.last_name || ''}
                               </h3>
-                              <p className="text-sm text-red-600 line-clamp-2 mt-1 font-bold">
+                              <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                                 {invitation.headline || 'No headline'}
                               </p>
                               <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
