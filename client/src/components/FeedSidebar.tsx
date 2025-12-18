@@ -111,23 +111,23 @@ export default function FeedSidebar({
           </Button>
 
           <Button
-            variant={activeView === "recent" ? "secondary" : "ghost"}
-            className="w-full justify-start gap-2 mb-1"
-            onClick={() => onViewChange("recent")}
-            data-testid="sidebar-recent"
-          >
-            <Clock className="w-4 h-4" />
-            Recently Read
-          </Button>
-
-          <Button
             variant={activeView === "research" ? "secondary" : "ghost"}
-            className="w-full justify-start gap-2 mb-4"
+            className="w-full justify-start gap-2 mb-1"
             onClick={() => onViewChange("research")}
             data-testid="sidebar-research"
           >
             <Brain className="w-4 h-4 text-purple-500" />
             AI Research
+          </Button>
+
+          <Button
+            variant={activeView === "recent" ? "secondary" : "ghost"}
+            className="w-full justify-start gap-2 mb-4"
+            onClick={() => onViewChange("recent")}
+            data-testid="sidebar-recent"
+          >
+            <Clock className="w-4 h-4" />
+            Recently Read
           </Button>
 
           {feedSources.map(category => (
