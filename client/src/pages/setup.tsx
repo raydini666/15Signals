@@ -30,7 +30,7 @@ export default function SetupPage() {
     setHasSearched(true);
     
     try {
-      const response = await fetch(`/api/intelligence/web-search?q=${encodeURIComponent(query)}&limit=8`);
+      const response = await fetch(`/api/intelligence/jina-search?q=${encodeURIComponent(query)}&limit=8`);
       if (response.ok) {
         const data = await response.json();
         setResults(data.results || []);
