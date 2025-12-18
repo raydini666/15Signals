@@ -5,6 +5,14 @@ import { db } from "./db";
 import { researchBriefings, dailyInspiration, topicEngagement, sidekickTopics } from "@shared/schema";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
 
+// Use Replit AI integrations OpenAI key if available
+if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY && !process.env.OPENAI_API_KEY) {
+  process.env.OPENAI_API_KEY = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+}
+if (process.env.AI_INTEGRATIONS_OPENAI_BASE_URL && !process.env.OPENAI_BASE_URL) {
+  process.env.OPENAI_BASE_URL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
+}
+
 const JINA_API_KEY = process.env.JINA_API_KEY;
 const NEWSAPI_KEY = process.env.NEWSAPI_KEY;
 
