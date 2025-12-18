@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import Layout from "@/components/Layout";
 import { api, LinkedInConnection, CachedConnection, CachedFollower, discoveryApi, PostAnalysis } from "@/lib/api";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -847,6 +848,30 @@ export default function ConnectionsPage() {
                         console.error('Failed to update stage:', error);
                       }
                     }}
+                    onEnrich={async (connection: any) => {
+                      try {
+                        const response = await fetch('/api/enrichment/enrich', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            userId: DEMO_USER_ID,
+                            linkedinAccountId: connectedAccount?.id,
+                            publicIdentifier: connection.publicIdentifier,
+                            memberUrn: connection.memberUrn,
+                            targetName: `${connection.firstName || ''} ${connection.lastName || ''}`.trim(),
+                          }),
+                        });
+                        const data = await response.json();
+                        if (data.success || data.alreadyEnriched) {
+                          toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
+                        } else {
+                          toast.error(data.error || 'Failed to enrich profile');
+                        }
+                      } catch (error) {
+                        console.error('Failed to enrich profile:', error);
+                        toast.error('Failed to enrich profile');
+                      }
+                    }}
                     isLoading={connectionsLoading}
                   />
                 ) : (
@@ -891,6 +916,47 @@ export default function ConnectionsPage() {
                       </p>
                     </CardContent>
                   </Card>
+                ) : viewMode === "table" ? (
+                  <ConnectionsTableView 
+                    connections={filteredFollowers as any}
+                    onUpdateStage={async (followerId, stage) => {
+                      try {
+                        await fetch(`/api/linkedin/follower/${followerId}/stage`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ funnelStage: stage }),
+                        });
+                        queryClient.invalidateQueries({ queryKey: ['cached-followers'] });
+                      } catch (error) {
+                        console.error('Failed to update stage:', error);
+                      }
+                    }}
+                    onEnrich={async (follower: any) => {
+                      try {
+                        const response = await fetch('/api/enrichment/enrich', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            userId: DEMO_USER_ID,
+                            linkedinAccountId: connectedAccount?.id,
+                            publicIdentifier: follower.publicIdentifier,
+                            memberUrn: follower.memberUrn,
+                            targetName: follower.name || '',
+                          }),
+                        });
+                        const data = await response.json();
+                        if (data.success || data.alreadyEnriched) {
+                          toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
+                        } else {
+                          toast.error(data.error || 'Failed to enrich profile');
+                        }
+                      } catch (error) {
+                        console.error('Failed to enrich profile:', error);
+                        toast.error('Failed to enrich profile');
+                      }
+                    }}
+                    isLoading={followersLoading}
+                  />
                 ) : (
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredFollowers.map((follower, idx) => (

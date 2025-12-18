@@ -34,10 +34,11 @@ import {
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
   insertPodEngagementSchema,
-  linkedinConnections
+  linkedinConnections,
+  linkedinFollowers
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -834,6 +835,155 @@ export async function registerRoutes(
         hasMore: offset + followers.length < total,
       });
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update follower funnel stage
+  app.patch("/api/linkedin/follower/:followerId/stage", async (req, res) => {
+    try {
+      const followerId = parseInt(req.params.followerId);
+      const { funnelStage } = req.body;
+      
+      const validStages = ['cold', 'engaged', 'warm', 'hot', 'converted'];
+      if (!validStages.includes(funnelStage)) {
+        return res.status(400).json({ error: "Invalid funnel stage" });
+      }
+
+      await db.update(linkedinFollowers)
+        .set({ 
+          funnelStage, 
+          updatedAt: new Date() 
+        })
+        .where(eq(linkedinFollowers.id, followerId));
+
+      res.json({ success: true, funnelStage });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // === Profile Enrichment Routes ===
+
+  // Get enrichment usage for current month
+  app.get("/api/enrichment/usage/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      
+      const result = await db.execute(sql`
+        SELECT COUNT(*) as count 
+        FROM profile_enrichments 
+        WHERE user_id = ${userId} 
+        AND enriched_at >= ${startOfMonth}
+        AND status = 'completed'
+      `);
+      
+      const count = parseInt(result.rows[0]?.count as string || '0');
+      const limit = 500;
+      
+      res.json({
+        used: count,
+        limit,
+        remaining: Math.max(0, limit - count),
+        periodStart: startOfMonth.toISOString(),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Enrich a profile using Unipile
+  app.post("/api/enrichment/enrich", async (req, res) => {
+    try {
+      const { userId, linkedinAccountId, publicIdentifier, memberUrn, targetName } = req.body;
+      
+      if (!userId || !linkedinAccountId || (!publicIdentifier && !memberUrn)) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Security: Verify the LinkedIn account belongs to the requesting user
+      const accounts = await storage.getLinkedinAccountsByUserId(userId);
+      const account = accounts.find(a => a.id === linkedinAccountId);
+      
+      if (!account) {
+        return res.status(403).json({ error: "LinkedIn account does not belong to this user" });
+      }
+
+      // Check monthly limit
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      
+      const usageResult = await db.execute(sql`
+        SELECT COUNT(*) as count 
+        FROM profile_enrichments 
+        WHERE user_id = ${userId} 
+        AND enriched_at >= ${startOfMonth}
+        AND status = 'completed'
+      `);
+      
+      const usedCount = parseInt(usageResult.rows[0]?.count as string || '0');
+      if (usedCount >= 500) {
+        return res.status(429).json({ 
+          error: "Monthly enrichment limit reached (500/month)",
+          used: usedCount,
+          limit: 500
+        });
+      }
+      
+      if (!account?.unipileAccountId) {
+        return res.status(400).json({ error: "LinkedIn account not connected to Unipile" });
+      }
+
+      // Check if already enriched
+      const targetUrn = memberUrn || `urn:li:member:${publicIdentifier}`;
+      const existingResult = await db.execute(sql`
+        SELECT * FROM profile_enrichments 
+        WHERE linkedin_account_id = ${linkedinAccountId} 
+        AND target_member_urn = ${targetUrn}
+        AND status = 'completed'
+      `);
+      
+      if (existingResult.rows.length > 0) {
+        const existing = existingResult.rows[0];
+        return res.json({
+          alreadyEnriched: true,
+          data: existing.enriched_data ? JSON.parse(existing.enriched_data as string) : null,
+          enrichedAt: existing.enriched_at,
+        });
+      }
+
+      // Fetch profile from Unipile
+      const identifier = publicIdentifier || memberUrn;
+      const profile = await getLinkedinProfile(account.unipileAccountId, identifier);
+      
+      if (!profile) {
+        return res.status(404).json({ error: "Could not fetch profile" });
+      }
+
+      // Store enrichment record
+      const profileAny = profile as any;
+      const profileName = targetName || `${profileAny.first_name || ''} ${profileAny.last_name || ''}`.trim() || 'Unknown';
+      await db.execute(sql`
+        INSERT INTO profile_enrichments (user_id, linkedin_account_id, target_member_urn, target_name, enriched_data, status, enriched_at)
+        VALUES (${userId}, ${linkedinAccountId}, ${targetUrn}, ${profileName}, ${JSON.stringify(profile)}, 'completed', NOW())
+        ON CONFLICT (linkedin_account_id, target_member_urn) 
+        DO UPDATE SET enriched_data = ${JSON.stringify(profile)}, status = 'completed', enriched_at = NOW()
+      `);
+
+      // Track API usage
+      await trackApiUsage(linkedinAccountId, 'profile_view');
+
+      res.json({
+        success: true,
+        data: profile,
+        used: usedCount + 1,
+        limit: 500,
+        remaining: 500 - usedCount - 1,
+      });
+    } catch (error: any) {
+      console.error('Enrichment error:', error);
       res.status(500).json({ error: error.message });
     }
   });

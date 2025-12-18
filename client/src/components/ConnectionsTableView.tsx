@@ -31,6 +31,7 @@ interface Connection {
 interface ConnectionsTableViewProps {
   connections: Connection[];
   onUpdateStage?: (connectionId: number | string, stage: FunnelStage) => void;
+  onEnrich?: (connection: Connection) => void;
   isLoading?: boolean;
 }
 
@@ -48,7 +49,7 @@ function formatDate(dateString?: string): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export function ConnectionsTableView({ connections, onUpdateStage, isLoading }: ConnectionsTableViewProps) {
+export function ConnectionsTableView({ connections, onUpdateStage, onEnrich, isLoading }: ConnectionsTableViewProps) {
   const [sortField, setSortField] = useState<'name' | 'stage' | 'engagement' | 'date'>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -210,7 +211,20 @@ export function ConnectionsTableView({ connections, onUpdateStage, isLoading }: 
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem>View Profile</DropdownMenuItem>
+                        {connection.publicIdentifier && (
+                          <DropdownMenuItem asChild>
+                            <a 
+                              href={`https://linkedin.com/in/${connection.publicIdentifier}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              View Profile
+                            </a>
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onClick={() => onEnrich?.(connection)}>
+                          Enrich Profile
+                        </DropdownMenuItem>
                         <DropdownMenuItem>View Posts</DropdownMenuItem>
                         <DropdownMenuItem>Add Note</DropdownMenuItem>
                       </DropdownMenuContent>

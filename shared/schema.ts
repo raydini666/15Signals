@@ -124,8 +124,13 @@ export const linkedinFollowers = pgTable("linkedin_followers", {
   headline: text("headline"),
   profilePictureUrl: text("profile_picture_url"),
   profileUrl: text("profile_url"),
+  publicIdentifier: text("public_identifier"),
   isActive: boolean("is_active").notNull().default(true),
   lastSeenAt: timestamp("last_seen_at").defaultNow(),
+  funnelStage: text("funnel_stage").notNull().default("cold"),
+  engagementCount: integer("engagement_count").notNull().default(0),
+  lastEngagedAt: timestamp("last_engaged_at"),
+  notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
@@ -316,6 +321,20 @@ export const engagementAnalysisRuns = pgTable("engagement_analysis_runs", {
   startedAt: timestamp("started_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
 });
+
+// Profile enrichment tracking - Track monthly enrichment usage (500/month limit)
+export const profileEnrichments = pgTable("profile_enrichments", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  linkedinAccountId: integer("linkedin_account_id").notNull().references(() => linkedinAccounts.id, { onDelete: "cascade" }),
+  targetMemberUrn: text("target_member_urn").notNull(),
+  targetName: text("target_name"),
+  enrichedData: text("enriched_data"),
+  status: text("status").notNull().default("pending"),
+  enrichedAt: timestamp("enriched_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("profile_enrichments_idx").on(table.linkedinAccountId, table.targetMemberUrn),
+]);
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   linkedinAccounts: many(linkedinAccounts),
