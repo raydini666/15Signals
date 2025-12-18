@@ -76,6 +76,9 @@ import {
   type InsertGrowthMetrics,
   type ContentDraft,
   type InsertContentDraft,
+  automationLogs,
+  type AutomationLog,
+  type InsertAutomationLog,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -185,6 +188,11 @@ export interface IStorage {
   createDraft(draft: InsertContentDraft): Promise<ContentDraft>;
   updateDraft(id: number, updates: Partial<ContentDraft>): Promise<void>;
   deleteDraft(id: number): Promise<void>;
+
+  // Automation Logs
+  getAutomationLogs(userId: number, limit?: number): Promise<AutomationLog[]>;
+  createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog>;
+  updateAutomationLog(id: number, updates: Partial<AutomationLog>): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -868,6 +876,28 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDraft(id: number): Promise<void> {
     await db.delete(contentDrafts).where(eq(contentDrafts.id, id));
+  }
+
+  // Automation Logs
+  async getAutomationLogs(userId: number, limit: number = 50): Promise<AutomationLog[]> {
+    return await db
+      .select()
+      .from(automationLogs)
+      .where(eq(automationLogs.userId, userId))
+      .orderBy(desc(automationLogs.startedAt))
+      .limit(limit);
+  }
+
+  async createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog> {
+    const [result] = await db.insert(automationLogs).values(log).returning();
+    return result;
+  }
+
+  async updateAutomationLog(id: number, updates: Partial<AutomationLog>): Promise<void> {
+    await db
+      .update(automationLogs)
+      .set(updates)
+      .where(eq(automationLogs.id, id));
   }
 }
 

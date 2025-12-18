@@ -324,16 +324,52 @@ export async function getLinkedInFeed(accountId: string, limit: number = 20): Pr
   return { items: [] };
 }
 
-// Search LinkedIn posts by keyword/topic
-export async function searchLinkedInPosts(accountId: string, query: string, limit: number = 20): Promise<any> {
+// LinkedIn search options interface
+export interface LinkedInSearchOptions {
+  query: string;
+  limit?: number;
+  dateFilter?: 'past-day' | 'past-week' | 'past-month' | 'past-year';
+  sortType?: 'relevance' | 'date';
+  pageNumber?: number;
+}
+
+// Search LinkedIn posts by keyword/topic with advanced options (supports Boolean queries)
+export async function searchLinkedInPosts(
+  accountId: string, 
+  queryOrOptions: string | LinkedInSearchOptions, 
+  limit: number = 20
+): Promise<any> {
   if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
     throw new Error('Unipile client not initialized.');
   }
 
+  // Handle both string query and options object for backward compatibility
+  const options: LinkedInSearchOptions = typeof queryOrOptions === 'string' 
+    ? { query: queryOrOptions, limit } 
+    : queryOrOptions;
+
   try {
     // Use Unipile's LinkedIn search API to find posts by keyword
-    // account_id must be a query parameter, not in the body
     const searchUrl = `${UNIPILE_DSN}/api/v1/linkedin/search?account_id=${encodeURIComponent(accountId)}`;
+    
+    // Build request body with optional parameters
+    const requestBody: Record<string, any> = {
+      api: 'classic',
+      category: 'posts',
+      keyword: options.query, // Use 'keyword' for Boolean search support
+      limit: options.limit || limit,
+    };
+    
+    // Add optional filters if provided
+    if (options.dateFilter) {
+      requestBody.date_filter = options.dateFilter;
+    }
+    if (options.sortType) {
+      requestBody.sort_type = options.sortType;
+    }
+    if (options.pageNumber && options.pageNumber > 1) {
+      requestBody.page_number = options.pageNumber;
+    }
     
     const response = await fetch(searchUrl, {
       method: 'POST',
@@ -342,12 +378,7 @@ export async function searchLinkedInPosts(accountId: string, query: string, limi
         'Accept': 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        api: 'classic',
-        category: 'posts',
-        query: query,
-        limit: limit,
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {

@@ -719,3 +719,24 @@ export const researchSchedules = pgTable("research_schedules", {
 export const insertResearchScheduleSchema = createInsertSchema(researchSchedules).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertResearchSchedule = z.infer<typeof insertResearchScheduleSchema>;
 export type ResearchSchedule = typeof researchSchedules.$inferSelect;
+
+// Automation logs - track all scraper and research runs
+export const automationLogs = pgTable("automation_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  linkedinAccountId: integer("linkedin_account_id").references(() => linkedinAccounts.id, { onDelete: "set null" }),
+  provider: text("provider").notNull(), // linkedin, quora, reddit, research, headlines, trends
+  taskType: text("task_type").notNull(), // search, scrape, deep_research, headlines, trends
+  status: text("status").notNull().default("running"), // running, completed, failed
+  query: text("query"), // The search query or topic used
+  parameters: jsonb("parameters"), // Additional parameters like filters, limits, etc.
+  itemsFound: integer("items_found").default(0),
+  durationMs: integer("duration_ms"),
+  error: text("error"),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertAutomationLogSchema = createInsertSchema(automationLogs).omit({ id: true, startedAt: true });
+export type InsertAutomationLog = z.infer<typeof insertAutomationLogSchema>;
+export type AutomationLog = typeof automationLogs.$inferSelect;
