@@ -32,6 +32,7 @@ import { runFullSync, getSyncStatus, syncConnections, syncFollowers } from "./li
 import { startEngagementAnalysis, getAnalysisProgress } from "./engagement-analysis";
 import { trackApiUsage, getUsageSummary, getHistoricalUsage, checkLimitBeforeAction } from "./usage-tracking";
 import { getAllLimits } from "./provider-limits";
+import { trackLLMGeneration } from "./posthog";
 import { 
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
@@ -2296,6 +2297,7 @@ export async function registerRoutes(
         });
       }
       
+      const analyzeStartTime = Date.now();
       const response = await openai.chat.completions.create({
         model: "gpt-4o-mini",
         messages: [
@@ -2322,6 +2324,20 @@ ${postTexts}`
         temperature: 0.3,
       });
       
+      trackLLMGeneration({
+        distinctId: "system",
+        model: "gpt-4o-mini",
+        provider: "openai",
+        input: postTexts.slice(0, 500),
+        output: response.choices[0]?.message?.content?.slice(0, 500),
+        inputTokens: response.usage?.prompt_tokens,
+        outputTokens: response.usage?.completion_tokens,
+        totalTokens: response.usage?.total_tokens,
+        latencyMs: Date.now() - analyzeStartTime,
+        success: true,
+        metadata: { feature: "analyze_posts", personName },
+      });
+
       const result = JSON.parse(response.choices[0]?.message?.content || "{}");
       res.json(result);
     } catch (error: any) {
@@ -2359,6 +2375,8 @@ ${postTexts}`
         apiKey: openaiApiKey,
       });
       
+      const contentKitStartTime = Date.now();
+      const contentKitInput = postText.substring(0, 1500);
       const response = await openai.chat.completions.create({
         model: "gpt-4o-mini",
         messages: [
@@ -2382,7 +2400,7 @@ Make the content kit actionable and ready to use. Be specific, not generic.`
             role: "user",
             content: `Generate a content kit based on this ${platform || 'LinkedIn'} post${authorName ? ` by ${authorName}` : ''}:
 
-"${postText.substring(0, 1500)}"
+"${contentKitInput}"
 
 ${topicContext ? `Topic context: ${topicContext}` : ''}
 ${userTopics.length > 0 ? `User's expertise areas: ${userTopics.join(', ')}` : ''}
@@ -2394,6 +2412,20 @@ Create a content kit that helps the user write their own post inspired by or res
         temperature: 0.7,
       });
       
+      trackLLMGeneration({
+        distinctId: String(userId || "anonymous"),
+        model: "gpt-4o-mini",
+        provider: "openai",
+        input: contentKitInput.slice(0, 500),
+        output: response.choices[0]?.message?.content?.slice(0, 500),
+        inputTokens: response.usage?.prompt_tokens,
+        outputTokens: response.usage?.completion_tokens,
+        totalTokens: response.usage?.total_tokens,
+        latencyMs: Date.now() - contentKitStartTime,
+        success: true,
+        metadata: { feature: "content_kit", platform },
+      });
+
       const result = JSON.parse(response.choices[0]?.message?.content || "{}");
       res.json({
         ...result,

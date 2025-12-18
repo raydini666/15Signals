@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { db } from "./db";
 import { trendingContent, sidekickTopics } from "@shared/schema";
 import { eq, desc, and, sql, inArray } from "drizzle-orm";
+import { trackLLMGeneration } from "./posthog";
 
 let openaiClient: OpenAI | null = null;
 
@@ -237,6 +238,8 @@ export async function clusterTopicsWithAI(
       topics: item.topics.join(", "),
     }));
 
+    const startTime = Date.now();
+    const inputContent = JSON.stringify(itemSummaries);
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [
@@ -246,10 +249,24 @@ export async function clusterTopicsWithAI(
         },
         {
           role: "user",
-          content: JSON.stringify(itemSummaries),
+          content: inputContent,
         },
       ],
       response_format: { type: "json_object" },
+    });
+
+    trackLLMGeneration({
+      distinctId: "system",
+      model: "gpt-4o-mini",
+      provider: "openai",
+      input: inputContent.slice(0, 500),
+      output: response.choices[0].message.content?.slice(0, 500),
+      inputTokens: response.usage?.prompt_tokens,
+      outputTokens: response.usage?.completion_tokens,
+      totalTokens: response.usage?.total_tokens,
+      latencyMs: Date.now() - startTime,
+      success: true,
+      metadata: { feature: "topic_clustering" },
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
