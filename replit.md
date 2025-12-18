@@ -67,5 +67,6 @@ Preferred communication style: Simple, everyday language.
     - Requires `APIFY_API_TOKEN`.
 - **Tavily API**: For web search in trending content discovery. Requires `TAVILY_API_KEY`.
 - **Jina Reader API**: For LLM-ready web scraping of URLs. Requires `JINA_API_KEY` for higher rate limits.
+- **PostHog**: For analytics, user behavior tracking, and AI analysis. Requires `VITE_POSTHOG_KEY`. Dashboard at app.posthog.com.
 - **Google Fonts**: For Inter, Outfit, and JetBrains Mono fonts.
 - **Vite Plugins**: `cartographer`, `dev-banner`, `runtime-error-modal`, and custom meta images plugin for build process and Replit integration.
