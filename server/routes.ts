@@ -24,6 +24,7 @@ import {
   getProfileViewers,
   getPostReactions,
   sendConnectionInvitation,
+  postLinkedInComment,
   UNIPILE_DSN,
   UNIPILE_API_KEY
 } from "./unipile";
@@ -608,6 +609,43 @@ export async function registerRoutes(
       });
     } catch (error: any) {
       console.error('Send invitation error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Post a comment on a LinkedIn post
+  app.post("/api/linkedin/comment", async (req, res) => {
+    try {
+      const { userId, unipileAccountId, postSocialId, text, replyToCommentId, mentions } = req.body;
+      
+      if (!userId || !unipileAccountId || !postSocialId || !text) {
+        return res.status(400).json({ error: "userId, unipileAccountId, postSocialId, and text are required" });
+      }
+
+      if (text.length > 1250) {
+        return res.status(400).json({ error: "Comment text cannot exceed 1250 characters" });
+      }
+
+      // Verify account ownership
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      // Post the comment
+      const result = await postLinkedInComment(unipileAccountId, postSocialId, text, replyToCommentId, mentions);
+      
+      // Track API usage
+      await trackApiUsage(userAccounts[0].id, 'comment');
+
+      res.json({ 
+        success: true, 
+        message: "Comment posted successfully",
+        result 
+      });
+    } catch (error: any) {
+      console.error('Post comment error:', error);
       res.status(500).json({ error: error.message });
     }
   });

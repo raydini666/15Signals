@@ -37,9 +37,10 @@ interface FeedArticle {
 }
 
 interface FeedArticleCardProps {
-  article: FeedArticle;
+  article: FeedArticle & { social_id?: string };
   onSave?: (id: number) => void;
   onDraft?: (article: FeedArticle) => void;
+  onComment?: (article: FeedArticle & { social_id?: string }) => void;
   onClick?: (article: FeedArticle) => void;
 }
 
@@ -94,6 +95,7 @@ export default function FeedArticleCard({
   article, 
   onSave, 
   onDraft,
+  onComment,
   onClick 
 }: FeedArticleCardProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -165,6 +167,20 @@ export default function FeedArticleCard({
             >
               <Sparkles className="h-4 w-4" />
             </Button>
+            {article.source === 'linkedin' && article.social_id && onComment && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onComment(article);
+                }}
+                data-testid={`button-comment-${article.id}`}
+              >
+                <MessageSquare className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 

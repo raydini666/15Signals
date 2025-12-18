@@ -513,6 +513,51 @@ export async function getLinkedInPostComments(accountId: string, postId: string,
   }
 }
 
+export async function postLinkedInComment(
+  accountId: string, 
+  postSocialId: string, 
+  text: string,
+  replyToCommentId?: string,
+  mentions?: Array<{ name: string; profile_id: string }>
+): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile not configured.');
+  }
+
+  try {
+    const body: any = {
+      account_id: accountId,
+      text: text,
+    };
+    
+    if (replyToCommentId) {
+      body.comment_id = replyToCommentId;
+    }
+    
+    if (mentions && mentions.length > 0) {
+      body.mentions = mentions;
+    }
+
+    const response = await fetch(`https://${UNIPILE_DSN}/api/v1/posts/${encodeURIComponent(postSocialId)}/comments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-KEY': UNIPILE_API_KEY,
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Unipile API error: ${response.status} - ${errorText}`);
+    }
+
+    return await response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to post comment: ${error.message}`);
+  }
+}
+
 export async function getLinkedInCompanyProfile(accountId: string, identifier: string): Promise<any> {
   if (!unipileClient) {
     throw new Error('Unipile client not initialized.');

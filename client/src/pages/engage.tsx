@@ -16,6 +16,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import FeedSidebar from "@/components/FeedSidebar";
 import FeedArticleCard from "@/components/FeedArticleCard";
 import DraftComposerModal from "@/components/DraftComposerModal";
+import { CommentDialog } from "@/components/CommentDialog";
 
 const DEMO_USER_ID = 1;
 
@@ -175,7 +176,13 @@ function ContentKitModal({ isOpen, onClose, contentKit, isLoading, postText }: C
   );
 }
 
-function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit?: (post: DiscoveredPost) => void }) {
+interface PostCardProps {
+  post: DiscoveredPost;
+  onGenerateKit?: (post: DiscoveredPost) => void;
+  onComment?: (post: DiscoveredPost) => void;
+}
+
+function PostCard({ post, onGenerateKit, onComment }: PostCardProps) {
   const authorName = post.author?.name || 'Unknown';
   const headline = post.author?.headline || '';
   const text = post.text || '';
@@ -267,6 +274,7 @@ function PostCard({ post, onGenerateKit }: { post: DiscoveredPost; onGenerateKit
             size="sm" 
             variant="ghost" 
             className="h-8 px-3 text-muted-foreground hover:text-foreground"
+            onClick={() => onComment?.(post)}
             data-testid={`button-draft-reply-${post.id}`}
           >
             Reply
@@ -822,6 +830,10 @@ export default function EngagePage() {
   const [activeFeedView, setActiveFeedView] = useState("all");
   const [draftModalOpen, setDraftModalOpen] = useState(false);
   const [selectedArticle, setSelectedArticle] = useState<any>(null);
+  
+  // Comment dialog state
+  const [commentDialogOpen, setCommentDialogOpen] = useState(false);
+  const [commentPost, setCommentPost] = useState<any>(null);
 
   const contentKitMutation = useMutation({
     mutationFn: (params: { postText: string; platform: string; authorName?: string; topicContext?: string }) =>
@@ -1054,6 +1066,11 @@ export default function EngagePage() {
     } else {
       refetchFeed();
     }
+  };
+
+  const handleOpenComment = (article: any) => {
+    setCommentPost(article);
+    setCommentDialogOpen(true);
   };
 
   if (!connectedAccount && !loadingDiscovery) {
@@ -1493,12 +1510,14 @@ export default function EngagePage() {
                             topics: item.topics,
                             isSaved: item.isSaved,
                             isRead: item.isRead,
+                            social_id: (item as any).social_id,
                           }}
                           onSave={(id) => saveTrendingMutation.mutate(id)}
                           onDraft={(article) => {
                             setSelectedArticle(article);
                             setDraftModalOpen(true);
                           }}
+                          onComment={(article) => handleOpenComment(article)}
                           onClick={(article) => {
                             if (article.sourceUrl) {
                               window.open(article.sourceUrl, '_blank');
@@ -1529,6 +1548,17 @@ export default function EngagePage() {
           setSelectedArticle(null);
         }}
         article={selectedArticle}
+        userId={DEMO_USER_ID}
+      />
+
+      <CommentDialog
+        isOpen={commentDialogOpen}
+        onClose={() => {
+          setCommentDialogOpen(false);
+          setCommentPost(null);
+        }}
+        post={commentPost}
+        unipileAccountId={connectedAccount?.unipileAccountId || ''}
         userId={DEMO_USER_ID}
       />
     </Layout>
