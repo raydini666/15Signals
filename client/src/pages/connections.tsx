@@ -52,6 +52,11 @@ const DEFAULT_ICP_KEYWORDS = {
 
 type ConnectionLike = LinkedInConnection | CachedConnection | CachedFollower;
 
+function getEnrichmentKey(item: ConnectionLike): string {
+  const anyItem = item as any;
+  return anyItem.memberUrn || anyItem.publicIdentifier || anyItem.provider_id || anyItem.memberId || String(anyItem.id) || '';
+}
+
 function getConnectionHeadline(item: ConnectionLike): string {
   return (item.headline || '').toLowerCase();
 }
@@ -136,9 +141,10 @@ interface PersonCardProps {
   showIcpScore?: boolean;
   unipileAccountId?: string;
   enrichmentResults?: Map<string, EnrichmentResult>;
+  onRefreshTimeline?: () => void;
 }
 
-function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAccountId, enrichmentResults }: PersonCardProps) {
+function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAccountId, enrichmentResults, onRefreshTimeline }: PersonCardProps) {
   const [showPosts, setShowPosts] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [showEnriched, setShowEnriched] = useState(false);
@@ -152,8 +158,8 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
   const identifier = publicIdentifier || (person as any).provider_id || (person as any).memberId;
   const memberUrn = (person as any).memberUrn;
   
-  // Get enrichment data for this profile
-  const enrichmentKey = memberUrn || publicIdentifier || identifier;
+  // Get enrichment data for this profile - use consistent key generation
+  const enrichmentKey = getEnrichmentKey(person);
   const enrichmentData = enrichmentResults?.get(enrichmentKey);
   const isEnriched = enrichmentData?.status === 'success' || enrichmentData?.status === 'already_enriched';
   
@@ -289,16 +295,10 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
               <div>
                 <p className="text-xs text-muted-foreground font-medium mb-3">Profile Data</p>
                 <div className="space-y-2 text-sm">
-                  {enrichmentData.data.firstName && (
+                  {(enrichmentData.data.first_name || enrichmentData.data.last_name) && (
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">First Name:</span>
-                      <span className="font-medium">{enrichmentData.data.firstName}</span>
-                    </div>
-                  )}
-                  {enrichmentData.data.lastName && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Last Name:</span>
-                      <span className="font-medium">{enrichmentData.data.lastName}</span>
+                      <span className="text-muted-foreground">Full Name:</span>
+                      <span className="font-medium">{enrichmentData.data.first_name} {enrichmentData.data.last_name}</span>
                     </div>
                   )}
                   {enrichmentData.data.headline && (
@@ -307,22 +307,22 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
                       <span className="font-medium text-right text-xs">{enrichmentData.data.headline}</span>
                     </div>
                   )}
-                  {enrichmentData.data.title && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Title:</span>
-                      <span className="font-medium">{enrichmentData.data.title}</span>
-                    </div>
-                  )}
-                  {enrichmentData.data.company && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Company:</span>
-                      <span className="font-medium">{enrichmentData.data.company}</span>
-                    </div>
-                  )}
                   {enrichmentData.data.location && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Location:</span>
                       <span className="font-medium">{enrichmentData.data.location}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.connections_count && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Connections:</span>
+                      <span className="font-medium">{enrichmentData.data.connections_count.toLocaleString()}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.follower_count && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Followers:</span>
+                      <span className="font-medium">{enrichmentData.data.follower_count.toLocaleString()}</span>
                     </div>
                   )}
                 </div>
@@ -330,7 +330,21 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
               
               {/* Right side - Engagement Timeline */}
               <div>
-                <p className="text-xs text-muted-foreground font-medium mb-3">Engagement Timeline</p>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs text-muted-foreground font-medium">Engagement Timeline</p>
+                  {(!enrichmentData.engagementTimeline || enrichmentData.engagementTimeline.length === 0) && onRefreshTimeline && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="h-6 text-xs gap-1"
+                      onClick={onRefreshTimeline}
+                      data-testid={`button-fetch-timeline-${idx}`}
+                    >
+                      <ArrowsClockwise className="h-3 w-3" />
+                      Fetch Timeline
+                    </Button>
+                  )}
+                </div>
                 {enrichmentData.engagementTimeline && enrichmentData.engagementTimeline.length > 0 ? (
                   <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                     {enrichmentData.engagementTimeline.map((item: EngagementTimelineItem, i: number) => (
@@ -1244,7 +1258,7 @@ export default function ConnectionsPage() {
                         if (data.success || data.alreadyEnriched) {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
                           const newResults = new Map(enrichmentResults);
-                          const id = connection.memberUrn || connection.publicIdentifier;
+                          const id = getEnrichmentKey(connection);
                           newResults.set(id, { 
                             memberUrn: id, 
                             status: data.alreadyEnriched ? 'already_enriched' : 'success', 
@@ -1258,6 +1272,41 @@ export default function ConnectionsPage() {
                       } catch (error) {
                         console.error('Failed to enrich profile:', error);
                         toast.error('Failed to enrich profile');
+                      }
+                    }}
+                    onRefreshTimeline={async (connection: any) => {
+                      try {
+                        toast.info('Fetching engagement timeline...');
+                        const response = await fetch('/api/enrichment/enrich', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            userId: DEMO_USER_ID,
+                            linkedinAccountId: connectedAccount?.id,
+                            publicIdentifier: connection.publicIdentifier,
+                            memberUrn: connection.memberUrn,
+                            targetName: `${connection.firstName || ''} ${connection.lastName || ''}`.trim(),
+                            force: true,
+                          }),
+                        });
+                        const data = await response.json();
+                        if (data.success) {
+                          toast.success('Engagement timeline fetched!');
+                          const newResults = new Map(enrichmentResults);
+                          const id = getEnrichmentKey(connection);
+                          newResults.set(id, { 
+                            memberUrn: id, 
+                            status: 'success', 
+                            data: data.data,
+                            engagementTimeline: data.engagementTimeline || []
+                          });
+                          setEnrichmentResults(newResults);
+                        } else {
+                          toast.error(data.error || 'Failed to fetch timeline');
+                        }
+                      } catch (error) {
+                        console.error('Failed to fetch timeline:', error);
+                        toast.error('Failed to fetch timeline');
                       }
                     }}
                     onAnalyzeEngagements={handleAnalyzeEngagements}
@@ -1278,6 +1327,41 @@ export default function ConnectionsPage() {
                         icpKeywords={icpKeywords}
                         unipileAccountId={connectedAccount?.unipileAccountId}
                         enrichmentResults={enrichmentResults}
+                        onRefreshTimeline={async () => {
+                          try {
+                            toast.info('Fetching engagement timeline...');
+                            const response = await fetch('/api/enrichment/enrich', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                userId: DEMO_USER_ID,
+                                linkedinAccountId: connectedAccount?.id,
+                                publicIdentifier: (conn as any).publicIdentifier,
+                                memberUrn: (conn as any).memberUrn,
+                                targetName: `${(conn as any).firstName || ''} ${(conn as any).lastName || ''}`.trim(),
+                                force: true,
+                              }),
+                            });
+                            const data = await response.json();
+                            if (data.success) {
+                              toast.success('Engagement timeline fetched!');
+                              const newResults = new Map(enrichmentResults);
+                              const id = getEnrichmentKey(conn);
+                              newResults.set(id, { 
+                                memberUrn: id, 
+                                status: 'success', 
+                                data: data.data,
+                                engagementTimeline: data.engagementTimeline || []
+                              });
+                              setEnrichmentResults(newResults);
+                            } else {
+                              toast.error(data.error || 'Failed to fetch timeline');
+                            }
+                          } catch (error) {
+                            console.error('Failed to fetch timeline:', error);
+                            toast.error('Failed to fetch timeline');
+                          }
+                        }}
                       />
                     ))}
                   </div>
@@ -1343,7 +1427,7 @@ export default function ConnectionsPage() {
                         if (data.success || data.alreadyEnriched) {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
                           const newResults = new Map(enrichmentResults);
-                          const id = follower.memberUrn || follower.publicIdentifier;
+                          const id = getEnrichmentKey(follower);
                           newResults.set(id, { 
                             memberUrn: id, 
                             status: data.alreadyEnriched ? 'already_enriched' : 'success', 
@@ -1357,6 +1441,41 @@ export default function ConnectionsPage() {
                       } catch (error) {
                         console.error('Failed to enrich profile:', error);
                         toast.error('Failed to enrich profile');
+                      }
+                    }}
+                    onRefreshTimeline={async (follower: any) => {
+                      try {
+                        toast.info('Fetching engagement timeline...');
+                        const response = await fetch('/api/enrichment/enrich', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            userId: DEMO_USER_ID,
+                            linkedinAccountId: connectedAccount?.id,
+                            publicIdentifier: follower.publicIdentifier,
+                            memberUrn: follower.memberUrn,
+                            targetName: follower.name || '',
+                            force: true,
+                          }),
+                        });
+                        const data = await response.json();
+                        if (data.success) {
+                          toast.success('Engagement timeline fetched!');
+                          const newResults = new Map(enrichmentResults);
+                          const id = getEnrichmentKey(follower);
+                          newResults.set(id, { 
+                            memberUrn: id, 
+                            status: 'success', 
+                            data: data.data,
+                            engagementTimeline: data.engagementTimeline || []
+                          });
+                          setEnrichmentResults(newResults);
+                        } else {
+                          toast.error(data.error || 'Failed to fetch timeline');
+                        }
+                      } catch (error) {
+                        console.error('Failed to fetch timeline:', error);
+                        toast.error('Failed to fetch timeline');
                       }
                     }}
                     onAnalyzeEngagements={handleAnalyzeEngagements}
@@ -1377,6 +1496,41 @@ export default function ConnectionsPage() {
                         icpKeywords={icpKeywords}
                         unipileAccountId={connectedAccount?.unipileAccountId}
                         enrichmentResults={enrichmentResults}
+                        onRefreshTimeline={async () => {
+                          try {
+                            toast.info('Fetching engagement timeline...');
+                            const response = await fetch('/api/enrichment/enrich', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                userId: DEMO_USER_ID,
+                                linkedinAccountId: connectedAccount?.id,
+                                publicIdentifier: (follower as any).publicIdentifier,
+                                memberUrn: (follower as any).memberUrn,
+                                targetName: (follower as any).name || '',
+                                force: true,
+                              }),
+                            });
+                            const data = await response.json();
+                            if (data.success) {
+                              toast.success('Engagement timeline fetched!');
+                              const newResults = new Map(enrichmentResults);
+                              const id = getEnrichmentKey(follower);
+                              newResults.set(id, { 
+                                memberUrn: id, 
+                                status: 'success', 
+                                data: data.data,
+                                engagementTimeline: data.engagementTimeline || []
+                              });
+                              setEnrichmentResults(newResults);
+                            } else {
+                              toast.error(data.error || 'Failed to fetch timeline');
+                            }
+                          } catch (error) {
+                            console.error('Failed to fetch timeline:', error);
+                            toast.error('Failed to fetch timeline');
+                          }
+                        }}
                       />
                     ))}
                   </div>

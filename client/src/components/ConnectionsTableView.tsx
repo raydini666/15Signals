@@ -29,10 +29,20 @@ interface Connection {
   connectedAt?: string;
 }
 
+interface EngagementTimelineItem {
+  reactionType?: string;
+  postAuthor?: string;
+  postAuthorUrl?: string;
+  postContent?: string;
+  postUrl?: string;
+  date?: string;
+}
+
 export interface EnrichmentResult {
   memberUrn: string;
   status: 'pending' | 'loading' | 'success' | 'error' | 'already_enriched';
   data?: any;
+  engagementTimeline?: EngagementTimelineItem[];
   error?: string;
 }
 
@@ -40,6 +50,7 @@ interface ConnectionsTableViewProps {
   connections: Connection[];
   onUpdateStage?: (connectionId: number | string, stage: FunnelStage) => void;
   onEnrich?: (connection: Connection) => void;
+  onRefreshTimeline?: (connection: Connection) => void;
   onAnalyzeEngagements?: (connection: Connection) => void;
   onInviteToConnect?: (connection: Connection) => void;
   isLoading?: boolean;
@@ -67,66 +78,116 @@ function getConnectionId(connection: Connection): string {
   return connection.memberUrn || connection.publicIdentifier || String(connection.id) || '';
 }
 
-function EnrichedDataPanel({ data }: { data: any }) {
+function EnrichedDataPanel({ data, engagementTimeline, onRefreshTimeline }: { data: any; engagementTimeline?: EngagementTimelineItem[]; onRefreshTimeline?: () => void }) {
   if (!data) return null;
+  
+  const getReactionEmoji = (type?: string) => {
+    switch (type) {
+      case 'like': return '👍';
+      case 'celebrate': return '🎉';
+      case 'support': return '💪';
+      case 'love': return '❤️';
+      case 'insightful': return '💡';
+      case 'funny': return '😄';
+      default: return '👍';
+    }
+  };
   
   return (
     <div className="bg-muted/50 rounded-lg p-4 space-y-3 text-sm">
-      <div className="grid grid-cols-2 gap-4">
-        {data.first_name && data.last_name && (
-          <div>
-            <span className="text-muted-foreground">Full Name:</span>
-            <p className="font-medium">{data.first_name} {data.last_name}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Left side - Profile Data */}
+        <div className="space-y-3">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Profile Data</p>
+          <div className="grid grid-cols-2 gap-4">
+            {data.first_name && data.last_name && (
+              <div>
+                <span className="text-muted-foreground">Full Name:</span>
+                <p className="font-medium">{data.first_name} {data.last_name}</p>
+              </div>
+            )}
+            {data.location && (
+              <div>
+                <span className="text-muted-foreground">Location:</span>
+                <p className="font-medium">{data.location}</p>
+              </div>
+            )}
+            {data.connections_count && (
+              <div>
+                <span className="text-muted-foreground">Connections:</span>
+                <p className="font-medium">{data.connections_count.toLocaleString()}</p>
+              </div>
+            )}
+            {data.follower_count && (
+              <div>
+                <span className="text-muted-foreground">Followers:</span>
+                <p className="font-medium">{data.follower_count.toLocaleString()}</p>
+              </div>
+            )}
           </div>
-        )}
-        {data.headline && (
-          <div className="col-span-2">
-            <span className="text-muted-foreground">Headline:</span>
-            <p className="font-medium">{data.headline}</p>
-          </div>
-        )}
-        {data.location && (
-          <div>
-            <span className="text-muted-foreground">Location:</span>
-            <p className="font-medium">{data.location}</p>
-          </div>
-        )}
-        {data.industry && (
-          <div>
-            <span className="text-muted-foreground">Industry:</span>
-            <p className="font-medium">{data.industry}</p>
-          </div>
-        )}
-        {data.connections_count && (
-          <div>
-            <span className="text-muted-foreground">Connections:</span>
-            <p className="font-medium">{data.connections_count.toLocaleString()}</p>
-          </div>
-        )}
-        {data.follower_count && (
-          <div>
-            <span className="text-muted-foreground">Followers:</span>
-            <p className="font-medium">{data.follower_count.toLocaleString()}</p>
-          </div>
-        )}
-      </div>
-      {data.summary && (
-        <div>
-          <span className="text-muted-foreground">About:</span>
-          <p className="mt-1 text-foreground">{data.summary}</p>
-        </div>
-      )}
-      {data.current_positions && data.current_positions.length > 0 && (
-        <div>
-          <span className="text-muted-foreground">Current Position:</span>
-          {data.current_positions.slice(0, 2).map((pos: any, idx: number) => (
-            <div key={idx} className="mt-1">
-              <p className="font-medium">{pos.title}</p>
-              <p className="text-muted-foreground">{pos.company_name}</p>
+          {data.headline && (
+            <div>
+              <span className="text-muted-foreground">Headline:</span>
+              <p className="font-medium">{data.headline}</p>
             </div>
-          ))}
+          )}
+          {data.summary && (
+            <div>
+              <span className="text-muted-foreground">About:</span>
+              <p className="mt-1 text-foreground line-clamp-3">{data.summary}</p>
+            </div>
+          )}
         </div>
-      )}
+        
+        {/* Right side - Engagement Timeline */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Engagement Timeline</p>
+            {(!engagementTimeline || engagementTimeline.length === 0) && onRefreshTimeline && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-6 text-xs gap-1"
+                onClick={onRefreshTimeline}
+                data-testid="button-refresh-timeline"
+              >
+                <Sparkle className="h-3 w-3" />
+                Fetch Timeline
+              </Button>
+            )}
+          </div>
+          {engagementTimeline && engagementTimeline.length > 0 ? (
+            <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+              {engagementTimeline.map((item, i) => (
+                <div key={i} className="bg-background/50 border rounded p-2 text-xs">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-lg">{getReactionEmoji(item.reactionType)}</span>
+                    <span className="font-medium truncate flex-1">{item.postAuthor || 'Unknown'}</span>
+                    <span className="text-muted-foreground text-[10px]">
+                      {item.date ? new Date(item.date).toLocaleDateString() : ''}
+                    </span>
+                  </div>
+                  {item.postContent && (
+                    <p className="text-muted-foreground line-clamp-2">{item.postContent}</p>
+                  )}
+                  {item.postUrl && (
+                    <a 
+                      href={item.postUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline text-[10px]"
+                    >
+                      View post →
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground italic">No engagement data available</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -135,6 +196,7 @@ export function ConnectionsTableView({
   connections, 
   onUpdateStage, 
   onEnrich,
+  onRefreshTimeline,
   onAnalyzeEngagements,
   onInviteToConnect,
   isLoading,
@@ -418,7 +480,11 @@ export function ConnectionsTableView({
                     {hasEnrichedData && isExpanded && (
                         <TableRow className="bg-muted/30">
                           <TableCell colSpan={selectionMode ? 7 : 6} className="p-4">
-                            <EnrichedDataPanel data={enrichResult?.data} />
+                            <EnrichedDataPanel 
+                              data={enrichResult?.data} 
+                              engagementTimeline={enrichResult?.engagementTimeline}
+                              onRefreshTimeline={() => onRefreshTimeline?.(connection)}
+                            />
                           </TableCell>
                         </TableRow>
                     )}

@@ -976,7 +976,7 @@ export async function registerRoutes(
   // Enrich a profile using Unipile
   app.post("/api/enrichment/enrich", async (req, res) => {
     try {
-      const { userId, linkedinAccountId, publicIdentifier, memberUrn, targetName } = req.body;
+      const { userId, linkedinAccountId, publicIdentifier, memberUrn, targetName, force } = req.body;
       
       if (!userId || !linkedinAccountId || (!publicIdentifier && !memberUrn)) {
         return res.status(400).json({ error: "Missing required fields" });
@@ -990,7 +990,7 @@ export async function registerRoutes(
         return res.status(403).json({ error: "LinkedIn account does not belong to this user" });
       }
 
-      // Check monthly limit
+      // Check monthly limit (only for new enrichments, not re-enriching for timeline)
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       
@@ -1003,13 +1003,6 @@ export async function registerRoutes(
       `);
       
       const usedCount = parseInt(usageResult.rows[0]?.count as string || '0');
-      if (usedCount >= 500) {
-        return res.status(429).json({ 
-          error: "Monthly enrichment limit reached (500/month)",
-          used: usedCount,
-          limit: 500
-        });
-      }
       
       if (!account?.unipileAccountId) {
         return res.status(400).json({ error: "LinkedIn account not connected to Unipile" });
@@ -1024,12 +1017,26 @@ export async function registerRoutes(
         AND status = 'completed'
       `);
       
-      if (existingResult.rows.length > 0) {
-        const existing = existingResult.rows[0];
+      // If already enriched and not forcing re-enrichment, check if timeline exists
+      if (existingResult.rows.length > 0 && !force) {
+        const existing = existingResult.rows[0] as any;
+        const existingTimeline = existing.engagement_timeline ? JSON.parse(existing.engagement_timeline as string) : [];
+        
         return res.json({
           alreadyEnriched: true,
           data: existing.enriched_data ? JSON.parse(existing.enriched_data as string) : null,
+          engagementTimeline: existingTimeline,
           enrichedAt: existing.enriched_at,
+          hasTimeline: existingTimeline.length > 0,
+        });
+      }
+      
+      // Check quota for new enrichments (not re-enriching)
+      if (!existingResult.rows.length && usedCount >= 500) {
+        return res.status(429).json({ 
+          error: "Monthly enrichment limit reached (500/month)",
+          used: usedCount,
+          limit: 500
         });
       }
 
