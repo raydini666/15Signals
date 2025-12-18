@@ -41,6 +41,7 @@ interface ConnectionsTableViewProps {
   onUpdateStage?: (connectionId: number | string, stage: FunnelStage) => void;
   onEnrich?: (connection: Connection) => void;
   onAnalyzeEngagements?: (connection: Connection) => void;
+  onInviteToConnect?: (connection: Connection) => void;
   isLoading?: boolean;
   selectionMode?: boolean;
   selectedIds?: Set<string>;
@@ -135,6 +136,7 @@ export function ConnectionsTableView({
   onUpdateStage, 
   onEnrich,
   onAnalyzeEngagements,
+  onInviteToConnect,
   isLoading,
   selectionMode = false,
   selectedIds = new Set(),
@@ -398,6 +400,9 @@ export function ConnectionsTableView({
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onAnalyzeEngagements?.(connection)}>
                               Analyze Engagements
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onInviteToConnect?.(connection)}>
+                              Invite to Connect
                             </DropdownMenuItem>
                             {hasEnrichedData && (
                               <DropdownMenuItem onClick={() => toggleRowExpanded(connectionId)}>

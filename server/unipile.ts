@@ -585,3 +585,43 @@ export async function getPostReactions(accountId: string, postId: string): Promi
     throw new Error(`Failed to fetch post reactions: ${error.message}`);
   }
 }
+
+export async function sendConnectionInvitation(
+  accountId: string, 
+  providerId: string, 
+  message?: string
+): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    const body: any = {
+      provider_id: providerId,
+      account_id: accountId,
+    };
+    
+    if (message) {
+      body.message = message;
+    }
+
+    const response = await fetch(`${UNIPILE_DSN}/api/v1/users/invite`, {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      throw new Error(`Invitation API error: ${response.status} - ${errorData}`);
+    }
+
+    return response.json();
+  } catch (error: any) {
+    throw new Error(`Failed to send invitation: ${error.message}`);
+  }
+}

@@ -435,6 +435,10 @@ export default function ConnectionsPage() {
   const [engagementAnalysis, setEngagementAnalysis] = useState<any>(null);
   const [analyzingEngagement, setAnalyzingEngagement] = useState(false);
   const [currentAnalysisConnection, setCurrentAnalysisConnection] = useState<any>(null);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteMessage, setInviteMessage] = useState('');
+  const [inviteTarget, setInviteTarget] = useState<any>(null);
+  const [sendingInvite, setSendingInvite] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: linkedinAccounts = [] } = useQuery({
@@ -690,6 +694,43 @@ export default function ConnectionsPage() {
       setEngagementDialogOpen(false);
     } finally {
       setAnalyzingEngagement(false);
+    }
+  };
+
+  const handleOpenInviteDialog = (person: any) => {
+    setInviteTarget(person);
+    setInviteMessage('');
+    setInviteDialogOpen(true);
+  };
+
+  const handleSendInvite = async () => {
+    if (!connectedAccount || !inviteTarget?.publicIdentifier) return;
+    
+    setSendingInvite(true);
+    try {
+      const response = await fetch('/api/linkedin/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: DEMO_USER_ID,
+          unipileAccountId: connectedAccount.unipileAccountId,
+          publicIdentifier: inviteTarget.publicIdentifier,
+          message: inviteMessage || undefined,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        toast.success('Connection invitation sent!');
+        setInviteDialogOpen(false);
+      } else {
+        toast.error(data.error || 'Failed to send invitation');
+      }
+    } catch (error: any) {
+      console.error('Send invite error:', error);
+      toast.error('Failed to send invitation');
+    } finally {
+      setSendingInvite(false);
     }
   };
 
@@ -1057,6 +1098,7 @@ export default function ConnectionsPage() {
                       }
                     }}
                     onAnalyzeEngagements={handleAnalyzeEngagements}
+                    onInviteToConnect={handleOpenInviteDialog}
                     isLoading={connectionsLoading}
                     selectionMode={selectionMode}
                     selectedIds={selectedIds}
@@ -1149,6 +1191,7 @@ export default function ConnectionsPage() {
                       }
                     }}
                     onAnalyzeEngagements={handleAnalyzeEngagements}
+                    onInviteToConnect={handleOpenInviteDialog}
                     isLoading={followersLoading}
                     selectionMode={selectionMode}
                     selectedIds={selectedIds}
@@ -1408,6 +1451,81 @@ export default function ConnectionsPage() {
               </div>
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-primary" />
+              Invite to Connect
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {inviteTarget && (
+              <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                {inviteTarget.profilePictureUrl ? (
+                  <img 
+                    src={inviteTarget.profilePictureUrl} 
+                    alt="" 
+                    className="w-10 h-10 rounded-full"
+                  />
+                ) : (
+                  <UserCircle className="w-10 h-10 text-muted-foreground" />
+                )}
+                <div>
+                  <p className="font-medium">
+                    {inviteTarget.firstName} {inviteTarget.lastName || inviteTarget.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground truncate max-w-[250px]">
+                    {inviteTarget.headline}
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Add a note (optional)</label>
+              <textarea
+                value={inviteMessage}
+                onChange={(e) => setInviteMessage(e.target.value)}
+                placeholder="Hi! I'd like to connect with you on LinkedIn."
+                className="w-full min-h-[100px] p-3 border rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                maxLength={300}
+              />
+              <p className="text-xs text-muted-foreground text-right">
+                {inviteMessage.length}/300 characters
+              </p>
+            </div>
+            
+            <div className="flex gap-3 justify-end">
+              <Button 
+                variant="outline" 
+                onClick={() => setInviteDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSendInvite}
+                disabled={sendingInvite}
+                className="gap-2"
+              >
+                {sendingInvite ? (
+                  <>
+                    <Spinner className="h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-4 w-4" />
+                    Send Invitation
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </Layout>

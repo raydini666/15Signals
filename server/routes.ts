@@ -23,6 +23,7 @@ import {
   getLinkedInCompanyProfile,
   getProfileViewers,
   getPostReactions,
+  sendConnectionInvitation,
   UNIPILE_DSN,
   UNIPILE_API_KEY
 } from "./unipile";
@@ -568,6 +569,45 @@ export async function registerRoutes(
       const invitations = await getLinkedInPendingInvitations(unipileAccountId);
       res.json(invitations);
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Send connection invitation
+  app.post("/api/linkedin/invite", async (req, res) => {
+    try {
+      const { userId, unipileAccountId, publicIdentifier, message } = req.body;
+      
+      if (!userId || !unipileAccountId || !publicIdentifier) {
+        return res.status(400).json({ error: "userId, unipileAccountId, and publicIdentifier are required" });
+      }
+
+      // Verify account ownership
+      const userAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      const accountBelongsToUser = userAccounts.some(a => a.unipileAccountId === unipileAccountId);
+      if (!accountBelongsToUser) {
+        return res.status(403).json({ error: "Account does not belong to this user" });
+      }
+
+      // Step 1: Get the provider_id from the public identifier
+      const profile = await getLinkedinProfile(unipileAccountId, publicIdentifier);
+      if (!profile || !profile.provider_id) {
+        return res.status(404).json({ error: "Could not find profile or provider ID" });
+      }
+
+      // Step 2: Send the invitation
+      const result = await sendConnectionInvitation(unipileAccountId, profile.provider_id, message);
+      
+      // Track API usage
+      await trackApiUsage(userAccounts[0].id, 'invite');
+
+      res.json({ 
+        success: true, 
+        message: "Connection invitation sent",
+        result 
+      });
+    } catch (error: any) {
+      console.error('Send invitation error:', error);
       res.status(500).json({ error: error.message });
     }
   });
