@@ -2336,5 +2336,120 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // ============ Deep Research Agent Routes ============
+
+  // Run deep research on user's topics
+  app.post("/api/research/run/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { topics } = req.body;
+      
+      const { runDeepResearch, getUserTopics } = await import("./deep-research-agent");
+      
+      const topicsToResearch = topics && topics.length > 0 
+        ? topics 
+        : await getUserTopics(userId);
+      
+      if (topicsToResearch.length === 0) {
+        return res.status(400).json({ error: "No topics configured. Add topics in your Sidekick settings." });
+      }
+      
+      const result = await runDeepResearch(userId, topicsToResearch);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Research error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get recent research briefings
+  app.get("/api/research/briefings/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const limit = Number(req.query.limit) || 10;
+      
+      const { getRecentBriefings } = await import("./deep-research-agent");
+      const briefings = await getRecentBriefings(userId, limit);
+      
+      res.json(briefings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get daily inspiration items
+  app.get("/api/research/inspiration/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      
+      const { getDailyInspiration } = await import("./deep-research-agent");
+      const inspiration = await getDailyInspiration(userId);
+      
+      res.json(inspiration);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Mark inspiration as read
+  app.post("/api/research/inspiration/:id/read", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      
+      const { markInspirationRead } = await import("./deep-research-agent");
+      await markInspirationRead(id);
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Save inspiration
+  app.post("/api/research/inspiration/:id/save", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      
+      const { saveInspiration } = await import("./deep-research-agent");
+      await saveInspiration(id);
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Track topic engagement
+  app.post("/api/research/track-topic", async (req, res) => {
+    try {
+      const { userId, topic, source } = req.body;
+      
+      if (!userId || !topic) {
+        return res.status(400).json({ error: "userId and topic are required" });
+      }
+      
+      const { trackTopicEngagement } = await import("./deep-research-agent");
+      await trackTopicEngagement(Number(userId), topic, source || "click");
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get user's topics (from Sidekick or engagement history)
+  app.get("/api/research/topics/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      
+      const { getUserTopics } = await import("./deep-research-agent");
+      const topics = await getUserTopics(userId);
+      
+      res.json(topics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

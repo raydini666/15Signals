@@ -589,35 +589,6 @@ export default function ConnectionsPage() {
           </div>
         </div>
 
-        {/* Sync status banner */}
-        {connectedAccount && syncStatus && (
-          <Card className="border-blue-200 bg-blue-50/50">
-            <CardContent className="py-4">
-              <div className="flex items-center justify-between flex-wrap gap-4">
-                <div className="flex items-center gap-3">
-                  <Database className="h-5 w-5 text-blue-600" />
-                  <div>
-                    <p className="text-sm font-medium">
-                      {syncStatus.hasSyncedBefore ? 'Data cached locally' : 'No cached data yet'}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {syncStatus.hasSyncedBefore 
-                        ? `${syncStatus.connectionsCount} connections, ${syncStatus.followersCount} followers • Last sync: ${formatTimeAgo(syncStatus.lastSyncCompletedAt || undefined)}`
-                        : 'Click "Sync Network" to download your connections and followers for faster loading'}
-                    </p>
-                  </div>
-                </div>
-                {syncMutation.isSuccess && (
-                  <Badge variant="default" className="bg-green-500">
-                    <Check className="h-3 w-3 mr-1" />
-                    Synced
-                  </Badge>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         {/* Initial sync prompt */}
         {needsInitialSync && (
           <Card className="border-primary/30 bg-primary/5">
