@@ -1134,10 +1134,11 @@ export const intelligenceApi = {
 export interface ResearchBriefing {
   id: number;
   userId: number;
-  topic: string;
+  topic?: string;
+  title?: string;
   summary: string;
-  keyInsights: string[];
-  sources: Array<{ title: string; url: string; snippet: string }>;
+  keyInsights: Array<{ insight: string; actionable: boolean; importance: string } | string>;
+  sources: Array<{ title: string; url: string; snippet: string; source?: string }>;
   contentIdeas: string[];
   createdAt: string;
 }

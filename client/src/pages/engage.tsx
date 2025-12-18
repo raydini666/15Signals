@@ -648,7 +648,7 @@ function ResearchBriefingCard({ briefing }: { briefing: ResearchBriefing }) {
             {formatTimeAgo(briefing.createdAt)}
           </span>
         </div>
-        <h3 className="text-lg font-semibold mt-2">{briefing.topic}</h3>
+        <h3 className="text-lg font-semibold mt-2">{briefing.title || briefing.topic}</h3>
       </CardHeader>
       
       <CardContent className="space-y-4">
@@ -663,12 +663,19 @@ function ResearchBriefingCard({ briefing }: { briefing: ResearchBriefing }) {
               Key Insights
             </h4>
             <ul className="space-y-1.5">
-              {briefing.keyInsights.slice(0, expanded ? undefined : 3).map((insight, i) => (
-                <li key={i} className="text-sm text-muted-foreground flex gap-2">
-                  <span className="text-primary">•</span>
-                  {insight}
-                </li>
-              ))}
+              {briefing.keyInsights.slice(0, expanded ? undefined : 3).map((insightItem, i) => {
+                const insightText = typeof insightItem === 'string' ? insightItem : insightItem.insight;
+                const importance = typeof insightItem === 'object' ? insightItem.importance : null;
+                return (
+                  <li key={i} className="text-sm text-muted-foreground flex gap-2">
+                    <span className={importance === 'high' ? 'text-yellow-500' : 'text-primary'}>•</span>
+                    {insightText}
+                    {importance === 'high' && (
+                      <Badge variant="outline" className="text-[10px] h-4 ml-1">High</Badge>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {briefing.keyInsights.length > 3 && !expanded && (
               <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpanded(true)}>
