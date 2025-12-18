@@ -1,24 +1,21 @@
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { api, engagementApi, EngagementPattern, AnalysisProgress } from "@/lib/api";
+import { api, engagementApi, EngagementPattern } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
-  MagnifyingGlass,
   Spinner,
   Warning,
-  Lightning,
   Users,
-  ChartLineUp,
   Target,
   CaretDown,
   CaretUp,
   ChatCircle,
-  Tag
+  Tag,
+  Lightning
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -141,9 +138,6 @@ function EngagementPatternCard({ pattern, linkedinAccountId }: { pattern: Engage
 }
 
 export default function EngagementAnalysisPage() {
-  const queryClient = useQueryClient();
-  const [pollingEnabled, setPollingEnabled] = useState(false);
-
   const { data: accounts = [] } = useQuery({
     queryKey: ['linkedin-accounts', DEMO_USER_ID],
     queryFn: () => api.linkedin.getAccounts(DEMO_USER_ID),
@@ -151,49 +145,11 @@ export default function EngagementAnalysisPage() {
 
   const connectedAccount = accounts.find(a => a.status === 'OK');
 
-  const { data: patterns = [], isLoading: loadingPatterns, refetch: refetchPatterns } = useQuery({
+  const { data: patterns = [], isLoading: loadingPatterns } = useQuery({
     queryKey: ['engagement-patterns', connectedAccount?.id],
     queryFn: () => connectedAccount ? engagementApi.getPatterns(connectedAccount.id, 50) : [],
     enabled: !!connectedAccount,
   });
-
-  const { data: latestRun } = useQuery({
-    queryKey: ['latest-analysis-run', connectedAccount?.id],
-    queryFn: () => connectedAccount ? engagementApi.getLatestRun(connectedAccount.id) : null,
-    enabled: !!connectedAccount,
-  });
-
-  const { data: progress } = useQuery({
-    queryKey: ['analysis-progress', connectedAccount?.id],
-    queryFn: () => connectedAccount ? engagementApi.getProgress(connectedAccount.id) : Promise.resolve({ status: "idle" as const, totalConnections: 0, processedConnections: 0, failedConnections: 0 }),
-    refetchInterval: pollingEnabled ? 2000 : false,
-    enabled: !!connectedAccount,
-  });
-
-  useEffect(() => {
-    if (progress?.status === 'running') {
-      setPollingEnabled(true);
-    } else if (progress?.status === 'completed' || progress?.status === 'failed') {
-      setPollingEnabled(false);
-      refetchPatterns();
-    }
-  }, [progress?.status, refetchPatterns]);
-
-  const startAnalysisMutation = useMutation({
-    mutationFn: () => {
-      if (!connectedAccount) throw new Error('No connected account');
-      return engagementApi.startAnalysis(connectedAccount.id, connectedAccount.unipileAccountId, 20);
-    },
-    onSuccess: () => {
-      setPollingEnabled(true);
-      queryClient.invalidateQueries({ queryKey: ['analysis-progress', connectedAccount?.id] });
-    },
-  });
-
-  const isAnalyzing = progress?.status === 'running';
-  const progressPercent = progress?.totalConnections 
-    ? Math.round((progress.processedConnections / progress.totalConnections) * 100)
-    : 0;
 
   return (
     <Layout>
@@ -220,79 +176,6 @@ export default function EngagementAnalysisPage() {
           </Card>
         ) : (
           <>
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      <MagnifyingGlass className="h-5 w-5" />
-                      Analyze Connections
-                    </CardTitle>
-                    <CardDescription>
-                      Fetch and analyze comments from your connections to identify engagement patterns
-                    </CardDescription>
-                  </div>
-                  <Button
-                    onClick={() => startAnalysisMutation.mutate()}
-                    disabled={isAnalyzing || startAnalysisMutation.isPending}
-                    data-testid="button-start-analysis"
-                  >
-                    {isAnalyzing ? (
-                      <>
-                        <Spinner className="h-4 w-4 mr-2 animate-spin" />
-                        Analyzing...
-                      </>
-                    ) : (
-                      <>
-                        <Lightning className="h-4 w-4 mr-2" />
-                        Analyze Connections
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardHeader>
-              
-              {isAnalyzing && progress && (
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span>
-                        Processing: {progress.currentConnection || 'Starting...'}
-                      </span>
-                      <span>
-                        {progress.processedConnections} / {progress.totalConnections}
-                      </span>
-                    </div>
-                    <Progress value={progressPercent} className="h-2" />
-                    {progress.failedConnections > 0 && (
-                      <p className="text-xs text-orange-600">
-                        {progress.failedConnections} failed (will retry next time)
-                      </p>
-                    )}
-                  </div>
-                </CardContent>
-              )}
-
-              {latestRun && !isAnalyzing && (
-                <CardContent className="pt-0">
-                  <p className="text-sm text-muted-foreground">
-                    Last analysis: {formatDate(latestRun.startedAt)} - 
-                    Processed {latestRun.processedConnections} connections
-                  </p>
-                </CardContent>
-              )}
-            </Card>
-
-            {startAnalysisMutation.isError && (
-              <Card className="border-red-200 bg-red-50">
-                <CardContent className="py-4">
-                  <p className="text-sm text-red-700">
-                    {startAnalysisMutation.error?.message || 'Failed to start analysis'}
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Users className="h-5 w-5" />
