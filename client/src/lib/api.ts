@@ -1178,7 +1178,30 @@ export const researchApi = {
     if (!res.ok) throw new Error('Failed to fetch headlines');
     return res.json();
   },
+
+  getTrends: async (userId: number): Promise<TrendsResponse> => {
+    const res = await fetch(`${API_BASE}/research/trends/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch trends');
+    return res.json();
+  },
 };
+
+export interface TrendData {
+  topic: string;
+  data: Array<{ time: string; value: number; date: string }>;
+}
+
+export interface RelatedQueries {
+  topic: string;
+  queries: string[];
+}
+
+export interface TrendsResponse {
+  trends: TrendData[];
+  relatedQueries: RelatedQueries[];
+  topics: string[];
+  message?: string;
+}
 
 export const analyticsApi = {
   getProfileViewers: async (userId: number): Promise<any> => {

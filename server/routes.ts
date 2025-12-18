@@ -2512,6 +2512,81 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Get Google Trends data for user's topics
+  app.get("/api/research/trends/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getUserTopics } = await import("./deep-research-agent");
+      const googleTrends = (await import("google-trends-api")).default;
+      
+      const topics = await getUserTopics(userId);
+      if (topics.length === 0) {
+        return res.json({ trends: [], relatedQueries: [], topics: [], message: "No topics configured" });
+      }
+
+      const topicsToSearch = topics.slice(0, 5);
+      const trendsData: { topic: string; data: any[] }[] = [];
+      const relatedQueriesData: { topic: string; queries: string[] }[] = [];
+
+      for (const topic of topicsToSearch) {
+        try {
+          // Get interest over time (last 7 days)
+          const interestResult = await googleTrends.interestOverTime({
+            keyword: topic,
+            startTime: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+            granularTimeResolution: true,
+          });
+
+          const parsed = JSON.parse(interestResult);
+          if (parsed.default?.timelineData) {
+            trendsData.push({
+              topic,
+              data: parsed.default.timelineData.map((d: any) => ({
+                time: d.formattedTime,
+                value: d.value[0],
+                date: new Date(d.time * 1000).toISOString()
+              }))
+            });
+          }
+        } catch (e) {
+          console.error(`Trends error for ${topic}:`, e);
+        }
+
+        try {
+          // Get related queries
+          const relatedResult = await googleTrends.relatedQueries({ keyword: topic });
+          const parsed = JSON.parse(relatedResult);
+          
+          const topQueries = parsed.default?.rankedList?.[0]?.rankedKeyword || [];
+          const risingQueries = parsed.default?.rankedList?.[1]?.rankedKeyword || [];
+          
+          const queries = [
+            ...topQueries.slice(0, 5).map((q: any) => q.query),
+            ...risingQueries.slice(0, 5).map((q: any) => q.query)
+          ].filter((q: string, i: number, arr: string[]) => arr.indexOf(q) === i);
+
+          if (queries.length > 0) {
+            relatedQueriesData.push({ topic, queries });
+          }
+        } catch (e) {
+          console.error(`Related queries error for ${topic}:`, e);
+        }
+
+        // Small delay to avoid rate limiting
+        await new Promise(r => setTimeout(r, 500));
+      }
+
+      res.json({
+        trends: trendsData,
+        relatedQueries: relatedQueriesData,
+        topics: topicsToSearch
+      });
+    } catch (error: any) {
+      console.error("Trends error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Get top 10 headlines matching user's topics
   app.get("/api/research/headlines/:userId", async (req, res) => {
     try {

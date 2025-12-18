@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent, researchApi, ResearchBriefing, Headline, HeadlinesResponse } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent, researchApi, ResearchBriefing, Headline, HeadlinesResponse, TrendsResponse, TrendData, RelatedQueries } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -985,6 +985,23 @@ export default function EngagePage() {
   const headlines = headlinesData?.headlines || [];
   const headlineTopics = headlinesData?.topics || [];
 
+  // Google Trends data
+  const {
+    data: trendsData,
+    isLoading: loadingTrends,
+    refetch: refetchTrends,
+    isRefetching: isRefetchingTrends,
+  } = useQuery({
+    queryKey: ['trends', DEMO_USER_ID],
+    queryFn: () => researchApi.getTrends(DEMO_USER_ID),
+    enabled: activeFeedView === 'trends',
+    staleTime: 30 * 60 * 1000, // Cache for 30 mins
+  });
+
+  const searchTrends = trendsData?.trends || [];
+  const relatedQueries = trendsData?.relatedQueries || [];
+  const trendTopics = trendsData?.topics || [];
+
   const trendingItems = trendingData?.items || [];
   const isTrendingCached = trendingData?.cached || false;
 
@@ -1180,6 +1197,7 @@ export default function EngagePage() {
                        activeFeedView === 'recent' ? 'Recently Read' :
                        activeFeedView === 'research' ? 'AI Research' :
                        activeFeedView === 'headlines' ? 'Top Headlines' :
+                       activeFeedView === 'trends' ? 'Search Trends' :
                        activeFeedView === 'web' ? 'Web Search' :
                        activeFeedView === 'newsletter' ? 'Newsletters' :
                        activeFeedView === 'rss' ? 'RSS Feeds' :
@@ -1189,6 +1207,7 @@ export default function EngagePage() {
                     <Badge variant="secondary" className="text-xs">
                       {activeFeedView === 'research' ? researchBriefings.length : 
                        activeFeedView === 'headlines' ? headlines.length :
+                       activeFeedView === 'trends' ? searchTrends.length + ' topics' :
                        filteredTrendingItems.length} items
                     </Badge>
                     {isTrendingCached && (
@@ -1204,15 +1223,17 @@ export default function EngagePage() {
                           refetchBriefings();
                         } else if (activeFeedView === 'headlines') {
                           refetchHeadlines();
+                        } else if (activeFeedView === 'trends') {
+                          refetchTrends();
                         } else {
                           setRefreshTrending(true); 
                           refetchTrending().finally(() => setRefreshTrending(false)); 
                         }
                       }}
-                      disabled={isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines}
+                      disabled={isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines || isRefetchingTrends}
                       data-testid="button-refresh-intelligence"
                     >
-                      <RefreshCw className={cn("h-4 w-4 mr-2", (isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines) && "animate-spin")} />
+                      <RefreshCw className={cn("h-4 w-4 mr-2", (isRefetchingTrending || isRefetchingBriefings || isRefetchingHeadlines || isRefetchingTrends) && "animate-spin")} />
                       Refresh
                     </Button>
                   </div>
@@ -1278,6 +1299,105 @@ export default function EngagePage() {
                               <ExternalLink className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
                             </a>
                           ))}
+                        </div>
+                      )
+                    ) : activeFeedView === 'trends' ? (
+                      loadingTrends || isRefetchingTrends ? (
+                        <div className="space-y-4">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <Card key={i}>
+                              <CardHeader>
+                                <Skeleton className="h-6 w-32" />
+                              </CardHeader>
+                              <CardContent>
+                                <Skeleton className="h-32 w-full" />
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : searchTrends.length === 0 ? (
+                        <Card className="border-dashed">
+                          <CardContent className="py-12 text-center">
+                            <TrendingUp className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                            <h3 className="text-lg font-semibold mb-2">No Trends Data</h3>
+                            <p className="text-muted-foreground mb-4">
+                              Configure your topics in Training to see Google Search trends.
+                            </p>
+                            <Button asChild>
+                              <Link href="/training">
+                                <Target className="w-4 h-4 mr-2" />
+                                Configure Topics
+                              </Link>
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        <div className="space-y-6">
+                          {trendTopics.length > 0 && (
+                            <div className="flex items-center gap-2 pb-3 border-b">
+                              <span className="text-sm text-muted-foreground">Topics analyzed:</span>
+                              {trendTopics.map((topic, i) => (
+                                <Badge key={i} variant="secondary" className="text-xs">{topic}</Badge>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {searchTrends.map((trend, idx) => (
+                            <Card key={idx}>
+                              <CardHeader className="pb-2">
+                                <div className="flex items-center gap-2">
+                                  <TrendingUp className="w-5 h-5 text-green-500" />
+                                  <h3 className="font-semibold text-red-600">{trend.topic}</h3>
+                                  <Badge variant="outline" className="text-xs">Last 7 days</Badge>
+                                </div>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="h-24 flex items-end gap-1">
+                                  {trend.data.slice(-24).map((point, i) => {
+                                    const maxValue = Math.max(...trend.data.map(d => d.value), 1);
+                                    const height = (point.value / maxValue) * 100;
+                                    return (
+                                      <div
+                                        key={i}
+                                        className="flex-1 bg-green-500/20 hover:bg-green-500/40 transition-colors rounded-t"
+                                        style={{ height: `${Math.max(height, 2)}%` }}
+                                        title={`${point.time}: ${point.value}`}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex justify-between mt-1 text-xs text-muted-foreground">
+                                  <span>{trend.data[0]?.time || ''}</span>
+                                  <span>{trend.data[trend.data.length - 1]?.time || ''}</span>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+
+                          {relatedQueries.length > 0 && (
+                            <Card>
+                              <CardHeader className="pb-2">
+                                <h3 className="font-semibold">Related Queries</h3>
+                                <p className="text-sm text-muted-foreground">What people are also searching for</p>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="space-y-4">
+                                  {relatedQueries.map((rq, idx) => (
+                                    <div key={idx}>
+                                      <h4 className="text-sm font-medium text-red-600 mb-2">{rq.topic}</h4>
+                                      <div className="flex flex-wrap gap-2">
+                                        {rq.queries.map((query, i) => (
+                                          <Badge key={i} variant="outline" className="text-xs">
+                                            {query}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          )}
                         </div>
                       )
                     ) : activeFeedView === 'research' ? (

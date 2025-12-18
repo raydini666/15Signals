@@ -132,6 +132,16 @@ export default function FeedSidebar({
           </Button>
 
           <Button
+            variant={activeView === "trends" ? "secondary" : "ghost"}
+            className="w-full justify-start gap-2 mb-1"
+            onClick={() => onViewChange("trends")}
+            data-testid="sidebar-trends"
+          >
+            <TrendingUp className="w-4 h-4 text-green-500" />
+            Search Trends
+          </Button>
+
+          <Button
             variant={activeView === "recent" ? "secondary" : "ghost"}
             className="w-full justify-start gap-2 mb-4"
             onClick={() => onViewChange("recent")}
