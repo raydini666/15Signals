@@ -330,6 +330,7 @@ export const profileEnrichments = pgTable("profile_enrichments", {
   targetMemberUrn: text("target_member_urn").notNull(),
   targetName: text("target_name"),
   enrichedData: text("enriched_data"),
+  engagementTimeline: text("engagement_timeline"), // Stores reactions/engagements from Apify
   status: text("status").notNull().default("pending"),
   enrichedAt: timestamp("enriched_at").defaultNow().notNull(),
 }, (table) => [

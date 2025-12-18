@@ -284,50 +284,91 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
         
         {showEnriched && isEnriched && enrichmentData?.data && (
           <div className="mt-4 pt-4 border-t">
-            <p className="text-xs text-muted-foreground font-medium mb-3">Enriched Profile Data</p>
-            <div className="space-y-2 text-sm">
-              {enrichmentData.data.firstName && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">First Name:</span>
-                  <span className="font-medium">{enrichmentData.data.firstName}</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Left side - Profile Data */}
+              <div>
+                <p className="text-xs text-muted-foreground font-medium mb-3">Profile Data</p>
+                <div className="space-y-2 text-sm">
+                  {enrichmentData.data.firstName && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">First Name:</span>
+                      <span className="font-medium">{enrichmentData.data.firstName}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.lastName && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Last Name:</span>
+                      <span className="font-medium">{enrichmentData.data.lastName}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.headline && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Headline:</span>
+                      <span className="font-medium text-right text-xs">{enrichmentData.data.headline}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.title && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Title:</span>
+                      <span className="font-medium">{enrichmentData.data.title}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.company && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Company:</span>
+                      <span className="font-medium">{enrichmentData.data.company}</span>
+                    </div>
+                  )}
+                  {enrichmentData.data.location && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Location:</span>
+                      <span className="font-medium">{enrichmentData.data.location}</span>
+                    </div>
+                  )}
                 </div>
-              )}
-              {enrichmentData.data.lastName && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Last Name:</span>
-                  <span className="font-medium">{enrichmentData.data.lastName}</span>
-                </div>
-              )}
-              {enrichmentData.data.headline && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Headline:</span>
-                  <span className="font-medium text-right">{enrichmentData.data.headline}</span>
-                </div>
-              )}
-              {enrichmentData.data.title && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Title:</span>
-                  <span className="font-medium">{enrichmentData.data.title}</span>
-                </div>
-              )}
-              {enrichmentData.data.company && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Company:</span>
-                  <span className="font-medium">{enrichmentData.data.company}</span>
-                </div>
-              )}
-              {enrichmentData.data.location && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Location:</span>
-                  <span className="font-medium">{enrichmentData.data.location}</span>
-                </div>
-              )}
-              {enrichmentData.data.about && (
-                <div className="mt-3 p-2 bg-muted/50 rounded text-xs">
-                  <p className="text-muted-foreground mb-1">About:</p>
-                  <p className="line-clamp-3">{enrichmentData.data.about}</p>
-                </div>
-              )}
+              </div>
+              
+              {/* Right side - Engagement Timeline */}
+              <div>
+                <p className="text-xs text-muted-foreground font-medium mb-3">Engagement Timeline</p>
+                {enrichmentData.engagementTimeline && enrichmentData.engagementTimeline.length > 0 ? (
+                  <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                    {enrichmentData.engagementTimeline.map((item: EngagementTimelineItem, i: number) => (
+                      <div key={i} className="bg-muted/50 rounded p-2 text-xs">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-lg">
+                            {item.reactionType === 'like' ? '👍' : 
+                             item.reactionType === 'celebrate' ? '🎉' : 
+                             item.reactionType === 'support' ? '💪' : 
+                             item.reactionType === 'love' ? '❤️' : 
+                             item.reactionType === 'insightful' ? '💡' : 
+                             item.reactionType === 'funny' ? '😄' : '👍'}
+                          </span>
+                          <span className="font-medium truncate">{item.postAuthor}</span>
+                          <span className="text-muted-foreground ml-auto text-[10px]">
+                            {item.date ? new Date(item.date).toLocaleDateString() : ''}
+                          </span>
+                        </div>
+                        {item.postContent && (
+                          <p className="text-muted-foreground line-clamp-2">{item.postContent}</p>
+                        )}
+                        {item.postUrl && (
+                          <a 
+                            href={item.postUrl} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline text-[10px]"
+                          >
+                            View post →
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground italic">No engagement data available</p>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -482,10 +523,20 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
   );
 }
 
+interface EngagementTimelineItem {
+  reactionType: string;
+  postAuthor: string;
+  postAuthorUrl?: string;
+  postContent: string;
+  postUrl?: string;
+  date: string;
+}
+
 interface EnrichmentResult {
   memberUrn: string;
   status: 'pending' | 'loading' | 'success' | 'error' | 'already_enriched';
   data?: any;
+  engagementTimeline?: EngagementTimelineItem[];
   error?: string;
 }
 
@@ -567,6 +618,7 @@ export default function ConnectionsPage() {
           memberUrn: enrichment.memberUrn,
           status: 'already_enriched',
           data: enrichment.data,
+          engagementTimeline: enrichment.engagementTimeline || [],
         });
       }
       setEnrichmentResults(prev => {
@@ -1193,7 +1245,12 @@ export default function ConnectionsPage() {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
                           const newResults = new Map(enrichmentResults);
                           const id = connection.memberUrn || connection.publicIdentifier;
-                          newResults.set(id, { memberUrn: id, status: data.alreadyEnriched ? 'already_enriched' : 'success', data: data.data });
+                          newResults.set(id, { 
+                            memberUrn: id, 
+                            status: data.alreadyEnriched ? 'already_enriched' : 'success', 
+                            data: data.data,
+                            engagementTimeline: data.engagementTimeline || []
+                          });
                           setEnrichmentResults(newResults);
                         } else {
                           toast.error(data.error || 'Failed to enrich profile');
@@ -1287,7 +1344,12 @@ export default function ConnectionsPage() {
                           toast.success(`Profile enriched!${data.remaining !== undefined ? ` (${data.remaining} enrichments remaining)` : ''}`);
                           const newResults = new Map(enrichmentResults);
                           const id = follower.memberUrn || follower.publicIdentifier;
-                          newResults.set(id, { memberUrn: id, status: data.alreadyEnriched ? 'already_enriched' : 'success', data: data.data });
+                          newResults.set(id, { 
+                            memberUrn: id, 
+                            status: data.alreadyEnriched ? 'already_enriched' : 'success', 
+                            data: data.data,
+                            engagementTimeline: data.engagementTimeline || []
+                          });
                           setEnrichmentResults(newResults);
                         } else {
                           toast.error(data.error || 'Failed to enrich profile');

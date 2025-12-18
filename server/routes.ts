@@ -1041,14 +1041,47 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Could not fetch profile" });
       }
 
-      // Store enrichment record
+      // Also fetch engagement timeline from Apify (reactions they've given)
+      let engagementTimeline: any[] = [];
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      
+      if (apifyToken && publicIdentifier) {
+        try {
+          const profileUrl = `https://www.linkedin.com/in/${publicIdentifier}/`;
+          const apifyUrl = `https://api.apify.com/v2/acts/apimaestro~linkedin-profile-reactions/run-sync-get-dataset-items?token=${apifyToken}`;
+          
+          const apifyResponse = await fetch(apifyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: profileUrl }),
+          });
+
+          if (apifyResponse.ok) {
+            const apifyData = await apifyResponse.json() as any[];
+            // Extract relevant engagement data
+            engagementTimeline = apifyData.slice(0, 50).map((item: any) => ({
+              reactionType: item.reactionType || item.reaction_type || 'like',
+              postAuthor: item.postAuthor || item.post_author || item.author_name || 'Unknown',
+              postAuthorUrl: item.postAuthorUrl || item.post_author_url || item.author_profile_url,
+              postContent: (item.postContent || item.post_content || item.text || '').substring(0, 200),
+              postUrl: item.postUrl || item.post_url || item.share_url,
+              date: item.date || item.created_at || item.timestamp || new Date().toISOString(),
+            }));
+          }
+        } catch (apifyError) {
+          console.error('Apify engagement timeline error (non-fatal):', apifyError);
+          // Continue without engagement data - don't fail the whole enrichment
+        }
+      }
+
+      // Store enrichment record with engagement timeline
       const profileAny = profile as any;
       const profileName = targetName || `${profileAny.first_name || ''} ${profileAny.last_name || ''}`.trim() || 'Unknown';
       await db.execute(sql`
-        INSERT INTO profile_enrichments (user_id, linkedin_account_id, target_member_urn, target_name, enriched_data, status, enriched_at)
-        VALUES (${userId}, ${linkedinAccountId}, ${targetUrn}, ${profileName}, ${JSON.stringify(profile)}, 'completed', NOW())
+        INSERT INTO profile_enrichments (user_id, linkedin_account_id, target_member_urn, target_name, enriched_data, engagement_timeline, status, enriched_at)
+        VALUES (${userId}, ${linkedinAccountId}, ${targetUrn}, ${profileName}, ${JSON.stringify(profile)}, ${JSON.stringify(engagementTimeline)}, 'completed', NOW())
         ON CONFLICT (linkedin_account_id, target_member_urn) 
-        DO UPDATE SET enriched_data = ${JSON.stringify(profile)}, status = 'completed', enriched_at = NOW()
+        DO UPDATE SET enriched_data = ${JSON.stringify(profile)}, engagement_timeline = ${JSON.stringify(engagementTimeline)}, status = 'completed', enriched_at = NOW()
       `);
 
       // Track API usage
@@ -1057,6 +1090,7 @@ export async function registerRoutes(
       res.json({
         success: true,
         data: profile,
+        engagementTimeline,
         used: usedCount + 1,
         limit: 500,
         remaining: 500 - usedCount - 1,
@@ -1227,7 +1261,7 @@ export async function registerRoutes(
       const linkedinAccountId = parseInt(req.params.linkedinAccountId);
       
       const result = await db.execute(sql`
-        SELECT target_member_urn, target_name, enriched_data, status, enriched_at 
+        SELECT target_member_urn, target_name, enriched_data, engagement_timeline, status, enriched_at 
         FROM profile_enrichments 
         WHERE linkedin_account_id = ${linkedinAccountId}
         AND status = 'completed'
@@ -1237,6 +1271,7 @@ export async function registerRoutes(
         memberUrn: row.target_member_urn,
         targetName: row.target_name,
         data: row.enriched_data ? JSON.parse(row.enriched_data) : null,
+        engagementTimeline: row.engagement_timeline ? JSON.parse(row.engagement_timeline) : [],
         status: row.status,
         enrichedAt: row.enriched_at,
       }));

@@ -42,6 +42,7 @@ Preferred communication style: Simple, everyday language.
 ### Feature Specifications
 - **LinkedIn Integration**: Account connection, post engagement metrics, connection management, direct comment posting, and invitation sending.
 - **Engagement Analysis**: Identifies top engagers, analyzes post themes, and provides insights into optimal posting strategies.
+- **Profile Enrichment with Engagement Timeline**: Enriching a profile fetches both Unipile profile data AND Apify engagement timeline (who they interact with, reaction types, dates, post snippets). Displayed in expandable card view with profile data on left, scrollable engagement timeline on right.
 - **Content Discovery**: Finds trending content and relevant posts/questions across various platforms based on user topics.
 - **AI Sidekick Training**: Allows users to define topics and provide examples to train an AI for identifying engagement opportunities.
 - **Analytics Dashboard**: Comprehensive view of post performance, engagement leaderboards, and AI-powered recommendations.
@@ -62,6 +63,7 @@ Preferred communication style: Simple, everyday language.
 - **OpenAI API**: For AI functionalities like comment drafting, post analysis, and topic clustering. Integrated via Replit AI Integrations.
 - **Apify Actors**:
     - `apimaestro~linkedin-profile-posts`: For fetching LinkedIn profile reactions/comments for engagement pattern analysis.
+    - `apimaestro~linkedin-profile-reactions`: For fetching who a profile engages with (reactions they've given). Used during profile enrichment to build engagement timeline.
     - `fatihtahta~quora-scraper`: For Quora content discovery.
     - `trudax/reddit-scraper-lite`: For Reddit content discovery.
     - Requires `APIFY_API_TOKEN`.
