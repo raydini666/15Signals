@@ -235,10 +235,10 @@ export default function MonitorPage() {
                             className="w-12 h-12 rounded-full object-cover border border-border" 
                           />
                           <div>
-                            <h3 className="font-bold text-lg group-hover:text-primary transition-colors">
+                            <h3 className="font-bold text-lg text-red-600">
                               {post.author.name}
                             </h3>
-                            <p className="text-sm text-muted-foreground">{post.author.title}</p>
+                            <p className="text-sm text-red-600 font-bold">{post.author.title}</p>
                             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                               <span>{post.postedAt}</span>
                               {post.author.company && (
