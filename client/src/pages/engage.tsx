@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
-import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent } from "@/lib/api";
+import { discoveryApi, DiscoveredPost, QuoraPost, RedditPost, api, ContentKit, intelligenceApi, TrendingContent, researchApi, ResearchBriefing } from "@/lib/api";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText, Globe, TrendingUp, Newspaper, Bookmark, BookmarkCheck, Zap, Menu, PanelLeftClose, PanelLeft } from "lucide-react";
+import { Search, Filter, MessageSquare, ThumbsUp, ExternalLink, MessageCircle, RefreshCw, Sparkles, AlertCircle, Target, Eye, X, Wand2, Copy, Check, Lightbulb, Hash, Clock, FileText, Globe, TrendingUp, Newspaper, Bookmark, BookmarkCheck, Zap, Menu, PanelLeftClose, PanelLeft, Brain, ExternalLinkIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
@@ -633,6 +633,110 @@ function TrendingContentCard({ item, onSave }: { item: TrendingContent; onSave?:
   );
 }
 
+function ResearchBriefingCard({ briefing }: { briefing: ResearchBriefing }) {
+  const [expanded, setExpanded] = useState(false);
+  
+  return (
+    <Card className="border-l-4 border-l-purple-500">
+      <CardHeader className="pb-3">
+        <div className="flex justify-between items-start">
+          <div className="flex items-center gap-2">
+            <Brain className="w-5 h-5 text-purple-500" />
+            <Badge variant="secondary" className="text-xs">AI Research</Badge>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {formatTimeAgo(briefing.createdAt)}
+          </span>
+        </div>
+        <h3 className="text-lg font-semibold mt-2">{briefing.topic}</h3>
+      </CardHeader>
+      
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {briefing.summary}
+        </p>
+        
+        {briefing.keyInsights && briefing.keyInsights.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+              <Lightbulb className="w-4 h-4 text-yellow-500" />
+              Key Insights
+            </h4>
+            <ul className="space-y-1.5">
+              {briefing.keyInsights.slice(0, expanded ? undefined : 3).map((insight, i) => (
+                <li key={i} className="text-sm text-muted-foreground flex gap-2">
+                  <span className="text-primary">•</span>
+                  {insight}
+                </li>
+              ))}
+            </ul>
+            {briefing.keyInsights.length > 3 && !expanded && (
+              <Button variant="ghost" size="sm" className="mt-2" onClick={() => setExpanded(true)}>
+                Show {briefing.keyInsights.length - 3} more insights
+              </Button>
+            )}
+          </div>
+        )}
+        
+        {briefing.contentIdeas && briefing.contentIdeas.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+              <Wand2 className="w-4 h-4 text-primary" />
+              Content Ideas
+            </h4>
+            <div className="flex flex-wrap gap-2">
+              {briefing.contentIdeas.map((idea, i) => (
+                <Badge key={i} variant="outline" className="text-xs font-normal">
+                  {idea}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+        
+        {briefing.sources && briefing.sources.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-blue-500" />
+              Sources ({briefing.sources.length})
+            </h4>
+            <div className="space-y-2">
+              {briefing.sources.slice(0, expanded ? undefined : 3).map((source, i) => (
+                <a
+                  key={i}
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block p-2 rounded-md bg-muted/30 hover:bg-muted/50 transition-colors group"
+                >
+                  <div className="flex items-start gap-2">
+                    <ExternalLinkIcon className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary mt-0.5 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground group-hover:text-primary line-clamp-1">
+                        {source.title || 'Source'}
+                      </p>
+                      {source.snippet && (
+                        <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                          {source.snippet}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </a>
+              ))}
+              {briefing.sources.length > 3 && !expanded && (
+                <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>
+                  Show {briefing.sources.length - 3} more sources
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function EmptyTopicsState() {
   return (
     <Card className="border-dashed">
@@ -845,6 +949,19 @@ export default function EngagePage() {
     onSuccess: () => refetchTrending(),
   });
 
+  // Research briefings from AI agent
+  const {
+    data: researchBriefings = [],
+    isLoading: loadingBriefings,
+    refetch: refetchBriefings,
+    isRefetching: isRefetchingBriefings,
+  } = useQuery({
+    queryKey: ['research-briefings', DEMO_USER_ID],
+    queryFn: () => researchApi.getBriefings(DEMO_USER_ID),
+    enabled: activeFeedView === 'research',
+    staleTime: 5 * 60 * 1000,
+  });
+
   const trendingItems = trendingData?.items || [];
   const isTrendingCached = trendingData?.cached || false;
 
@@ -1038,6 +1155,7 @@ export default function EngagePage() {
                        activeFeedView === 'today' ? 'Today' :
                        activeFeedView === 'saved' ? 'Read Later' :
                        activeFeedView === 'recent' ? 'Recently Read' :
+                       activeFeedView === 'research' ? 'AI Research' :
                        activeFeedView === 'web' ? 'Web Search' :
                        activeFeedView === 'newsletter' ? 'Newsletters' :
                        activeFeedView === 'rss' ? 'RSS Feeds' :
@@ -1045,7 +1163,7 @@ export default function EngagePage() {
                        activeFeedView}
                     </h2>
                     <Badge variant="secondary" className="text-xs">
-                      {filteredTrendingItems.length} items
+                      {activeFeedView === 'research' ? researchBriefings.length : filteredTrendingItems.length} items
                     </Badge>
                     {isTrendingCached && (
                       <Badge variant="outline" className="text-xs">cached</Badge>
@@ -1055,11 +1173,18 @@ export default function EngagePage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => { setRefreshTrending(true); refetchTrending().finally(() => setRefreshTrending(false)); }}
-                      disabled={isRefetchingTrending}
+                      onClick={() => { 
+                        if (activeFeedView === 'research') {
+                          refetchBriefings();
+                        } else {
+                          setRefreshTrending(true); 
+                          refetchTrending().finally(() => setRefreshTrending(false)); 
+                        }
+                      }}
+                      disabled={isRefetchingTrending || isRefetchingBriefings}
                       data-testid="button-refresh-intelligence"
                     >
-                      <RefreshCw className={cn("h-4 w-4 mr-2", isRefetchingTrending && "animate-spin")} />
+                      <RefreshCw className={cn("h-4 w-4 mr-2", (isRefetchingTrending || isRefetchingBriefings) && "animate-spin")} />
                       Refresh
                     </Button>
                   </div>
@@ -1068,7 +1193,42 @@ export default function EngagePage() {
                 {/* Article List */}
                 <ScrollArea className="flex-1">
                   <div className="p-4 space-y-2">
-                    {loadingTrending || isRefetchingTrending ? (
+                    {activeFeedView === 'research' ? (
+                      loadingBriefings || isRefetchingBriefings ? (
+                        Array.from({ length: 3 }).map((_, i) => (
+                          <div key={i} className="p-4 border rounded-lg space-y-3">
+                            <div className="flex gap-2">
+                              <Skeleton className="w-6 h-6 rounded" />
+                              <Skeleton className="h-6 w-24" />
+                            </div>
+                            <Skeleton className="h-6 w-3/4" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-2/3" />
+                          </div>
+                        ))
+                      ) : researchBriefings.length === 0 ? (
+                        <Card className="border-dashed">
+                          <CardContent className="py-12 text-center">
+                            <Brain className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                            <h3 className="text-lg font-semibold mb-2">No Research Yet</h3>
+                            <p className="text-muted-foreground mb-4">
+                              Run your first research from the Settings page to discover insights about your topics.
+                            </p>
+                            <Button asChild>
+                              <Link href="/settings">
+                                <Brain className="w-4 h-4 mr-2" />
+                                Go to Settings
+                              </Link>
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ) : (
+                        researchBriefings.map((briefing) => (
+                          <ResearchBriefingCard key={briefing.id} briefing={briefing} />
+                        ))
+                      )
+                    ) : loadingTrending || isRefetchingTrending ? (
                       Array.from({ length: 6 }).map((_, i) => (
                         <div key={i} className="flex gap-4 p-4 border rounded-lg">
                           <Skeleton className="w-24 h-24 rounded-md flex-shrink-0" />

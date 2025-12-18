@@ -1131,6 +1131,35 @@ export const intelligenceApi = {
   },
 };
 
+export interface ResearchBriefing {
+  id: number;
+  userId: number;
+  topic: string;
+  summary: string;
+  keyInsights: string[];
+  sources: Array<{ title: string; url: string; snippet: string }>;
+  contentIdeas: string[];
+  createdAt: string;
+}
+
+export const researchApi = {
+  getBriefings: async (userId: number): Promise<ResearchBriefing[]> => {
+    const res = await fetch(`${API_BASE}/research/briefings/${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch research briefings');
+    return res.json();
+  },
+
+  runResearch: async (userId: number): Promise<ResearchBriefing> => {
+    const res = await fetch(`${API_BASE}/research/run/${userId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) throw new Error('Research failed');
+    return res.json();
+  },
+};
+
 export const analyticsApi = {
   getProfileViewers: async (userId: number): Promise<any> => {
     const res = await fetch(`${API_BASE}/analytics/profile-viewers/${userId}`);
