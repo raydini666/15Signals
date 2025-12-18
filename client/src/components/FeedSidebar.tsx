@@ -111,19 +111,6 @@ export default function FeedSidebar({
           </Button>
 
           <Button
-            variant={activeView === "saved" ? "secondary" : "ghost"}
-            className="w-full justify-start gap-2 mb-1"
-            onClick={() => onViewChange("saved")}
-            data-testid="sidebar-saved"
-          >
-            <Bookmark className="w-4 h-4" />
-            Read Later
-            {savedCount > 0 && (
-              <Badge variant="secondary" className="ml-auto text-xs">{savedCount}</Badge>
-            )}
-          </Button>
-
-          <Button
             variant={activeView === "recent" ? "secondary" : "ghost"}
             className="w-full justify-start gap-2 mb-1"
             onClick={() => onViewChange("recent")}
