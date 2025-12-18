@@ -162,7 +162,7 @@ function EnrichedDataPanel({ data, engagementTimeline, onRefreshTimeline }: { da
                 <div key={i} className="bg-background/50 border rounded p-2 text-xs">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-lg">{getReactionEmoji(item.reactionType)}</span>
-                    <span className="font-medium truncate flex-1">{item.postAuthor || 'Unknown'}</span>
+                    <span className="font-medium truncate flex-1">{item.postAuthor || 'Reacted to a post'}</span>
                     <span className="text-muted-foreground text-[10px]">
                       {item.date ? new Date(item.date).toLocaleDateString() : ''}
                     </span>

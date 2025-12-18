@@ -1065,15 +1065,23 @@ export async function registerRoutes(
 
           if (apifyResponse.ok) {
             const apifyData = await apifyResponse.json() as any[];
-            // Extract relevant engagement data
-            engagementTimeline = apifyData.slice(0, 50).map((item: any) => ({
-              reactionType: item.reactionType || item.reaction_type || 'like',
-              postAuthor: item.postAuthor || item.post_author || item.author_name || 'Unknown',
-              postAuthorUrl: item.postAuthorUrl || item.post_author_url || item.author_profile_url,
-              postContent: (item.postContent || item.post_content || item.text || '').substring(0, 200),
-              postUrl: item.postUrl || item.post_url || item.share_url,
-              date: item.date || item.created_at || item.timestamp || new Date().toISOString(),
-            }));
+            // Extract relevant engagement data - map various possible field names from Apify
+            engagementTimeline = apifyData.slice(0, 50).map((item: any) => {
+              // Try multiple possible field names for author
+              const author = item.postAuthor || item.post_author || item.author_name || 
+                item.author?.name || item.postAuthorName || item.post_author_name ||
+                item.actorName || item.actor_name || item.name || item.authorFullName ||
+                item.author_full_name || item.fullName || item.full_name || null;
+              
+              return {
+                reactionType: item.reactionType || item.reaction_type || item.type || 'like',
+                postAuthor: author,
+                postAuthorUrl: item.postAuthorUrl || item.post_author_url || item.author_profile_url || item.authorUrl || item.author?.url,
+                postContent: (item.postContent || item.post_content || item.text || item.postText || item.post_text || item.content || '').substring(0, 200),
+                postUrl: item.postUrl || item.post_url || item.share_url || item.url || item.link,
+                date: item.date || item.created_at || item.timestamp || item.reactionDate || item.reaction_date,
+              };
+            });
           }
         } catch (apifyError) {
           console.error('Apify engagement timeline error (non-fatal):', apifyError);

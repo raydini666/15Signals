@@ -358,7 +358,7 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
                              item.reactionType === 'insightful' ? '💡' : 
                              item.reactionType === 'funny' ? '😄' : '👍'}
                           </span>
-                          <span className="font-medium truncate">{item.postAuthor}</span>
+                          <span className="font-medium truncate">{item.postAuthor || 'Reacted to a post'}</span>
                           <span className="text-muted-foreground ml-auto text-[10px]">
                             {item.date ? new Date(item.date).toLocaleDateString() : ''}
                           </span>
