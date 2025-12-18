@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ConnectionsTableView } from "@/components/ConnectionsTableView";
+import { FunnelStage } from "@/components/FunnelStageIndicator";
 import { 
   LinkedinLogo,
   Spinner,
@@ -33,7 +35,9 @@ import {
   ChatCircle,
   Sparkle,
   Brain,
-  Lightbulb
+  Lightbulb,
+  SquaresFour,
+  List
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
@@ -407,6 +411,7 @@ function PersonCard({ person, idx, icpKeywords, showIcpScore = true, unipileAcco
 
 export default function ConnectionsPage() {
   const [activeTab, setActiveTab] = useState("connections");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("table");
   const [searchQuery, setSearchQuery] = useState("");
   const [showICPOnly, setShowICPOnly] = useState(false);
   const [icpKeywords, setIcpKeywords] = useState(DEFAULT_ICP_KEYWORDS);
@@ -561,6 +566,26 @@ export default function ConnectionsPage() {
               <Target className="h-4 w-4" />
               ICP Settings
             </Button>
+            <div className="flex border rounded-lg overflow-hidden">
+              <Button 
+                variant={viewMode === "cards" ? "default" : "ghost"} 
+                size="sm"
+                className="rounded-none"
+                onClick={() => setViewMode("cards")}
+                data-testid="button-view-cards"
+              >
+                <SquaresFour className="h-4 w-4" />
+              </Button>
+              <Button 
+                variant={viewMode === "table" ? "default" : "ghost"} 
+                size="sm"
+                className="rounded-none"
+                onClick={() => setViewMode("table")}
+                data-testid="button-view-table"
+              >
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -836,6 +861,23 @@ export default function ConnectionsPage() {
                       </p>
                     </CardContent>
                   </Card>
+                ) : viewMode === "table" ? (
+                  <ConnectionsTableView 
+                    connections={filteredConnections as any}
+                    onUpdateStage={async (connectionId, stage) => {
+                      try {
+                        await fetch(`/api/linkedin/connection/${connectionId}/stage`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ funnelStage: stage }),
+                        });
+                        queryClient.invalidateQueries({ queryKey: ['cached-connections'] });
+                      } catch (error) {
+                        console.error('Failed to update stage:', error);
+                      }
+                    }}
+                    isLoading={connectionsLoading}
+                  />
                 ) : (
                   <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredConnections.map((conn, idx) => (

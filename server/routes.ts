@@ -33,8 +33,11 @@ import { getAllLimits } from "./provider-limits";
 import { 
   insertLinkedinAccountSchema, 
   insertPodRequestSchema, 
-  insertPodEngagementSchema 
+  insertPodEngagementSchema,
+  linkedinConnections
 } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -775,6 +778,30 @@ export async function registerRoutes(
         offset,
         hasMore: offset + connections.length < total,
       });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update connection funnel stage
+  app.patch("/api/linkedin/connection/:connectionId/stage", async (req, res) => {
+    try {
+      const connectionId = parseInt(req.params.connectionId);
+      const { funnelStage } = req.body;
+      
+      const validStages = ['cold', 'engaged', 'warm', 'hot', 'converted'];
+      if (!validStages.includes(funnelStage)) {
+        return res.status(400).json({ error: "Invalid funnel stage" });
+      }
+
+      await db.update(linkedinConnections)
+        .set({ 
+          funnelStage, 
+          updatedAt: new Date() 
+        })
+        .where(eq(linkedinConnections.id, connectionId));
+
+      res.json({ success: true, funnelStage });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

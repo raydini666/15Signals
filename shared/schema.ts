@@ -105,6 +105,10 @@ export const linkedinConnections = pgTable("linkedin_connections", {
   connectedAt: timestamp("connected_at"),
   isActive: boolean("is_active").notNull().default(true),
   lastSeenAt: timestamp("last_seen_at").defaultNow(),
+  funnelStage: text("funnel_stage").notNull().default("cold"),
+  engagementCount: integer("engagement_count").notNull().default(0),
+  lastEngagedAt: timestamp("last_engaged_at"),
+  notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
