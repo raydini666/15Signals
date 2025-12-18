@@ -1410,13 +1410,17 @@ export async function registerRoutes(
       
       const apifyUrl = `https://api.apify.com/v2/acts/fatihtahta~quora-scraper/run-sync-get-dataset-items?token=${apifyToken}`;
       
+      // Build queries array - if custom topic, use it; otherwise use individual keywords
+      const queries = customTopic 
+        ? [customTopic]
+        : activeTopics.flatMap((t: { keywords: string[] }) => t.keywords).slice(0, 5);
+      
       const apifyResponse = await fetch(apifyUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          searchTerms: [searchQuery],
-          maxResults: limit,
-          scrapeAnswers: true,
+          maxItemsPerQuery: Math.min(limit, 20),
+          queries: queries,
         }),
       });
       
