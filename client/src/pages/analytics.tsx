@@ -184,15 +184,15 @@ export default function AnalyticsPage() {
         ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="overview" className="gap-2" data-testid="tab-overview">
+              <TabsTrigger value="overview" className="gap-2 font-bold text-red-600" data-testid="tab-overview">
                 <ChartLineUp className="h-4 w-4" />
                 Overview
               </TabsTrigger>
-              <TabsTrigger value="leaderboard" className="gap-2" data-testid="tab-leaderboard">
+              <TabsTrigger value="leaderboard" className="gap-2 font-bold text-red-600" data-testid="tab-leaderboard">
                 <Trophy className="h-4 w-4" />
                 Leaderboard
               </TabsTrigger>
-              <TabsTrigger value="insights" className="gap-2" data-testid="tab-insights">
+              <TabsTrigger value="insights" className="gap-2 font-bold text-red-600" data-testid="tab-insights">
                 <Lightbulb className="h-4 w-4" />
                 Insights
               </TabsTrigger>

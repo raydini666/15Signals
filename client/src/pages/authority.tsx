@@ -108,9 +108,9 @@ export default function AuthorityPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList>
-            <TabsTrigger value="eeat" className="gap-2"><PiShieldCheck className="w-4 h-4" /> EEAT Scorecard</TabsTrigger>
-            <TabsTrigger value="research" className="gap-2"><PiChartPie className="w-4 h-4" /> Research Generator</TabsTrigger>
-            <TabsTrigger value="frameworks" className="gap-2"><PiStack className="w-4 h-4" /> Framework Builder</TabsTrigger>
+            <TabsTrigger value="eeat" className="gap-2 font-bold text-red-600"><PiShieldCheck className="w-4 h-4" /> EEAT Scorecard</TabsTrigger>
+            <TabsTrigger value="research" className="gap-2 font-bold text-red-600"><PiChartPie className="w-4 h-4" /> Research Generator</TabsTrigger>
+            <TabsTrigger value="frameworks" className="gap-2 font-bold text-red-600"><PiStack className="w-4 h-4" /> Framework Builder</TabsTrigger>
           </TabsList>
 
           {/* EEAT Scorecard Tab */}

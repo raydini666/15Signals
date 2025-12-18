@@ -185,7 +185,7 @@ export default function DraftComposerModal({
               <TabsTrigger 
                 key={channel.id} 
                 value={channel.id}
-                className="flex-1 gap-2"
+                className="flex-1 gap-2 font-bold text-red-600"
                 data-testid={`channel-${channel.id}`}
               >
                 {channel.icon}

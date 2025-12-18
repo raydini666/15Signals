@@ -98,19 +98,19 @@ export default function TrainingPage() {
 
         <Tabs defaultValue="topics" className="space-y-6">
           <TabsList className="grid grid-cols-4 w-full max-w-xl">
-            <TabsTrigger value="topics" className="flex items-center gap-2" data-testid="tab-topics">
+            <TabsTrigger value="topics" className="flex items-center gap-2 font-bold text-red-600" data-testid="tab-topics">
               <Tag className="w-4 h-4" />
               <span className="hidden sm:inline">Topics</span>
             </TabsTrigger>
-            <TabsTrigger value="profiles" className="flex items-center gap-2" data-testid="tab-profiles">
+            <TabsTrigger value="profiles" className="flex items-center gap-2 font-bold text-red-600" data-testid="tab-profiles">
               <Users className="w-4 h-4" />
               <span className="hidden sm:inline">People</span>
             </TabsTrigger>
-            <TabsTrigger value="profile-examples" className="flex items-center gap-2" data-testid="tab-profile-examples">
+            <TabsTrigger value="profile-examples" className="flex items-center gap-2 font-bold text-red-600" data-testid="tab-profile-examples">
               <UserCheck className="w-4 h-4" />
               <span className="hidden sm:inline">Examples</span>
             </TabsTrigger>
-            <TabsTrigger value="content" className="flex items-center gap-2" data-testid="tab-content">
+            <TabsTrigger value="content" className="flex items-center gap-2 font-bold text-red-600" data-testid="tab-content">
               <MessageSquare className="w-4 h-4" />
               <span className="hidden sm:inline">Content</span>
             </TabsTrigger>

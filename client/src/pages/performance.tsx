@@ -128,8 +128,8 @@ export default function PerformancePage() {
                 </div>
                 <Tabs defaultValue="week" className="w-[200px]" onValueChange={setTimeRange}>
                   <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="week">Week</TabsTrigger>
-                    <TabsTrigger value="month">Month</TabsTrigger>
+                    <TabsTrigger value="week" className="font-bold text-red-600">Week</TabsTrigger>
+                    <TabsTrigger value="month" className="font-bold text-red-600">Month</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </CardHeader>
