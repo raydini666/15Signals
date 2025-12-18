@@ -953,10 +953,10 @@ export default function ConnectionsPage() {
                               </div>
                             )}
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-semibold truncate">
+                              <h3 className="font-bold text-red-600 truncate">
                                 {invitation.first_name || ''} {invitation.last_name || ''}
                               </h3>
-                              <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                              <p className="text-sm text-red-600 line-clamp-2 mt-1 font-bold">
                                 {invitation.headline || 'No headline'}
                               </p>
                               <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
