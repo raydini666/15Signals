@@ -233,8 +233,9 @@ export default function DiscoveryPage() {
 
   const canComment = (item: DiscoveryItem) => item.channel === 'linkedin' && !!item.social_id;
 
-  const isLoading = loadingLinkedin || loadingQuora || loadingReddit;
+  const isLoading = loadingLinkedin && linkedinPosts.length === 0;
   const isRefetching = isRefetchingLinkedin || isRefetchingQuora || isRefetchingReddit;
+  const hasAnyPosts = allPosts.length > 0;
 
   if (!connectedAccount && !isLoading) {
     return (
