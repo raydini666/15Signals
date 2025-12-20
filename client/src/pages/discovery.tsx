@@ -91,16 +91,20 @@ function normalizeLinkedInPost(post: any): DiscoveryItem {
 }
 
 function normalizeQuoraPost(post: any): DiscoveryItem {
+  const textData = post.text || {};
+  const title = typeof textData === 'string' ? textData : (textData.title || '');
+  const url = typeof textData === 'object' ? textData.url : (post.share_url || post.url);
+  
   return {
     id: post.id || Math.random().toString(),
-    title: post.text || '',
+    title: title,
     content: post.answer || post.content || '',
-    author: post.author?.name || '',
+    author: post.author?.name || textData.authorName || '',
     source: 'Quora',
-    sourceUrl: post.share_url || post.url,
-    publishedAt: post.date,
+    sourceUrl: url,
+    publishedAt: typeof textData === 'object' ? textData.postedTime : post.date,
     likes: post.reaction_counter || 0,
-    comments: post.comment_counter || 0,
+    comments: post.comment_counter || textData.commentCount || 0,
     channel: 'quora',
     matchedTopics: post.matchedTopics || [],
   };
@@ -194,14 +198,17 @@ export default function DiscoveryPage() {
       topic,
       posts: filteredPosts.filter(post => {
         const matchedTopics = post.matchedTopics || [];
+        const title = (typeof post.title === 'string' ? post.title : '').toLowerCase();
+        const content = (typeof post.content === 'string' ? post.content : '').toLowerCase();
+        
         return matchedTopics.some(mt => 
           mt.toLowerCase() === topic.name.toLowerCase() ||
           keywords.some(kw => mt.toLowerCase().includes(kw.toLowerCase()))
         ) ||
-        keywords.some(kw => 
-          post.title.toLowerCase().includes(kw.toLowerCase()) ||
-          post.content.toLowerCase().includes(kw.toLowerCase())
-        );
+        keywords.some(kw => {
+          const keyword = kw.toLowerCase();
+          return title.includes(keyword) || content.includes(keyword);
+        });
       }),
     };
   }).filter(group => group.posts.length > 0);
