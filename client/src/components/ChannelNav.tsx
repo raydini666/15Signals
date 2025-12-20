@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 import { Linkedin, Globe } from "lucide-react";
-import { SiReddit, SiQuora } from "react-icons/si";
+import { SiQuora } from "react-icons/si";
 
-export type ChannelType = 'all' | 'linkedin' | 'reddit' | 'quora';
+export type ChannelType = 'all' | 'linkedin' | 'quora';
 
 interface Channel {
   id: ChannelType;
@@ -13,7 +13,6 @@ interface Channel {
 const channels: Channel[] = [
   { id: 'all', label: 'All', icon: <Globe className="w-4 h-4" /> },
   { id: 'linkedin', label: 'LinkedIn', icon: <Linkedin className="w-4 h-4" /> },
-  { id: 'reddit', label: 'Reddit', icon: <SiReddit className="w-4 h-4" /> },
   { id: 'quora', label: 'Quora', icon: <SiQuora className="w-4 h-4" /> },
 ];
 

@@ -13,7 +13,7 @@ export interface DiscoveryItem {
   publishedAt?: string | Date;
   likes?: number;
   comments?: number;
-  channel: 'linkedin' | 'reddit' | 'quora' | 'websites' | 'newsletters';
+  channel: 'linkedin' | 'quora';
   matchedTopics?: string[];
   social_id?: string;
 }
