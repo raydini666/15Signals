@@ -110,6 +110,21 @@ function normalizeQuoraPost(post: any): DiscoveryItem {
   };
 }
 
+function normalizeRedditPost(post: any): DiscoveryItem {
+  return {
+    id: post.id || Math.random().toString(),
+    title: post.text || '',
+    content: post.body || '',
+    author: post.author?.name || '',
+    source: post.subreddit ? `r/${post.subreddit}` : 'Reddit',
+    sourceUrl: post.share_url,
+    publishedAt: post.date,
+    likes: post.reaction_counter || 0,
+    comments: post.comment_counter || 0,
+    channel: 'reddit',
+    matchedTopics: post.matchedTopics || [],
+  };
+}
 
 export default function DiscoveryPage() {
   const [activeTab, setActiveTab] = useState<'me' | 'explore'>('me');
@@ -155,10 +170,23 @@ export default function DiscoveryPage() {
     staleTime: 10 * 60 * 1000,
   });
 
+  const {
+    data: redditData,
+    isLoading: loadingReddit,
+    refetch: refetchReddit,
+    isRefetching: isRefetchingReddit,
+  } = useQuery({
+    queryKey: ['discover-reddit', DEMO_USER_ID],
+    queryFn: () => discoveryApi.getRedditPosts(DEMO_USER_ID, 30),
+    enabled: activeChannel === 'all' || activeChannel === 'reddit',
+    staleTime: 10 * 60 * 1000,
+  });
+
   const linkedinPosts = (linkedinData?.items || []).map(normalizeLinkedInPost);
   const quoraPosts = (quoraData?.items || []).map(normalizeQuoraPost);
+  const redditPosts = (redditData?.items || []).map(normalizeRedditPost);
 
-  const allPosts: DiscoveryItem[] = [...linkedinPosts, ...quoraPosts];
+  const allPosts: DiscoveryItem[] = [...linkedinPosts, ...quoraPosts, ...redditPosts];
 
   const filteredPosts = activeChannel === 'all' 
     ? allPosts 
@@ -188,6 +216,7 @@ export default function DiscoveryPage() {
   const handleRefresh = () => {
     refetchLinkedin();
     if (activeChannel === 'all' || activeChannel === 'quora') refetchQuora();
+    if (activeChannel === 'all' || activeChannel === 'reddit') refetchReddit();
   };
 
   const handleComment = (item: DiscoveryItem) => {
@@ -205,7 +234,7 @@ export default function DiscoveryPage() {
   const canComment = (item: DiscoveryItem) => item.channel === 'linkedin' && !!item.social_id;
 
   const isLoading = loadingLinkedin && linkedinPosts.length === 0;
-  const isRefetching = isRefetchingLinkedin || isRefetchingQuora;
+  const isRefetching = isRefetchingLinkedin || isRefetchingQuora || isRefetchingReddit;
   const hasAnyPosts = allPosts.length > 0;
 
   if (!connectedAccount && !isLoading) {
