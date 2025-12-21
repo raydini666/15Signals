@@ -1954,6 +1954,41 @@ export async function registerRoutes(
         });
       }
       
+      // Cache LinkedIn posts for future requests
+      if (relevantPosts.length > 0) {
+        const extractThumbnail = (post: any) => {
+          if (post.attachments && Array.isArray(post.attachments)) {
+            for (const att of post.attachments) {
+              if (att.image_url) return att.image_url;
+              if (att.thumbnail) return att.thumbnail;
+            }
+          }
+          return null;
+        };
+        
+        const cacheItems = relevantPosts.map((post: any) => ({
+          userId,
+          externalId: `linkedin-${post.social_id || post.id}`,
+          platform: 'linkedin',
+          title: post.text?.substring(0, 500) || '',
+          content: post.text || '',
+          authorName: post.author?.name || '',
+          authorHeadline: post.author?.headline || '',
+          sourceUrl: post.share_url || '',
+          thumbnailUrl: extractThumbnail(post),
+          reactionCount: post.reaction_counter || 0,
+          commentCount: post.comment_counter || 0,
+          publishedAt: post.parsed_datetime ? new Date(post.parsed_datetime) : null,
+          matchedTopics: post.matchedTopics || [],
+          matchedKeywords: post.matchedKeywords || [],
+          relevanceScore: post.relevanceScore || 0,
+        }));
+        
+        storage.upsertDiscoveryItems(cacheItems).catch(err => 
+          console.error('Failed to cache LinkedIn items:', err.message)
+        );
+      }
+      
       res.json({
         items: relevantPosts,
         topics: activeTopics.map(t => ({ id: t.id, name: t.name, keywords: t.keywords })),
