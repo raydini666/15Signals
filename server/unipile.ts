@@ -317,11 +317,95 @@ export async function getLinkedInConnections(accountId: string, limit: number = 
   }
 }
 
+// Fetch LinkedIn home feed posts from connections/followed accounts
+export async function getLinkedInHomeFeed(accountId: string, limit: number = 50): Promise<any> {
+  if (!UNIPILE_DSN || !UNIPILE_API_KEY) {
+    throw new Error('Unipile client not initialized.');
+  }
+
+  try {
+    // Use Unipile's magic route to access LinkedIn's feed API
+    const feedUrl = `${UNIPILE_DSN}/api/v1/linkedin`;
+    
+    const response = await fetch(feedUrl, {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': UNIPILE_API_KEY,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        account_id: accountId,
+        method: 'GET',
+        request_url: `https://www.linkedin.com/voyager/api/feed/updatesV2?count=${limit}&q=topMainFeed&moduleKey=home-module`,
+        encoding: false,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('Feed API error:', errorData);
+      // Fall back to search if feed fails
+      return { items: [], error: 'Feed API not available' };
+    }
+
+    const data = await response.json();
+    
+    // Transform LinkedIn feed response to our format
+    const posts = extractPostsFromFeed(data);
+    return { items: posts };
+  } catch (error: any) {
+    console.error('Failed to fetch LinkedIn feed:', error.message);
+    return { items: [], error: error.message };
+  }
+}
+
+// Helper to extract posts from LinkedIn's feed response format
+function extractPostsFromFeed(feedData: any): any[] {
+  const posts: any[] = [];
+  
+  try {
+    // LinkedIn feed data structure can vary, handle different formats
+    const elements = feedData?.elements || feedData?.data?.elements || feedData?.items || [];
+    
+    for (const element of elements) {
+      // Skip non-post items (ads, suggestions, etc.)
+      if (!element || element.type === 'SYSTEM' || element.type === 'AD') continue;
+      
+      const post = element.value?.activity || element.activity || element.post || element;
+      if (!post) continue;
+      
+      const text = post.commentary?.text?.text || post.text || post.content?.text || '';
+      if (!text) continue;
+      
+      posts.push({
+        type: 'POST',
+        provider: 'LINKEDIN',
+        social_id: post.urn || post.id || element.id,
+        share_url: post.shareUrl || `https://www.linkedin.com/posts/${post.id || ''}`,
+        date: post.postedAt || post.created?.time || '',
+        parsed_datetime: post.created?.time ? new Date(post.created.time).toISOString() : new Date().toISOString(),
+        comment_counter: post.socialDetail?.totalSocialActivityCounts?.numComments || post.commentCount || 0,
+        reaction_counter: post.socialDetail?.totalSocialActivityCounts?.numLikes || post.likeCount || 0,
+        repost_counter: post.socialDetail?.totalSocialActivityCounts?.numShares || 0,
+        text: text,
+        author: {
+          name: post.actor?.name?.text || post.author?.name || 'Unknown',
+          public_identifier: post.actor?.publicIdentifier || post.author?.username || '',
+          headline: post.actor?.description?.text || post.author?.headline || '',
+        },
+      });
+    }
+  } catch (e) {
+    console.error('Error parsing feed data:', e);
+  }
+  
+  return posts;
+}
+
 export async function getLinkedInFeed(accountId: string, limit: number = 20): Promise<any> {
-  // This function is deprecated - use searchLinkedInPosts instead
-  // Returns empty items to prevent errors in existing code
-  console.warn('getLinkedInFeed is deprecated. Use searchLinkedInPosts for topic-based discovery.');
-  return { items: [] };
+  // Redirect to home feed function
+  return getLinkedInHomeFeed(accountId, limit);
 }
 
 // LinkedIn search options interface

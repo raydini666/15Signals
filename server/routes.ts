@@ -14,6 +14,7 @@ import {
   getMyLinkedInPosts,
   getLinkedInConnections,
   getLinkedInFeed,
+  getLinkedInHomeFeed,
   searchLinkedInPosts,
   getLinkedInFollowers,
   getLinkedInFollowing,
@@ -1870,9 +1871,30 @@ export async function registerRoutes(
       });
       logId = log.id;
       
-      const feedData = await searchLinkedInPosts(connectedAccount.unipileAccountId, searchQuery, limit);
+      // Fetch both home feed AND search results in parallel, then filter locally
+      const [homeFeedData, searchData] = await Promise.all([
+        getLinkedInHomeFeed(connectedAccount.unipileAccountId, limit).catch(err => {
+          console.error('Home feed fetch failed:', err.message);
+          return { items: [] };
+        }),
+        searchLinkedInPosts(connectedAccount.unipileAccountId, searchQuery, limit).catch(err => {
+          console.error('Search fetch failed:', err.message);
+          return { items: [] };
+        }),
+      ]);
       await trackApiUsage(connectedAccount.id, 'search', 1);
-      const posts = feedData?.items || [];
+      
+      // Combine and deduplicate posts from both sources
+      const allPosts = [...(homeFeedData?.items || []), ...(searchData?.items || [])];
+      const seenIds = new Set<string>();
+      const posts = allPosts.filter(post => {
+        const id = post.social_id || post.id || '';
+        if (seenIds.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      });
+      
+      console.log(`Discovery: ${homeFeedData?.items?.length || 0} home feed + ${searchData?.items?.length || 0} search = ${posts.length} unique posts`);
       
       const scoredPosts = posts.map((post: any) => {
         const text = (post.text || '').toLowerCase();
