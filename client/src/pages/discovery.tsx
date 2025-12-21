@@ -448,6 +448,7 @@ export default function DiscoveryPage() {
     queryFn: () => sidekickApi.topics.list(DEMO_USER_ID),
   });
 
+  // All social media fetching is MANUAL - users must click refresh to load content
   const {
     data: linkedinData,
     isLoading: loadingLinkedin,
@@ -456,8 +457,8 @@ export default function DiscoveryPage() {
   } = useQuery({
     queryKey: ['discover-posts', DEMO_USER_ID],
     queryFn: () => discoveryApi.getTopicPosts(DEMO_USER_ID, 50),
-    enabled: !!connectedAccount,
-    staleTime: 5 * 60 * 1000,
+    enabled: false, // Manual mode - don't auto-fetch
+    staleTime: 10 * 60 * 1000,
   });
 
   const {
@@ -467,7 +468,7 @@ export default function DiscoveryPage() {
   } = useQuery({
     queryKey: ['discover-quora', DEMO_USER_ID],
     queryFn: () => discoveryApi.getQuoraPosts(DEMO_USER_ID, 30),
-    enabled: activeChannel === 'all' || activeChannel === 'quora',
+    enabled: false, // Manual mode - don't auto-fetch
     staleTime: 10 * 60 * 1000,
   });
 
@@ -478,7 +479,7 @@ export default function DiscoveryPage() {
   } = useQuery({
     queryKey: ['discover-reddit', DEMO_USER_ID],
     queryFn: () => discoveryApi.getRedditPosts(DEMO_USER_ID, 30),
-    enabled: activeChannel === 'all' || activeChannel === 'reddit',
+    enabled: false, // Manual mode - don't auto-fetch
     staleTime: 10 * 60 * 1000,
   });
 
