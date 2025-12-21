@@ -795,3 +795,32 @@ export const engagementAnalysis = pgTable("engagement_analysis", {
 export const insertEngagementAnalysisSchema = createInsertSchema(engagementAnalysis).omit({ id: true, createdAt: true });
 export type InsertEngagementAnalysis = z.infer<typeof insertEngagementAnalysisSchema>;
 export type EngagementAnalysis = typeof engagementAnalysis.$inferSelect;
+
+// Discovery items cache - store scraped content for persistence
+export const discoveryItems = pgTable("discovery_items", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  externalId: text("external_id").notNull(), // Original ID from source (reddit post id, linkedin social_id, etc.)
+  platform: text("platform").notNull(), // linkedin, quora, reddit
+  title: text("title"),
+  content: text("content"),
+  authorName: text("author_name"),
+  authorHeadline: text("author_headline"),
+  sourceUrl: text("source_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  reactionCount: integer("reaction_count").default(0),
+  commentCount: integer("comment_count").default(0),
+  publishedAt: timestamp("published_at"),
+  matchedTopics: text("matched_topics").array().default(sql`'{}'::text[]`),
+  matchedKeywords: text("matched_keywords").array().default(sql`'{}'::text[]`),
+  relevanceScore: integer("relevance_score").default(0),
+  rawData: jsonb("raw_data"), // Full original response for debugging
+  fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("discovery_items_user_external_platform_idx").on(table.userId, table.externalId, table.platform),
+]);
+
+export const insertDiscoveryItemSchema = createInsertSchema(discoveryItems).omit({ id: true, createdAt: true });
+export type InsertDiscoveryItem = z.infer<typeof insertDiscoveryItemSchema>;
+export type DiscoveryItem = typeof discoveryItems.$inferSelect;

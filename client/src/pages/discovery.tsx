@@ -354,6 +354,15 @@ function DiscoverySidebar({
 }
 
 function normalizeLinkedInPost(post: any): DiscoveryItem {
+  // Extract thumbnail from various possible locations
+  let thumbnailUrl = post.thumbnail || post.image || post.thumbnailUrl;
+  
+  // LinkedIn posts often have attachments array with images/videos
+  if (!thumbnailUrl && post.attachments?.length > 0) {
+    const attachment = post.attachments[0];
+    thumbnailUrl = attachment.url || attachment.image_url || attachment.preview_url;
+  }
+  
   return {
     id: post.id || post.post_id || Math.random().toString(),
     title: post.title || '',
@@ -361,7 +370,7 @@ function normalizeLinkedInPost(post: any): DiscoveryItem {
     author: post.author?.name || post.author_name || '',
     source: post.author?.name || 'LinkedIn',
     sourceUrl: post.share_url || post.url,
-    thumbnailUrl: post.thumbnail || post.image,
+    thumbnailUrl,
     publishedAt: post.date || post.published_at,
     likes: post.reaction_counter || post.likes || 0,
     comments: post.comment_counter || post.comments || 0,
@@ -392,6 +401,14 @@ function normalizeQuoraPost(post: any): DiscoveryItem {
 }
 
 function normalizeRedditPost(post: any): DiscoveryItem {
+  // Extract thumbnail from Reddit data - it can be in various fields
+  let thumbnailUrl = post.thumbnail || post.thumbnailUrl || post.preview_url;
+  
+  // Reddit thumbnails can be 'self', 'default', 'nsfw' which are not valid URLs
+  if (thumbnailUrl && (thumbnailUrl === 'self' || thumbnailUrl === 'default' || thumbnailUrl === 'nsfw' || !thumbnailUrl.startsWith('http'))) {
+    thumbnailUrl = undefined;
+  }
+  
   return {
     id: post.id || Math.random().toString(),
     title: post.text || '',
@@ -399,6 +416,7 @@ function normalizeRedditPost(post: any): DiscoveryItem {
     author: post.author?.name || '',
     source: post.subreddit ? `r/${post.subreddit}` : 'Reddit',
     sourceUrl: post.share_url,
+    thumbnailUrl,
     publishedAt: post.date,
     likes: post.reaction_counter || 0,
     comments: post.comment_counter || 0,
