@@ -501,7 +501,7 @@ export default function DiscoveryPage() {
       // Explore: show all posts without topic filtering
       // Skip topic filter for explore tab
     } else {
-      // For You: Apply topic filter based on user's topics
+      // For You: Apply topic filter only when a specific topic is selected
       if (selectedTopicId !== null) {
         const topic = topics.find(t => t.id === selectedTopicId);
         if (topic) {
@@ -521,29 +521,8 @@ export default function DiscoveryPage() {
             });
           });
         }
-      } else {
-        // Default For You: filter to posts matching any user topic
-        const activeTopics = topics.filter(t => t.isActive);
-        if (activeTopics.length > 0) {
-          posts = posts.filter(post => {
-            const matchedTopics = post.matchedTopics || [];
-            const title = (typeof post.title === 'string' ? post.title : '').toLowerCase();
-            const content = (typeof post.content === 'string' ? post.content : '').toLowerCase();
-            
-            return activeTopics.some(topic => {
-              const keywords = topic.keywords || [];
-              return matchedTopics.some(mt => 
-                mt.toLowerCase() === topic.name.toLowerCase() ||
-                keywords.some(kw => mt.toLowerCase().includes(kw.toLowerCase()))
-              ) ||
-              keywords.some(kw => {
-                const keyword = kw.toLowerCase();
-                return title.includes(keyword) || content.includes(keyword);
-              });
-            });
-          });
-        }
       }
+      // When no topic selected, show all posts (personalized feed based on API results)
     }
 
     // Channel filter (applies to all tabs)
