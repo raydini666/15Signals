@@ -1851,8 +1851,12 @@ export async function registerRoutes(
         return res.json({ items: [], topics: [], message: "No active topics defined. Add topics in the Training section." });
       }
       
+      // Build search query with quoted multi-word phrases for better matching
       const allKeywords = activeTopics.flatMap(t => t.keywords || []);
-      const searchQuery = allKeywords.slice(0, 5).join(" OR ");
+      const formattedKeywords = allKeywords.slice(0, 5).map(kw => 
+        kw.includes(' ') ? `"${kw}"` : kw
+      );
+      const searchQuery = formattedKeywords.join(" OR ");
       
       // Log the automation run
       const log = await storage.createAutomationLog({
@@ -1877,7 +1881,7 @@ export async function registerRoutes(
         
         const matchedTopics: string[] = [];
         const matchedKeywords: string[] = [];
-        let relevanceScore = 0;
+        let keywordScore = 0;
         
         for (const topic of activeTopics) {
           const topicKeywords = topic.keywords || [];
@@ -1892,14 +1896,18 @@ export async function registerRoutes(
           
           if (topicMatches > 0) {
             matchedTopics.push(topic.name);
-            relevanceScore += topicMatches * topic.priority;
+            keywordScore += topicMatches * topic.priority;
           }
         }
         
-        if (post.reaction_counter > 50) relevanceScore += 5;
-        if (post.reaction_counter > 200) relevanceScore += 10;
-        if (post.comment_counter > 10) relevanceScore += 5;
-        if (post.comment_counter > 50) relevanceScore += 10;
+        // Only boost engagement score if post actually matches keywords
+        let relevanceScore = keywordScore;
+        if (keywordScore > 0) {
+          if (post.reaction_counter > 50) relevanceScore += 5;
+          if (post.reaction_counter > 200) relevanceScore += 10;
+          if (post.comment_counter > 10) relevanceScore += 5;
+          if (post.comment_counter > 50) relevanceScore += 10;
+        }
         
         return {
           ...post,
