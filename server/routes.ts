@@ -2268,25 +2268,62 @@ export async function registerRoutes(
   });
 
   // Reddit content discovery - FREE using public JSON endpoints (no API key required)
+  // Uses database caching to avoid repeated API calls
   app.get("/api/discover/reddit/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       const limit = parseInt(req.query.limit as string) || 20;
       const customTopic = (req.query.topic as string || '').trim();
+      const forceRefresh = req.query.refresh === 'true';
+      
+      const topics = await storage.getTopicsByUserId(userId);
+      const activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
+      
+      // Check cache freshness (10 minute TTL)
+      const CACHE_TTL_MS = 10 * 60 * 1000;
+      const lastFetched = await storage.getDiscoveryItemsFreshness(userId, 'reddit');
+      const isCacheFresh = lastFetched && (Date.now() - lastFetched.getTime()) < CACHE_TTL_MS;
+      
+      // Return cached data if fresh and not forcing refresh
+      if (isCacheFresh && !forceRefresh && !customTopic) {
+        const cachedItems = await storage.getDiscoveryItems(userId, 'reddit', limit);
+        const items = cachedItems.map(item => ({
+          id: item.externalId,
+          text: item.title,
+          body: item.content,
+          share_url: item.sourceUrl,
+          subreddit: '',
+          author: { name: item.authorName || '', headline: item.authorHeadline || '' },
+          reaction_counter: item.reactionCount || 0,
+          comment_counter: item.commentCount || 0,
+          matchedTopics: item.matchedTopics || [],
+          matchedKeywords: item.matchedKeywords || [],
+          relevanceScore: item.relevanceScore || 0,
+          platform: 'reddit',
+          date: item.publishedAt?.toISOString() || '',
+          thumbnail: item.thumbnailUrl,
+          fromCache: true,
+        }));
+        
+        return res.json({
+          items,
+          topics: activeTopics.map((t: { id: number; name: string; keywords: string[] }) => ({ id: t.id, name: t.name, keywords: t.keywords })),
+          totalResults: items.length,
+          searchQuery: '',
+          searchTopic: null,
+          fromCache: true,
+        });
+      }
       
       const { searchRedditPosts, calculateRedditRelevance } = await import("./reddit-scraper");
       
       let searchQuery: string;
-      let activeTopics: any[] = [];
       let allKeywords: string[] = [];
       
       if (customTopic) {
         searchQuery = customTopic;
         allKeywords = customTopic.toLowerCase().split(/\s+/).filter((k: string) => k.length > 2);
       } else {
-        const topics = await storage.getTopicsByUserId(userId);
-        activeTopics = topics.filter((t: { isActive: boolean }) => t.isActive);
-        
         if (activeTopics.length === 0) {
           return res.json({ 
             items: [], 
@@ -2349,6 +2386,32 @@ export async function registerRoutes(
       });
       
       items.sort((a: any, b: any) => b.relevanceScore - a.relevanceScore);
+      
+      // Cache items for future requests (don't cache custom topic searches)
+      if (!customTopic && items.length > 0) {
+        const cacheItems = items.map((item: any) => ({
+          userId,
+          externalId: item.id,
+          platform: 'reddit',
+          title: item.text,
+          content: item.body,
+          authorName: item.author?.name,
+          authorHeadline: item.author?.headline,
+          sourceUrl: item.share_url,
+          thumbnailUrl: item.thumbnail,
+          reactionCount: item.reaction_counter,
+          commentCount: item.comment_counter,
+          publishedAt: item.date ? new Date(item.date) : null,
+          matchedTopics: item.matchedTopics,
+          matchedKeywords: item.matchedKeywords,
+          relevanceScore: item.relevanceScore,
+        }));
+        
+        // Cache asynchronously, don't block response
+        storage.upsertDiscoveryItems(cacheItems).catch(err => 
+          console.error('Failed to cache Reddit items:', err.message)
+        );
+      }
       
       res.json({
         items,

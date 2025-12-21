@@ -82,6 +82,9 @@ import {
   scraperSettings,
   type ScraperSettings,
   type InsertScraperSettings,
+  discoveryItems,
+  type DiscoveryItem,
+  type InsertDiscoveryItem,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -196,6 +199,11 @@ export interface IStorage {
   getAutomationLogs(userId: number, limit?: number): Promise<AutomationLog[]>;
   createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog>;
   updateAutomationLog(id: number, updates: Partial<AutomationLog>): Promise<void>;
+
+  // Discovery Items Cache
+  getDiscoveryItems(userId: number, platform?: string, limit?: number): Promise<DiscoveryItem[]>;
+  upsertDiscoveryItems(items: InsertDiscoveryItem[]): Promise<void>;
+  getDiscoveryItemsFreshness(userId: number, platform: string): Promise<Date | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -922,6 +930,59 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+
+  // Discovery Items Cache
+  async getDiscoveryItems(userId: number, platform?: string, limit: number = 100): Promise<DiscoveryItem[]> {
+    if (platform) {
+      return await db
+        .select()
+        .from(discoveryItems)
+        .where(and(eq(discoveryItems.userId, userId), eq(discoveryItems.platform, platform)))
+        .orderBy(desc(discoveryItems.fetchedAt))
+        .limit(limit);
+    }
+    return await db
+      .select()
+      .from(discoveryItems)
+      .where(eq(discoveryItems.userId, userId))
+      .orderBy(desc(discoveryItems.fetchedAt))
+      .limit(limit);
+  }
+
+  async upsertDiscoveryItems(items: InsertDiscoveryItem[]): Promise<void> {
+    if (items.length === 0) return;
+    
+    for (const item of items) {
+      await db
+        .insert(discoveryItems)
+        .values(item)
+        .onConflictDoUpdate({
+          target: [discoveryItems.userId, discoveryItems.externalId, discoveryItems.platform],
+          set: {
+            title: item.title,
+            content: item.content,
+            authorName: item.authorName,
+            thumbnailUrl: item.thumbnailUrl,
+            reactionCount: item.reactionCount,
+            commentCount: item.commentCount,
+            matchedTopics: item.matchedTopics,
+            matchedKeywords: item.matchedKeywords,
+            relevanceScore: item.relevanceScore,
+            fetchedAt: new Date(),
+          },
+        });
+    }
+  }
+
+  async getDiscoveryItemsFreshness(userId: number, platform: string): Promise<Date | null> {
+    const [latest] = await db
+      .select({ fetchedAt: discoveryItems.fetchedAt })
+      .from(discoveryItems)
+      .where(and(eq(discoveryItems.userId, userId), eq(discoveryItems.platform, platform)))
+      .orderBy(desc(discoveryItems.fetchedAt))
+      .limit(1);
+    return latest?.fetchedAt || null;
   }
 }
 
