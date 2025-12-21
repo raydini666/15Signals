@@ -29,14 +29,14 @@ export interface DiscoveryItem {
   publishedAt?: string;
   likes?: number;
   comments?: number;
-  channel: 'linkedin' | 'twitter' | 'quora' | 'reddit';
+  channel: 'linkedin' | 'quora' | 'reddit';
   matchedTopics?: string[];
   social_id?: string;
   trendTag?: string;
 }
 
 type TabType = 'forYou' | 'explore' | 'readLater';
-type ChannelType = 'all' | 'linkedin' | 'twitter';
+type ChannelType = 'all' | 'linkedin' | 'quora' | 'reddit';
 type SmartFeedType = 'all' | 'highEngagement' | 'influencer' | 'breaking';
 
 function NoAccountState() {
@@ -449,7 +449,18 @@ export default function DiscoveryPage() {
   } = useQuery({
     queryKey: ['discover-quora', DEMO_USER_ID],
     queryFn: () => discoveryApi.getQuoraPosts(DEMO_USER_ID, 30),
-    enabled: activeChannel === 'all',
+    enabled: activeChannel === 'all' || activeChannel === 'quora',
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const {
+    data: redditData,
+    refetch: refetchReddit,
+    isRefetching: isRefetchingReddit,
+  } = useQuery({
+    queryKey: ['discover-reddit', DEMO_USER_ID],
+    queryFn: () => discoveryApi.getRedditPosts(DEMO_USER_ID, 30),
+    enabled: activeChannel === 'all' || activeChannel === 'reddit',
     staleTime: 10 * 60 * 1000,
   });
 
@@ -463,9 +474,14 @@ export default function DiscoveryPage() {
     [quoraData]
   );
 
+  const redditPosts = useMemo(() => 
+    (redditData?.items || []).map(normalizeRedditPost), 
+    [redditData]
+  );
+
   const allPosts: DiscoveryItem[] = useMemo(() => 
-    [...linkedinPosts, ...quoraPosts],
-    [linkedinPosts, quoraPosts]
+    [...linkedinPosts, ...quoraPosts, ...redditPosts],
+    [linkedinPosts, quoraPosts, redditPosts]
   );
 
   const topicCounts = useMemo(() => {
@@ -577,6 +593,7 @@ export default function DiscoveryPage() {
   const handleRefresh = () => {
     refetchLinkedin();
     refetchQuora();
+    refetchReddit();
   };
 
   const handleComment = (item: DiscoveryItem) => {
@@ -602,7 +619,7 @@ export default function DiscoveryPage() {
   };
 
   const isLoading = loadingLinkedin && linkedinPosts.length === 0;
-  const isRefetching = isRefetchingLinkedin || isRefetchingQuora;
+  const isRefetching = isRefetchingLinkedin || isRefetchingQuora || isRefetchingReddit;
 
   if (!connectedAccount && !isLoading) {
     return (
@@ -662,12 +679,21 @@ export default function DiscoveryPage() {
                 
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-muted-foreground">CHANNELS</span>
-                  <div className="flex items-center bg-muted rounded-lg p-1">
+                  <div className="flex items-center bg-muted rounded-lg p-1 gap-1">
                     <Button
-                      variant={activeChannel === 'all' || activeChannel === 'linkedin' ? 'secondary' : 'ghost'}
+                      variant={activeChannel === 'all' ? 'secondary' : 'ghost'}
                       size="sm"
                       className="h-7 text-xs"
-                      onClick={() => setActiveChannel(activeChannel === 'linkedin' ? 'all' : 'linkedin')}
+                      onClick={() => setActiveChannel('all')}
+                      data-testid="channel-all"
+                    >
+                      All
+                    </Button>
+                    <Button
+                      variant={activeChannel === 'linkedin' ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => setActiveChannel('linkedin')}
                       data-testid="channel-linkedin"
                     >
                       <svg className="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="currentColor">
@@ -676,16 +702,28 @@ export default function DiscoveryPage() {
                       LinkedIn
                     </Button>
                     <Button
-                      variant={activeChannel === 'twitter' ? 'secondary' : 'ghost'}
+                      variant={activeChannel === 'quora' ? 'secondary' : 'ghost'}
                       size="sm"
                       className="h-7 text-xs"
-                      onClick={() => setActiveChannel(activeChannel === 'twitter' ? 'all' : 'twitter')}
-                      data-testid="channel-twitter"
+                      onClick={() => setActiveChannel('quora')}
+                      data-testid="channel-quora"
                     >
                       <svg className="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                        <path d="M12.033 19.27c-.966-1.628-2.073-3.266-4.092-3.266-.376 0-.756.057-1.124.17l-.548-.973c.864-.748 2.063-1.166 3.477-1.166 2.169 0 3.593 1.085 4.706 2.675.343-1.023.527-2.258.527-3.71 0-4.62-1.814-7.51-5.01-7.51-3.186 0-5.01 2.89-5.01 7.51 0 4.61 1.824 7.5 5.01 7.5.72 0 1.387-.09 2.003-.27l.06.04zm-2.04 1.82C4.72 21.09 0 17.01 0 10.5 0 4.1 4.72 0 9.99 0s9.99 4.1 9.99 10.5c0 3.03-.947 5.64-2.528 7.57.754 1.053 1.537 1.72 2.537 1.72.613 0 .97-.2 1.32-.57l.848.55c-.46.87-1.61 2.23-3.77 2.23-2.16 0-3.61-1.16-4.87-2.91-.53.08-1.07.13-1.62.13-.59 0-1.14-.06-1.67-.14l-.23-.01z" />
                       </svg>
-                      Twitter
+                      Quora
+                    </Button>
+                    <Button
+                      variant={activeChannel === 'reddit' ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => setActiveChannel('reddit')}
+                      data-testid="channel-reddit"
+                    >
+                      <svg className="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249 0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249 0-.687-.562-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .463c.842.842 2.484.913 2.961.913.477 0 2.105-.056 2.961-.913a.361.361 0 0 0 .029-.463.33.33 0 0 0-.464 0c-.547.533-1.684.73-2.512.73-.828 0-1.979-.196-2.512-.73a.326.326 0 0 0-.232-.095z" />
+                      </svg>
+                      Reddit
                     </Button>
                   </div>
                   
