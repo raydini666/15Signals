@@ -12,7 +12,7 @@ import {
   PiSignOut,
   PiTrendUp,
   PiGlobe,
-  PiStudent,
+  PiRobot,
   PiTrophy,
   PiUsers,
   PiShieldCheck,
@@ -44,7 +44,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { href: "/analytics", label: "Analytics", icon: PiChartLineUp },
     { href: "/discovery", label: "Discovery", icon: PiGlobe },
     { href: "/pod", label: "Pod", icon: PiUsers },
-    { href: "/training", label: "Training", icon: PiStudent },
+    { href: "/sidekick", label: "The Sidekick", icon: PiRobot },
     { href: "/performance", label: "Performance", icon: PiTrophy },
     { href: "/settings", label: "Settings", icon: PiGear },
   ];

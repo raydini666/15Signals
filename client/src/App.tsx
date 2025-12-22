@@ -10,7 +10,7 @@ import SavedAnalysisPage from "@/pages/saved-analysis";
 import SettingsPage from "@/pages/settings";
 import TrendingPage from "@/pages/trending";
 import EngagePage from "@/pages/engage";
-import TrainingPage from "@/pages/training";
+import SidekickPage from "@/pages/sidekick";
 import PerformancePage from "@/pages/performance";
 import PodPage from "@/pages/pod";
 import MyPostsPage from "@/pages/my-posts";
@@ -27,7 +27,7 @@ function Router() {
       <Route path="/trending" component={TrendingPage} />
       <Route path="/engage" component={EngagePage} />
       <Route path="/pod" component={PodPage} />
-      <Route path="/training" component={TrainingPage} />
+      <Route path="/sidekick" component={SidekickPage} />
       <Route path="/performance" component={PerformancePage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/my-posts" component={MyPostsPage} />
