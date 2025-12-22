@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { 
   Robot, 
   Sparkle, 
@@ -33,11 +42,64 @@ import {
   Crown,
   Buildings,
   Gear,
-  CaretRight
+  CaretRight,
+  ChatCircle,
+  PaperPlaneTilt,
+  ArrowCounterClockwise
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
 import { Link } from "wouter";
+
+const ONBOARDING_QUESTIONS = [
+  {
+    id: "ideal_client",
+    question: "Who is your ideal client? Describe the type of person or company you most want to work with.",
+    placeholder: "e.g., B2B SaaS founders with 10-50 employees, looking to scale their sales team...",
+    helperText: "Think about your best past clients or dream customers",
+  },
+  {
+    id: "problems_solved",
+    question: "What specific problems do you help your clients solve?",
+    placeholder: "e.g., Struggling to hire quality salespeople, inconsistent sales processes...",
+    helperText: "Focus on the pain points that keep them up at night",
+  },
+  {
+    id: "unique_approach",
+    question: "What makes your approach different from others in your space?",
+    placeholder: "e.g., I combine data-driven methods with hands-on coaching, not just theory...",
+    helperText: "Your unique methodology, experience, or perspective",
+  },
+  {
+    id: "expertise_topics",
+    question: "What topics do you want to be known as an expert in?",
+    placeholder: "e.g., Sales hiring, outbound strategy, startup growth, GTM playbooks...",
+    helperText: "These become your signature content pillars",
+  },
+  {
+    id: "content_style",
+    question: "How would you describe your communication style?",
+    placeholder: "e.g., Direct and actionable, data-backed insights, storytelling with lessons...",
+    helperText: "This helps match your authentic voice",
+  },
+  {
+    id: "success_story",
+    question: "Share a quick success story - how did you help a client achieve results?",
+    placeholder: "e.g., Helped a Series A startup go from 2 to 15 SDRs in 6 months, tripling pipeline...",
+    helperText: "Real examples make your expertise tangible",
+  },
+] as const;
+
+interface OnboardingSession {
+  id: number;
+  userId: number;
+  status: string;
+  currentStep: number;
+  answers: Array<{ questionId: string; answer: string }>;
+  extractedProfile: any;
+  createdAt: string;
+  completedAt: string | null;
+}
 
 interface BusinessProfile {
   id: number;
@@ -101,6 +163,12 @@ export default function SidekickPage() {
   const [topics, setTopics] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [activeTab, setActiveTab] = useState("research");
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [currentAnswer, setCurrentAnswer] = useState("");
+  const [localStep, setLocalStep] = useState(0);
+  const [localAnswers, setLocalAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   const { data: businessProfile, isLoading: loadingProfile } = useQuery<BusinessProfile | null>({
     queryKey: ['business-profile', DEMO_USER_ID],
@@ -110,6 +178,120 @@ export default function SidekickPage() {
       return res.json();
     },
   });
+
+  const { data: onboardingSession } = useQuery<OnboardingSession | null>({
+    queryKey: ['onboarding-session', DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  useEffect(() => {
+    if (onboardingSession && onboardingSession.status === 'in_progress') {
+      setLocalStep(onboardingSession.currentStep);
+      setLocalAnswers(onboardingSession.answers || []);
+    }
+  }, [onboardingSession]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [localAnswers, localStep]);
+
+  const startOnboardingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/start`, {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error('Failed to start onboarding');
+      return res.json();
+    },
+    onSuccess: (session) => {
+      setLocalStep(0);
+      setLocalAnswers([]);
+      setCurrentAnswer("");
+      setShowOnboarding(true);
+      queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+    },
+  });
+
+  const submitAnswerMutation = useMutation({
+    mutationFn: async ({ questionId, answer }: { questionId: string; answer: string }) => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId, answer }),
+      });
+      if (!res.ok) throw new Error('Failed to submit answer');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      const newAnswers = [...localAnswers];
+      const existingIdx = newAnswers.findIndex(a => a.questionId === ONBOARDING_QUESTIONS[localStep].id);
+      if (existingIdx >= 0) {
+        newAnswers[existingIdx] = { questionId: ONBOARDING_QUESTIONS[localStep].id, answer: currentAnswer };
+      } else {
+        newAnswers.push({ questionId: ONBOARDING_QUESTIONS[localStep].id, answer: currentAnswer });
+      }
+      setLocalAnswers(newAnswers);
+      setCurrentAnswer("");
+      setLocalStep(localStep + 1);
+      queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+    },
+  });
+
+  const completeOnboardingMutation = useMutation({
+    mutationFn: async (currentGoal: string) => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentGoal }),
+      });
+      if (!res.ok) throw new Error('Failed to complete onboarding');
+      return res.json();
+    },
+    onSuccess: () => {
+      setShowOnboarding(false);
+      setIsCompleting(false);
+      queryClient.invalidateQueries({ queryKey: ['business-profile', DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+      toast.success("Your profile is ready! The Sidekick now knows your ICP.");
+    },
+    onError: (error) => {
+      setIsCompleting(false);
+      toast.error("Failed to analyze your answers. Please try again.");
+    },
+  });
+
+  const resetOnboardingMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/reset`, {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error('Failed to reset onboarding');
+      return res.json();
+    },
+    onSuccess: () => {
+      setLocalStep(0);
+      setLocalAnswers([]);
+      setCurrentAnswer("");
+      queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+    },
+  });
+
+  const handleSubmitAnswer = () => {
+    if (!currentAnswer.trim()) return;
+    submitAnswerMutation.mutate({
+      questionId: ONBOARDING_QUESTIONS[localStep].id,
+      answer: currentAnswer.trim(),
+    });
+  };
+
+  const handleCompleteOnboarding = () => {
+    setIsCompleting(true);
+    completeOnboardingMutation.mutate(businessProfile?.currentGoal || 'build_authority');
+  };
 
   const { data: briefings, isLoading: loadingBriefings } = useQuery<ResearchBriefing[]>({
     queryKey: ["/api/research/briefings", DEMO_USER_ID],
@@ -271,6 +453,17 @@ export default function SidekickPage() {
                   <Badge variant="outline" className="text-rose-600 border-rose-200 bg-rose-50">
                     {businessProfile?.industry}
                   </Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => startOnboardingMutation.mutate()}
+                    disabled={startOnboardingMutation.isPending}
+                    className="text-slate-500 hover:text-rose-600"
+                    data-testid="button-refine-icp"
+                  >
+                    <ChatCircle className="h-4 w-4 mr-1" />
+                    Refine ICP
+                  </Button>
                 </div>
               </div>
             </CardContent>
@@ -279,21 +472,31 @@ export default function SidekickPage() {
 
         {/* No Profile State */}
         {!hasProfile && !loadingProfile && (
-          <Card className="border-dashed border-2 border-slate-200 bg-slate-50/50">
-            <CardContent className="py-6">
+          <Card className="border-dashed border-2 border-rose-200 bg-gradient-to-br from-rose-50/50 to-white">
+            <CardContent className="py-8">
               <div className="text-center">
-                <Robot className="h-10 w-10 text-slate-400 mx-auto mb-3" />
-                <h3 className="font-medium text-slate-700 mb-1">Set Up Your Sidekick</h3>
-                <p className="text-sm text-slate-500 mb-4 max-w-md mx-auto">
-                  Add your website in Settings to help your Sidekick understand your business and suggest personalized research topics.
+                <div className="w-16 h-16 rounded-2xl bg-rose-100 flex items-center justify-center mx-auto mb-4">
+                  <ChatCircle className="h-8 w-8 text-rose-500" weight="fill" />
+                </div>
+                <h3 className="font-semibold text-lg text-slate-800 mb-2">Let's Get to Know You</h3>
+                <p className="text-sm text-slate-600 mb-6 max-w-md mx-auto">
+                  Answer a few quick questions so your Sidekick can find the right content and opportunities for you.
                 </p>
-                <Link href="/settings">
-                  <Button className="gap-2">
-                    <Gear className="h-4 w-4" />
-                    Configure in Settings
-                    <CaretRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                <Button 
+                  size="lg"
+                  className="gap-2 bg-rose-500 hover:bg-rose-600"
+                  onClick={() => startOnboardingMutation.mutate()}
+                  disabled={startOnboardingMutation.isPending}
+                  data-testid="button-start-onboarding"
+                >
+                  {startOnboardingMutation.isPending ? (
+                    <CircleNotch className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Robot className="h-5 w-5" weight="fill" />
+                  )}
+                  Start Sidekick Setup
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -716,6 +919,173 @@ export default function SidekickPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Onboarding Chat Dialog */}
+      <Dialog open={showOnboarding} onOpenChange={setShowOnboarding}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Robot className="h-5 w-5 text-rose-500" weight="fill" />
+              Sidekick Setup
+            </DialogTitle>
+            <DialogDescription>
+              Answer these questions to help your Sidekick understand your business
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Progress */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-slate-600">
+                Question {Math.min(localStep + 1, ONBOARDING_QUESTIONS.length)} of {ONBOARDING_QUESTIONS.length}
+              </span>
+              <span className="text-slate-500">
+                {Math.round((localStep / ONBOARDING_QUESTIONS.length) * 100)}% complete
+              </span>
+            </div>
+            <Progress value={(localStep / ONBOARDING_QUESTIONS.length) * 100} className="h-2" />
+          </div>
+
+          {/* Chat Area */}
+          <ScrollArea className="flex-1 min-h-[300px] max-h-[400px] pr-4">
+            <div className="space-y-4 py-4">
+              {/* Previous Q&A pairs */}
+              {localAnswers.map((answer, idx) => {
+                const question = ONBOARDING_QUESTIONS.find(q => q.id === answer.questionId);
+                return (
+                  <div key={answer.questionId} className="space-y-2">
+                    {/* Sidekick message */}
+                    <div className="flex gap-3">
+                      <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                        <Robot className="h-4 w-4 text-rose-500" weight="fill" />
+                      </div>
+                      <div className="bg-slate-100 rounded-lg rounded-tl-none p-3 max-w-[85%]">
+                        <p className="text-sm text-slate-700">{question?.question}</p>
+                      </div>
+                    </div>
+                    {/* User answer */}
+                    <div className="flex gap-3 justify-end">
+                      <div className="bg-rose-500 text-white rounded-lg rounded-tr-none p-3 max-w-[85%]">
+                        <p className="text-sm">{answer.answer}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Current question or completion */}
+              {localStep < ONBOARDING_QUESTIONS.length ? (
+                <div className="flex gap-3">
+                  <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <Robot className="h-4 w-4 text-rose-500" weight="fill" />
+                  </div>
+                  <div className="bg-slate-100 rounded-lg rounded-tl-none p-3 max-w-[85%]">
+                    <p className="text-sm text-slate-700">{ONBOARDING_QUESTIONS[localStep].question}</p>
+                    <p className="text-xs text-slate-500 mt-1">{ONBOARDING_QUESTIONS[localStep].helperText}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-3">
+                  <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <Robot className="h-4 w-4 text-rose-500" weight="fill" />
+                  </div>
+                  <div className="bg-gradient-to-r from-rose-50 to-rose-100 rounded-lg rounded-tl-none p-4 max-w-[85%]">
+                    <p className="text-sm text-slate-700 font-medium">
+                      Perfect! I have everything I need.
+                    </p>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Click "Complete Setup" and I'll analyze your answers to create your personalized profile and suggest audience segments.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {isCompleting && (
+                <div className="flex gap-3">
+                  <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                    <CircleNotch className="h-4 w-4 text-rose-500 animate-spin" />
+                  </div>
+                  <div className="bg-slate-100 rounded-lg rounded-tl-none p-3">
+                    <p className="text-sm text-slate-600">Analyzing your answers and creating your profile...</p>
+                  </div>
+                </div>
+              )}
+
+              <div ref={chatEndRef} />
+            </div>
+          </ScrollArea>
+
+          {/* Input Area */}
+          <div className="border-t pt-4 space-y-3">
+            {localStep < ONBOARDING_QUESTIONS.length ? (
+              <div className="flex gap-2">
+                <Textarea
+                  value={currentAnswer}
+                  onChange={(e) => setCurrentAnswer(e.target.value)}
+                  placeholder={ONBOARDING_QUESTIONS[localStep].placeholder}
+                  className="min-h-[80px] resize-none"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSubmitAnswer();
+                    }
+                  }}
+                  data-testid="input-onboarding-answer"
+                />
+                <Button
+                  onClick={handleSubmitAnswer}
+                  disabled={!currentAnswer.trim() || submitAnswerMutation.isPending}
+                  className="shrink-0 bg-rose-500 hover:bg-rose-600"
+                  data-testid="button-submit-answer"
+                >
+                  {submitAnswerMutation.isPending ? (
+                    <CircleNotch className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <PaperPlaneTilt className="h-5 w-5" weight="fill" />
+                  )}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => resetOnboardingMutation.mutate()}
+                  disabled={isCompleting}
+                  className="gap-2"
+                  data-testid="button-restart-onboarding"
+                >
+                  <ArrowCounterClockwise className="h-4 w-4" />
+                  Start Over
+                </Button>
+                <Button
+                  onClick={handleCompleteOnboarding}
+                  disabled={isCompleting}
+                  className="gap-2 bg-rose-500 hover:bg-rose-600"
+                  data-testid="button-complete-onboarding"
+                >
+                  {isCompleting ? (
+                    <>
+                      <CircleNotch className="h-4 w-4 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkle className="h-4 w-4" weight="fill" />
+                      Complete Setup
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+            
+            {localStep > 0 && localStep < ONBOARDING_QUESTIONS.length && (
+              <p className="text-xs text-slate-500 text-center">
+                Press Enter to send, Shift+Enter for new line
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Layout>
   );
 }

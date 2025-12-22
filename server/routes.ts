@@ -3691,5 +3691,73 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Sidekick Onboarding - Start or get current session
+  app.post("/api/sidekick/onboarding/:userId/start", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { startOnboardingSession } = await import("./sidekick-onboarding");
+      const session = await startOnboardingSession(userId);
+      res.json(session);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get current onboarding session
+  app.get("/api/sidekick/onboarding/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getOnboardingSession } = await import("./sidekick-onboarding");
+      const session = await getOnboardingSession(userId);
+      res.json(session);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Submit an answer to the current question
+  app.post("/api/sidekick/onboarding/:userId/answer", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { questionId, answer } = req.body;
+      
+      if (!questionId || !answer) {
+        return res.status(400).json({ error: "questionId and answer are required" });
+      }
+      
+      const { submitOnboardingAnswer } = await import("./sidekick-onboarding");
+      const result = await submitOnboardingAnswer(userId, questionId, answer);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Complete onboarding and generate profile
+  app.post("/api/sidekick/onboarding/:userId/complete", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { currentGoal } = req.body;
+      
+      const { completeOnboarding } = await import("./sidekick-onboarding");
+      const profile = await completeOnboarding(userId, currentGoal || "build_authority");
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Reset onboarding to start fresh
+  app.post("/api/sidekick/onboarding/:userId/reset", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { resetOnboarding } = await import("./sidekick-onboarding");
+      const session = await resetOnboarding(userId);
+      res.json(session);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

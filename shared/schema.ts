@@ -790,6 +790,11 @@ export const userBusinessProfiles = pgTable("user_business_profiles", {
   currentGoal: text("current_goal").default("build_authority"), // build_authority, generate_leads, grow_network, thought_leadership
   crawlStatus: text("crawl_status").default("pending"), // pending, crawling, completed, failed
   lastCrawledAt: timestamp("last_crawled_at"),
+  // ICP source tracking
+  icpSource: text("icp_source").default("none"), // none, website, onboarding, manual
+  signatureTopics: text("signature_topics").array().default(sql`'{}'::text[]`), // Core topics from onboarding
+  communicationStyle: text("communication_style"), // User's preferred style
+  successStory: text("success_story"), // Example success story
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -807,6 +812,64 @@ export const SIDEKICK_GOALS = {
 } as const;
 
 export type SidekickGoal = keyof typeof SIDEKICK_GOALS;
+
+// Sidekick Onboarding Sessions - guided chat for ICP definition
+export const sidekickOnboardingSessions = pgTable("sidekick_onboarding_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("in_progress"), // in_progress, completed, abandoned
+  currentStep: integer("current_step").notNull().default(0),
+  answers: jsonb("answers").notNull().default(sql`'[]'::jsonb`), // Array of {questionId, answer}
+  extractedProfile: jsonb("extracted_profile"), // AI-generated profile from answers
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertSidekickOnboardingSessionSchema = createInsertSchema(sidekickOnboardingSessions).omit({ id: true, createdAt: true });
+export type InsertSidekickOnboardingSession = z.infer<typeof insertSidekickOnboardingSessionSchema>;
+export type SidekickOnboardingSession = typeof sidekickOnboardingSessions.$inferSelect;
+
+// Onboarding questions for guided ICP discovery
+export const ONBOARDING_QUESTIONS = [
+  {
+    id: "ideal_client",
+    question: "Who is your ideal client? Describe the type of person or company you most want to work with.",
+    placeholder: "e.g., B2B SaaS founders with 10-50 employees, looking to scale their sales team...",
+    helperText: "Think about your best past clients or dream customers",
+  },
+  {
+    id: "problems_solved",
+    question: "What specific problems do you help your clients solve?",
+    placeholder: "e.g., Struggling to hire quality salespeople, inconsistent sales processes...",
+    helperText: "Focus on the pain points that keep them up at night",
+  },
+  {
+    id: "unique_approach",
+    question: "What makes your approach different from others in your space?",
+    placeholder: "e.g., I combine data-driven methods with hands-on coaching, not just theory...",
+    helperText: "Your unique methodology, experience, or perspective",
+  },
+  {
+    id: "expertise_topics",
+    question: "What topics do you want to be known as an expert in?",
+    placeholder: "e.g., Sales hiring, outbound strategy, startup growth, GTM playbooks...",
+    helperText: "These become your signature content pillars",
+  },
+  {
+    id: "content_style",
+    question: "How would you describe your communication style?",
+    placeholder: "e.g., Direct and actionable, data-backed insights, storytelling with lessons...",
+    helperText: "This helps match your authentic voice",
+  },
+  {
+    id: "success_story",
+    question: "Share a quick success story - how did you help a client achieve results?",
+    placeholder: "e.g., Helped a Series A startup go from 2 to 15 SDRs in 6 months, tripling pipeline...",
+    helperText: "Real examples make your expertise tangible",
+  },
+] as const;
+
+export type OnboardingQuestionId = typeof ONBOARDING_QUESTIONS[number]["id"];
 
 // Engagement analysis - track who a profile engages with most
 export const engagementAnalysis = pgTable("engagement_analysis", {
