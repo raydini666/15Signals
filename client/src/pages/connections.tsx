@@ -909,21 +909,22 @@ export default function ConnectionsPage() {
 
   return (
     <Layout>
-      <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
+      <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto p-4 md:p-8">
+        {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-heading font-bold text-primary" data-testid="text-page-title">
+            <h1 className="text-3xl font-heading font-bold" data-testid="text-page-title">
               Network
             </h1>
             <p className="text-muted-foreground">
-              Browse your LinkedIn network, followers, and pending invitations.
+              Browse your professional network, followers, and engagement pipeline.
             </p>
           </div>
           <div className="flex gap-2 flex-wrap">
             {connectedAccount && (
               <Button 
                 variant="outline" 
-                className="gap-2"
+                className="gap-2 bg-card"
                 onClick={() => syncMutation.mutate()}
                 disabled={syncMutation.isPending || syncStatus?.syncInProgress}
                 data-testid="button-sync"
@@ -939,7 +940,7 @@ export default function ConnectionsPage() {
             {connectedAccount && viewMode === "table" && (activeTab === 'connections' || activeTab === 'followers') && (
               <Button 
                 variant={selectionMode ? "default" : "outline"} 
-                className="gap-2"
+                className="gap-2 bg-card"
                 onClick={toggleSelectionMode}
                 data-testid="button-enrich-profiles"
               >
@@ -949,7 +950,7 @@ export default function ConnectionsPage() {
             )}
             <Button 
               variant={showIcpSettings ? "default" : "outline"} 
-              className="gap-2"
+              className="gap-2 bg-card"
               onClick={() => setShowIcpSettings(!showIcpSettings)}
               data-testid="button-icp-settings"
             >
@@ -958,6 +959,36 @@ export default function ConnectionsPage() {
             </Button>
           </div>
         </div>
+
+        {/* Connection Analytics Card */}
+        {connectedAccount && !needsInitialSync && (
+          <div className="rounded-xl p-6 bg-gradient-to-r from-rose-500 via-pink-500 to-purple-600 text-white">
+            <div className="flex items-start justify-between">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-lg bg-white/20 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 3V21H21" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M7 14L12 9L16 13L21 8" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold mb-1">Connection Analytics</h2>
+                  <p className="text-white/80 text-sm max-w-md">
+                    Deep dive into your network performance. Analyze connection acceptance rates, engagement velocity, and demographic breakdowns.
+                  </p>
+                </div>
+              </div>
+              <Link href="/analytics">
+                <Button className="bg-white text-purple-600 hover:bg-white/90 gap-2" data-testid="button-view-full-report">
+                  View Full Report
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6 12L10 8L6 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Initial sync prompt */}
         {needsInitialSync && (
@@ -1068,62 +1099,62 @@ export default function ConnectionsPage() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
               {activeTab !== 'invitations' && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <Card>
+                  <Card className="border-0 shadow-sm">
                     <CardContent className="pt-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                          <UserCircle className="h-5 w-5 text-blue-600" />
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center border border-blue-100">
+                          <Users className="h-5 w-5 text-blue-600" />
                         </div>
                         <div>
-                          <p className="text-2xl font-bold">
-                            {activeTab === 'connections' ? connections.length : followers.length}
+                          <p className="text-3xl font-bold">
+                            {(activeTab === 'connections' ? connections.length : followers.length).toLocaleString()}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             Total {activeTab === 'connections' ? 'Connections' : 'Followers'}
                           </p>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                  <Card>
+                  <Card className="border-0 shadow-sm">
                     <CardContent className="pt-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-green-50 flex items-center justify-center border border-green-100">
                           <Target className="h-5 w-5 text-green-600" />
                         </div>
                         <div>
-                          <p className="text-2xl font-bold">{icpMatches}</p>
-                          <p className="text-xs text-muted-foreground">ICP Matches</p>
+                          <p className="text-3xl font-bold">{icpMatches.toLocaleString()}</p>
+                          <p className="text-sm text-muted-foreground">ICP Matches</p>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                  <Card>
+                  <Card className="border-0 shadow-sm">
                     <CardContent className="pt-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-purple-50 flex items-center justify-center border border-purple-100">
                           <Buildings className="h-5 w-5 text-purple-600" />
                         </div>
                         <div>
-                          <p className="text-2xl font-bold">
+                          <p className="text-3xl font-bold">
                             {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
                           </p>
-                          <p className="text-xs text-muted-foreground">Match Rate</p>
+                          <p className="text-sm text-muted-foreground">Match Rate</p>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
-                  <Card>
+                  <Card className="border-0 shadow-sm">
                     <CardContent className="pt-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center border border-orange-100">
                           <Check className="h-5 w-5 text-orange-600" />
                         </div>
                         <div>
-                          <p className="text-2xl font-bold">
-                            {activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length}
+                          <p className="text-3xl font-bold">
+                            {(activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length).toLocaleString()}
                           </p>
-                          <p className="text-xs text-muted-foreground">Showing</p>
+                          <p className="text-sm text-muted-foreground">Showing</p>
                         </div>
                       </div>
                     </CardContent>
@@ -1131,71 +1162,75 @@ export default function ConnectionsPage() {
                 </div>
               )}
 
-              {/* Search bar and tabs in same row */}
-              <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between">
-                <div className="flex gap-2 w-full md:w-auto">
-                  <div className="relative flex-1 md:w-64">
-                    <MagnifyingGlass className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              {/* Search bar and filters row */}
+              <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
+                <div className="flex gap-3 w-full lg:w-auto flex-wrap">
+                  <div className="relative flex-1 lg:w-56">
+                    <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input 
-                      placeholder="Search by name, title, company..." 
-                      className="pl-9 bg-card"
+                      placeholder="Search contact..." 
+                      className="pl-9 bg-card border-0 shadow-sm"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       data-testid="input-search"
                     />
                   </div>
+                  <Button variant="outline" className="gap-2 bg-card border-0 shadow-sm" data-testid="button-date-filter">
+                    <Clock className="h-4 w-4" />
+                    Last 7 Days
+                    <CaretDown className="h-3 w-3" />
+                  </Button>
                   {activeTab !== 'invitations' && (
                     <Button 
                       variant={showICPOnly ? "default" : "outline"} 
-                      className="gap-2"
+                      className={cn("gap-2 border-0 shadow-sm", !showICPOnly && "bg-card")}
                       onClick={() => setShowICPOnly(!showICPOnly)}
                       data-testid="button-filter-icp"
                     >
                       <Funnel className="h-4 w-4" />
-                      {showICPOnly ? 'ICP Only' : 'Show ICP'}
+                      Show ICP
                     </Button>
                   )}
                 </div>
-                <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end">
-                  <TabsList className="grid grid-cols-3">
-                    <TabsTrigger value="connections" className="gap-2" data-testid="tab-connections">
-                      <Users className="h-4 w-4" />
-                      Connections
-                      <Badge variant="secondary" className="ml-1">{connections.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger value="followers" className="gap-2" data-testid="tab-followers">
-                      <UserCircle className="h-4 w-4" />
-                      Followers
-                      <Badge variant="secondary" className="ml-1">{followers.length}</Badge>
-                    </TabsTrigger>
-                    <TabsTrigger value="invitations" className="gap-2" data-testid="tab-invitations">
-                      <UserPlus className="h-4 w-4" />
-                      Invitations
-                      <Badge variant="secondary" className="ml-1">{invitations.length}</Badge>
-                    </TabsTrigger>
-                  </TabsList>
-                  <div className="flex border rounded-lg overflow-hidden">
-                    <Button 
-                      variant={viewMode === "cards" ? "default" : "ghost"} 
-                      size="sm"
-                      className="rounded-none"
-                      onClick={() => setViewMode("cards")}
-                      data-testid="button-view-cards"
-                      title="Card view"
-                    >
-                      <SquaresFour className="h-4 w-4" />
-                    </Button>
-                    <Button 
-                      variant={viewMode === "table" ? "default" : "ghost"} 
-                      size="sm"
-                      className="rounded-none"
-                      onClick={() => setViewMode("table")}
-                      data-testid="button-view-table"
-                      title="Table view"
-                    >
-                      <List className="h-4 w-4" />
-                    </Button>
-                  </div>
+                
+                {/* Tabs as inline links */}
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setActiveTab('connections')}
+                    className={cn(
+                      "px-4 py-2 text-sm font-medium rounded-lg transition-colors",
+                      activeTab === 'connections' 
+                        ? "bg-primary/10 text-primary" 
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    data-testid="tab-connections"
+                  >
+                    Connections <span className="ml-1 text-primary font-semibold">{connections.length}</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('followers')}
+                    className={cn(
+                      "px-4 py-2 text-sm font-medium rounded-lg transition-colors",
+                      activeTab === 'followers' 
+                        ? "bg-primary/10 text-primary" 
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    data-testid="tab-followers"
+                  >
+                    Followers <span className="ml-1 text-primary font-semibold">{followers.length}</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('invitations')}
+                    className={cn(
+                      "px-4 py-2 text-sm font-medium rounded-lg transition-colors",
+                      activeTab === 'invitations' 
+                        ? "bg-primary/10 text-primary" 
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    data-testid="tab-invitations"
+                  >
+                    Invitations <span className="ml-1 text-muted-foreground">{invitations.length}</span>
+                  </button>
                 </div>
               </div>
 
