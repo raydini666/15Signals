@@ -3759,5 +3759,102 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Edit an answer (removes subsequent answers)
+  app.patch("/api/sidekick/onboarding/:userId/answer", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { questionId, answer } = req.body;
+      
+      if (!questionId || !answer) {
+        return res.status(400).json({ error: "questionId and answer are required" });
+      }
+      
+      const { editOnboardingAnswer } = await import("./sidekick-onboarding");
+      const result = await editOnboardingAnswer(userId, questionId, answer);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Profile Strength Analysis
+  app.get("/api/profile-strength/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const linkedinAccount = await storage.getLinkedinAccountsByUserId(userId);
+      
+      if (!linkedinAccount || linkedinAccount.length === 0) {
+        return res.status(404).json({ error: "No LinkedIn account connected" });
+      }
+      
+      const { analyzeProfileStrength } = await import("./profile-strength");
+      const result = await analyzeProfileStrength(linkedinAccount[0].unipileAccountId);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Profile strength error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Engagement Analytics - get overview of user's engagement
+  app.get("/api/engagement-analytics/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const linkedinAccount = await storage.getLinkedinAccountsByUserId(userId);
+      
+      if (!linkedinAccount || linkedinAccount.length === 0) {
+        return res.status(404).json({ error: "No LinkedIn account connected" });
+      }
+      
+      const accountId = linkedinAccount[0].unipileAccountId;
+      
+      const { getMyLinkedInPosts, getProfileViewers, getOwnLinkedInProfile } = await import("./unipile");
+      
+      const [posts, profileViewers, profile] = await Promise.all([
+        getMyLinkedInPosts(accountId, 20).catch(() => ({ items: [] })),
+        getProfileViewers(accountId).catch(() => ({ data: { result: [] } })),
+        getOwnLinkedInProfile(accountId).catch(() => null),
+      ]);
+      
+      const postsArray = (posts as any)?.items || [];
+      const viewersData = (profileViewers as any)?.data?.result || [];
+      
+      let totalReactions = 0;
+      let totalComments = 0;
+      let totalShares = 0;
+      
+      postsArray.forEach((post: any) => {
+        totalReactions += post.reactions_count || post.likes_count || 0;
+        totalComments += post.comments_count || 0;
+        totalShares += post.shares_count || post.reposts_count || 0;
+      });
+      
+      const avgEngagement = postsArray.length > 0 
+        ? Math.round((totalReactions + totalComments + totalShares) / postsArray.length)
+        : 0;
+      
+      res.json({
+        postsCount: postsArray.length,
+        totalReactions,
+        totalComments,
+        totalShares,
+        avgEngagement,
+        profileViews: viewersData.length,
+        connectionsCount: (profile as any)?.connections_count || 0,
+        recentPosts: postsArray.slice(0, 5).map((p: any) => ({
+          id: p.id,
+          text: p.text?.substring(0, 200),
+          reactions: p.reactions_count || p.likes_count || 0,
+          comments: p.comments_count || 0,
+          shares: p.shares_count || p.reposts_count || 0,
+          createdAt: p.created_at,
+        })),
+      });
+    } catch (error: any) {
+      console.error("Engagement analytics error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

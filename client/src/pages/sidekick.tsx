@@ -45,7 +45,8 @@ import {
   CaretRight,
   ChatCircle,
   PaperPlaneTilt,
-  ArrowCounterClockwise
+  ArrowCounterClockwise,
+  PencilSimple
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
@@ -280,12 +281,50 @@ export default function SidekickPage() {
     },
   });
 
+  const editAnswerMutation = useMutation({
+    mutationFn: async ({ questionId, answer }: { questionId: string; answer: string }) => {
+      const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/answer`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId, answer }),
+      });
+      if (!res.ok) throw new Error('Failed to edit answer');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      const session = data.session;
+      setLocalAnswers(session.answers || []);
+      setLocalStep(session.currentStep);
+      setCurrentAnswer("");
+      queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+    },
+  });
+
+  const [isEditing, setIsEditing] = useState(false);
+
   const handleSubmitAnswer = () => {
     if (!currentAnswer.trim()) return;
-    submitAnswerMutation.mutate({
-      questionId: ONBOARDING_QUESTIONS[localStep].id,
-      answer: currentAnswer.trim(),
-    });
+    
+    if (isEditing) {
+      editAnswerMutation.mutate({
+        questionId: ONBOARDING_QUESTIONS[localStep].id,
+        answer: currentAnswer.trim(),
+      });
+      setIsEditing(false);
+    } else {
+      submitAnswerMutation.mutate({
+        questionId: ONBOARDING_QUESTIONS[localStep].id,
+        answer: currentAnswer.trim(),
+      });
+    }
+  };
+
+  const handleEditAnswer = (idx: number, answer: { questionId: string; answer: string }) => {
+    const questionIndex = ONBOARDING_QUESTIONS.findIndex(q => q.id === answer.questionId);
+    setLocalStep(questionIndex);
+    setCurrentAnswer(answer.answer);
+    setLocalAnswers(localAnswers.slice(0, idx));
+    setIsEditing(true);
   };
 
   const handleCompleteOnboarding = () => {
@@ -952,6 +991,7 @@ export default function SidekickPage() {
               {/* Previous Q&A pairs */}
               {localAnswers.map((answer, idx) => {
                 const question = ONBOARDING_QUESTIONS.find(q => q.id === answer.questionId);
+                const questionIndex = ONBOARDING_QUESTIONS.findIndex(q => q.id === answer.questionId);
                 return (
                   <div key={answer.questionId} className="space-y-2">
                     {/* Sidekick message */}
@@ -963,8 +1003,16 @@ export default function SidekickPage() {
                         <p className="text-sm text-slate-700">{question?.question}</p>
                       </div>
                     </div>
-                    {/* User answer */}
-                    <div className="flex gap-3 justify-end">
+                    {/* User answer with edit button */}
+                    <div className="flex gap-3 justify-end items-start group">
+                      <button
+                        onClick={() => handleEditAnswer(idx, answer)}
+                        className="text-slate-400 hover:text-rose-500 p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Edit this answer"
+                        data-testid={`button-edit-answer-${idx}`}
+                      >
+                        <PencilSimple className="h-3.5 w-3.5" />
+                      </button>
                       <div className="bg-rose-500 text-white rounded-lg rounded-tr-none p-3 max-w-[85%]">
                         <p className="text-sm">{answer.answer}</p>
                       </div>

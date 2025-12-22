@@ -10,11 +10,93 @@ import {
   Lightning,
   Eye,
   ChatCircle,
-  ArrowUpRight
+  ArrowUpRight,
+  CheckCircle,
+  Circle,
+  LinkedinLogo,
+  Robot,
+  Globe,
+  ChatCenteredDots
 } from "@phosphor-icons/react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+
+const DEMO_USER_ID = 1;
 
 export default function DashboardPage() {
+  const { data: linkedInAccounts, isLoading: loadingLinkedIn, isError: linkedInError } = useQuery({
+    queryKey: ["linkedin-accounts", DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/linkedin/accounts/${DEMO_USER_ID}`);
+      if (!res.ok) {
+        throw new Error("Failed to fetch LinkedIn accounts");
+      }
+      return res.json();
+    },
+    retry: 1,
+  });
+
+  const { data: businessProfile, isLoading: loadingProfile, isError: profileError } = useQuery({
+    queryKey: ["business-profile", DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`);
+      if (!res.ok) {
+        // 404 means no profile yet, which is valid
+        if (res.status === 404) return null;
+        throw new Error("Failed to fetch profile");
+      }
+      return res.json();
+    },
+    retry: 1,
+  });
+
+  const isChecklistLoading = loadingLinkedIn || loadingProfile;
+  const hasChecklistError = linkedInError || profileError;
+  const hasLinkedInConnected = Array.isArray(linkedInAccounts) && linkedInAccounts.length > 0;
+  const hasSetupICP = businessProfile?.icpSource && businessProfile.icpSource !== "none";
+  // Note: Discovery and engagement tracking will be implemented when those features are fully built
+  const hasUsedDiscovery = false;
+  const hasEngaged = false;
+
+  const gettingStartedSteps = [
+    {
+      id: "connect_linkedin",
+      label: "Connect your LinkedIn account",
+      description: "Link your account to start building your personal brand",
+      completed: hasLinkedInConnected,
+      href: "/settings",
+      icon: LinkedinLogo,
+    },
+    {
+      id: "setup_icp",
+      label: "Set up your Ideal Client Profile",
+      description: "Answer a few questions so The Sidekick knows your audience",
+      completed: hasSetupICP,
+      href: "/sidekick",
+      icon: Robot,
+    },
+    {
+      id: "discover_content",
+      label: "Discover trending content",
+      description: "Find relevant posts and questions to engage with",
+      completed: hasUsedDiscovery,
+      href: "/discovery",
+      icon: Globe,
+    },
+    {
+      id: "engage",
+      label: "Make your first strategic engagement",
+      description: "Comment on a post to start building authority",
+      completed: hasEngaged,
+      href: "/discovery",
+      icon: ChatCenteredDots,
+    },
+  ];
+
+  const completedSteps = gettingStartedSteps.filter(s => s.completed).length;
+  const progressPercent = (completedSteps / gettingStartedSteps.length) * 100;
+  const allCompleted = completedSteps === gettingStartedSteps.length;
+
   const activityFeed = [
     {
       icon: UserPlus,
@@ -119,6 +201,62 @@ export default function DashboardPage() {
             </Button>
           </div>
         </section>
+
+        {/* Getting Started Checklist */}
+        {!allCompleted && (
+          <Card className="shadow-sm mb-6 border-rose-100" data-testid="getting-started-checklist">
+            <CardContent className="p-6">
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Getting Started</h3>
+                  <p className="text-slate-500 text-sm">
+                    {hasChecklistError ? "Unable to load status" : isChecklistLoading ? "Loading..." : `${completedSteps} of ${gettingStartedSteps.length} steps complete`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full bg-rose-500 rounded-full transition-all duration-500 ${isChecklistLoading ? 'animate-pulse' : ''}`}
+                      style={{ width: isChecklistLoading ? '30%' : `${progressPercent}%` }}
+                    />
+                  </div>
+                  <span className="text-sm font-medium text-slate-600">
+                    {isChecklistLoading ? "..." : `${Math.round(progressPercent)}%`}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {gettingStartedSteps.map((step) => (
+                  <Link 
+                    key={step.id} 
+                    href={step.href}
+                    className="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-50 transition-colors group"
+                    data-testid={`step-${step.id}`}
+                  >
+                    <div className="shrink-0 mt-0.5">
+                      {isChecklistLoading || hasChecklistError ? (
+                        <Circle className={`h-5 w-5 ${isChecklistLoading ? 'text-slate-200 animate-pulse' : 'text-slate-300'}`} />
+                      ) : step.completed ? (
+                        <CheckCircle className="h-5 w-5 text-emerald-500" weight="fill" />
+                      ) : (
+                        <Circle className="h-5 w-5 text-slate-300 group-hover:text-rose-400 transition-colors" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm font-medium ${isChecklistLoading || hasChecklistError ? 'text-slate-400' : step.completed ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                        {step.label}
+                      </p>
+                      <p className="text-xs text-slate-500">{step.description}</p>
+                    </div>
+                    <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${isChecklistLoading || hasChecklistError || step.completed ? 'bg-slate-100' : 'bg-rose-50'}`}>
+                      <step.icon className={`h-4 w-4 ${isChecklistLoading || hasChecklistError || step.completed ? 'text-slate-400' : 'text-rose-500'}`} weight="fill" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <Card className="shadow-sm hover:shadow-md transition-shadow">

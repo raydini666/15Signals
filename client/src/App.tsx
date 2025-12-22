@@ -19,6 +19,7 @@ import NetworkAnalyticsPage from "@/pages/network-analytics";
 import EngagementAnalysisPage from "@/pages/engagement-analysis";
 import DiscoveryPage from "@/pages/discovery";
 import DashboardPage from "@/pages/dashboard";
+import ProfileInsightsPage from "@/pages/profile-insights";
 
 function Router() {
   return (
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/analytics" component={NetworkAnalyticsPage} />
       <Route path="/engagement-analysis" component={EngagementAnalysisPage} />
       <Route path="/discovery" component={DiscoveryPage} />
+      <Route path="/profile-insights" component={ProfileInsightsPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
       {/* Default redirect to dashboard */}

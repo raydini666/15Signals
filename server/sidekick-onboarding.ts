@@ -277,3 +277,43 @@ export async function resetOnboarding(userId: number) {
 
   return startOnboardingSession(userId);
 }
+
+export async function editOnboardingAnswer(userId: number, questionId: string, answer: string) {
+  const session = await getOnboardingSession(userId);
+
+  if (!session || session.status !== "in_progress") {
+    throw new Error("No active onboarding session");
+  }
+
+  const currentAnswers = (session.answers as OnboardingAnswer[]) || [];
+  const questionIndex = ONBOARDING_QUESTIONS.findIndex(q => q.id === questionId);
+  
+  if (questionIndex === -1) {
+    throw new Error("Invalid question ID");
+  }
+
+  const updatedAnswers = currentAnswers
+    .filter(a => {
+      const aIndex = ONBOARDING_QUESTIONS.findIndex(q => q.id === a.questionId);
+      return aIndex < questionIndex;
+    });
+  
+  updatedAnswers.push({ questionId, answer });
+
+  const nextStep = questionIndex + 1;
+
+  const [updated] = await db
+    .update(sidekickOnboardingSessions)
+    .set({
+      answers: updatedAnswers,
+      currentStep: nextStep,
+    })
+    .where(eq(sidekickOnboardingSessions.id, session.id))
+    .returning();
+
+  return {
+    session: updated,
+    isComplete: nextStep >= ONBOARDING_QUESTIONS.length,
+    nextQuestion: nextStep < ONBOARDING_QUESTIONS.length ? ONBOARDING_QUESTIONS[nextStep] : null,
+  };
+}
