@@ -3,7 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FunnelStageIndicator, FunnelStageBadge, FunnelStage } from "./FunnelStageIndicator";
+import { FunnelStageIndicator, FunnelStageBadge, FunnelStage, PipelineStageIcons } from "./FunnelStageIndicator";
 import { LinkedinLogo, UserCircle, DotsThree, CaretDown, CaretUp, Sparkle, CheckCircle, XCircle, CircleNotch, CaretRight } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import {
@@ -277,10 +277,10 @@ export function ConnectionsTableView({
   const someSelected = sortedConnections.some(c => selectedIds.has(getConnectionId(c)));
 
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
       <Table>
         <TableHeader>
-          <TableRow>
+          <TableRow className="bg-slate-50/80 border-b border-slate-200">
             {selectionMode && (
               <TableHead className="w-[50px]">
                 <Checkbox
@@ -292,23 +292,23 @@ export function ConnectionsTableView({
                 />
               </TableHead>
             )}
-            <TableHead className="w-[300px]">
+            <TableHead className="w-[280px] uppercase text-[11px] tracking-wider text-slate-500 font-medium">
               <button onClick={() => toggleSort('name')} className="flex items-center gap-1 hover:text-foreground">
                 Contact <SortIcon field="name" />
               </button>
             </TableHead>
-            <TableHead className="w-[200px]">
+            <TableHead className="w-[200px] uppercase text-[11px] tracking-wider text-slate-500 font-medium">
               <button onClick={() => toggleSort('stage')} className="flex items-center gap-1 hover:text-foreground">
                 Pipeline Stage <SortIcon field="stage" />
               </button>
             </TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>
+            <TableHead className="uppercase text-[11px] tracking-wider text-slate-500 font-medium">Status</TableHead>
+            <TableHead className="uppercase text-[11px] tracking-wider text-slate-500 font-medium">
               <button onClick={() => toggleSort('date')} className="flex items-center gap-1 hover:text-foreground">
                 Connected <SortIcon field="date" />
               </button>
             </TableHead>
-            <TableHead>
+            <TableHead className="uppercase text-[11px] tracking-wider text-slate-500 font-medium">
               <button onClick={() => toggleSort('engagement')} className="flex items-center gap-1 hover:text-foreground">
                 Engagements <SortIcon field="engagement" />
               </button>
@@ -407,7 +407,10 @@ export function ConnectionsTableView({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <FunnelStageIndicator stage={stage} size="sm" />
+                        <PipelineStageIcons 
+                          stage={stage} 
+                          onStageChange={(newStage) => numericId && onUpdateStage?.(numericId, newStage)}
+                        />
                       </TableCell>
                       <TableCell>
                         <DropdownMenu>

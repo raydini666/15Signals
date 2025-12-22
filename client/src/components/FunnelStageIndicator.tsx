@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { UserPlus, Users, Eye, ThumbsUp, ChatCircle } from "@phosphor-icons/react";
 
 export type FunnelStage = "cold" | "engaged" | "warm" | "hot" | "converted";
 
@@ -9,6 +10,53 @@ const FUNNEL_STAGES: { key: FunnelStage; label: string; color: string }[] = [
   { key: "hot", label: "Hot", color: "bg-orange-500" },
   { key: "converted", label: "Converted", color: "bg-green-500" },
 ];
+
+// Pipeline stage with circular icon buttons matching the design
+interface PipelineStageIconsProps {
+  stage: FunnelStage;
+  onStageChange?: (stage: FunnelStage) => void;
+  className?: string;
+}
+
+const stageIcons = [
+  { key: "cold" as FunnelStage, icon: UserPlus, label: "Cold" },
+  { key: "engaged" as FunnelStage, icon: Users, label: "Engaged" },
+  { key: "warm" as FunnelStage, icon: Eye, label: "Warm" },
+  { key: "hot" as FunnelStage, icon: ThumbsUp, label: "Hot" },
+  { key: "converted" as FunnelStage, icon: ChatCircle, label: "Converted" },
+];
+
+export function PipelineStageIcons({ stage, onStageChange, className }: PipelineStageIconsProps) {
+  const currentIndex = stageIcons.findIndex(s => s.key === stage);
+  
+  return (
+    <div className={cn("flex items-center gap-1.5", className)}>
+      {stageIcons.map((s, index) => {
+        const Icon = s.icon;
+        const isActive = index === currentIndex;
+        const isPast = index < currentIndex;
+        
+        return (
+          <button
+            key={s.key}
+            onClick={() => onStageChange?.(s.key)}
+            className={cn(
+              "w-8 h-8 rounded-full flex items-center justify-center transition-all",
+              isActive 
+                ? "bg-white border-2 border-rose-500 text-rose-500 shadow-sm" 
+                : isPast
+                  ? "bg-rose-50 text-rose-400"
+                  : "bg-slate-100 text-slate-400"
+            )}
+            title={s.label}
+          >
+            <Icon className="h-4 w-4" weight={isActive ? "fill" : "regular"} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 interface FunnelStageIndicatorProps {
   stage: FunnelStage;
