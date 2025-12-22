@@ -1,81 +1,55 @@
 import Layout from "@/components/Layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { 
-  Star, 
+  Sparkle, 
   ArrowRight,
-  Lightbulb,
-  FileText,
-  Upload,
-  Megaphone,
   TrendUp,
+  TrendDown,
   UserPlus,
+  Lightning,
+  Eye,
   ChatCircle,
-  EnvelopeSimple,
-  CaretRight
+  ArrowUpRight
 } from "@phosphor-icons/react";
 import { Link } from "wouter";
 
 export default function DashboardPage() {
-  const workflowCards = [
+  const activityFeed = [
     {
-      title: "Ideate",
-      description: "AI-Suggested Hook: Future of Fintech",
-      action: "Draft Now",
-      href: "/sidekick",
-      icon: Lightbulb
-    },
-    {
-      title: "Draft",
-      description: "Draft New Article on Fintech",
-      action: "Continue Writing",
-      href: "/sidekick",
-      icon: FileText
-    },
-    {
-      title: "Publish",
-      description: "Schedule Post: Fintech Trends",
-      action: "Schedule",
-      href: "/sidekick",
-      icon: Upload
-    },
-    {
-      title: "Amplify",
-      description: "Engage with Key Leaders: Sarah L., David K.",
-      action: "Start Engaging",
-      href: "/connections",
-      icon: Megaphone
-    }
-  ];
-
-  const scorecards = [
-    { label: "Content Reach", value: "8,500", change: "Up 12%", progress: 75, color: "bg-emerald-500" },
-    { label: "Industry Voice", value: "Top 10%", change: "Up 5%", progress: 45, color: "bg-rose-500" },
-    { label: "Engagement Quality", value: "4.5/5", change: "Up 0.5", progress: 85, color: "bg-emerald-500" }
-  ];
-
-  const leveragePoints = [
-    {
-      name: "Sarah L.",
-      title: "VP of Engineering",
-      action: "Comment on her recent post about AI Ethics",
-      icon: ChatCircle,
-      color: "bg-emerald-100 text-emerald-600"
-    },
-    {
-      name: "David K.",
-      title: 'Mentioned "future of product development"',
-      action: "Send personalized message",
-      icon: EnvelopeSimple,
-      color: "bg-emerald-100 text-emerald-600"
-    },
-    {
-      name: "Emily R.",
-      title: "Accepted request",
-      action: "Schedule virtual coffee",
       icon: UserPlus,
-      color: "bg-rose-100 text-rose-600"
+      iconBg: "bg-emerald-100 text-emerald-600",
+      title: "New connection: Sarah L.",
+      description: "VP of Engineering @ Stripe connected with you.",
+      time: "10 min ago"
+    },
+    {
+      icon: Lightning,
+      iconBg: "bg-rose-100 text-rose-600",
+      title: "Engagement Spike!",
+      description: "Your latest post on AI Ethics received 20+ likes and comments.",
+      time: "30 min ago"
+    },
+    {
+      icon: ChatCircle,
+      iconBg: "bg-slate-100 text-slate-600",
+      title: "Conversation prompt with David K.",
+      description: 'David mentioned "future of product development" in your last chat. Follow up!',
+      time: "1 hour ago"
+    },
+    {
+      icon: Eye,
+      iconBg: "bg-rose-100 text-rose-600",
+      title: "Your profile was viewed",
+      description: "by a Senior Analyst at Goldman Sachs.",
+      time: "2 hours ago"
+    },
+    {
+      icon: UserPlus,
+      iconBg: "bg-emerald-100 text-emerald-600",
+      title: "Connection request accepted by Emily R.",
+      description: "Founder @ TechFlow is now in your network.",
+      time: "3 hours ago"
     }
   ];
 
@@ -85,10 +59,10 @@ export default function DashboardPage() {
         <header className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 mb-1" data-testid="page-title">
-              Growth-Oriented Thought Leader
+              Personalized Action Hub
             </h1>
             <p className="text-slate-500 text-sm md:text-base">
-              Your daily engine for proactive content and network amplification.
+              Your daily digest for proactive networking and growth.
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -109,120 +83,176 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <section className="relative w-full rounded-2xl overflow-hidden bg-gradient-to-r from-rose-600 via-rose-700 to-slate-900 shadow-lg mb-10 p-8 md:p-10 text-white flex flex-col justify-between min-h-[220px]">
-          <div className="relative z-10 max-w-2xl">
-            <div className="flex items-center gap-2 mb-3 text-yellow-300 text-xs font-bold tracking-widest uppercase">
-              <Star weight="fill" className="h-4 w-4" />
-              Executive Growth Summary
+        <section className="relative w-full rounded-2xl overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 shadow-lg mb-6 p-8 md:p-10 text-white">
+          <div className="relative z-10 max-w-3xl">
+            <div className="flex items-center gap-2 mb-3 text-rose-400 text-xs font-bold tracking-widest uppercase">
+              <Sparkle weight="fill" className="h-4 w-4" />
+              Daily Briefing
             </div>
-            <h2 className="text-3xl md:text-4xl font-bold leading-tight mb-2">
-              AI-Suggested Hook: "The future of Fintech leadership is here."
+            <h2 className="text-2xl md:text-3xl font-bold leading-tight mb-3">
+              Engagement with Fintech leaders is up{" "}
+              <span className="text-emerald-400">+15%</span>.
             </h2>
-            <p className="text-rose-100 text-base md:text-lg opacity-90">
-              Consider sharing insights on this to boost engagement.
+            <p className="text-slate-300 text-base md:text-lg leading-relaxed">
+              However, conversion from 'View' to 'Chat' has dropped slightly. Consider 
+              personalizing your connection requests with industry-specific insights to boost 
+              response rates.
             </p>
           </div>
-          <div className="relative z-10 self-end mt-6 md:mt-0">
+          <div className="absolute right-8 top-1/2 -translate-y-1/2 hidden lg:block">
             <Button 
-              className="bg-white text-slate-900 hover:bg-slate-100 font-semibold py-2 px-6 rounded-full gap-2 shadow-md"
-              data-testid="button-boost-reach"
+              variant="outline"
+              className="border-slate-600 text-white hover:bg-slate-700 font-semibold gap-2"
+              data-testid="button-view-recommendations"
             >
-              Boost Reach
+              View Recommendations
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className="absolute top-0 right-0 w-64 h-full bg-blue-900/30 blur-3xl pointer-events-none"></div>
-        </section>
-
-        <section className="mb-10">
-          <h3 className="text-lg font-bold text-slate-900 mb-5">Content Creation & Distribution Workflow</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {workflowCards.map((card) => (
-              <Card 
-                key={card.title} 
-                className="relative overflow-hidden group hover:shadow-md transition-shadow"
-                data-testid={`card-workflow-${card.title.toLowerCase()}`}
-              >
-                <CardContent className="p-6">
-                  <card.icon 
-                    className="absolute -top-4 -right-4 h-32 w-32 text-slate-100 rotate-12 pointer-events-none" 
-                    weight="thin" 
-                  />
-                  <h4 className="text-lg font-bold text-slate-900 mb-2 relative z-10">{card.title}</h4>
-                  <p className="text-sm text-slate-600 mb-4 relative z-10 h-10 line-clamp-2">
-                    {card.description}
-                  </p>
-                  <Link 
-                    href={card.href}
-                    className="text-rose-600 font-semibold text-sm hover:underline flex items-center relative z-10"
-                  >
-                    {card.action}
-                    <ArrowRight className="ml-1 h-3 w-3" />
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="lg:hidden mt-6">
+            <Button 
+              variant="outline"
+              className="border-slate-600 text-white hover:bg-slate-700 font-semibold gap-2"
+            >
+              View Recommendations
+              <ArrowRight className="h-4 w-4" />
+            </Button>
           </div>
         </section>
 
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-8">
-          <div className="flex flex-col gap-5">
-            <h3 className="text-lg font-bold text-slate-900">Influence Scorecards</h3>
-            {scorecards.map((scorecard) => (
-              <Card key={scorecard.label} data-testid={`scorecard-${scorecard.label.toLowerCase().replace(' ', '-')}`}>
-                <CardContent className="p-5">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-slate-800">
-                      {scorecard.label}: {scorecard.value}
-                    </span>
-                    <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded flex items-center gap-1">
-                      <TrendUp className="h-3 w-3" />
-                      {scorecard.change}
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2.5">
-                    <div 
-                      className={`${scorecard.color} h-2.5 rounded-full transition-all`} 
-                      style={{ width: `${scorecard.progress}%` }}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <Card className="shadow-sm hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
+              <div className="flex justify-between items-start mb-3">
+                <p className="text-slate-500 text-sm font-medium">New Connections</p>
+                <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                  <UserPlus className="h-5 w-5 text-emerald-500" />
+                </div>
+              </div>
+              <p className="text-slate-900 text-3xl font-bold mb-1">124</p>
+              <div className="flex items-center gap-1 mb-3">
+                <TrendUp className="h-4 w-4 text-emerald-600" />
+                <p className="text-emerald-600 text-xs font-medium">+15% this week</p>
+              </div>
+              <Link 
+                href="/connections"
+                className="text-rose-600 font-semibold text-sm hover:underline flex items-center gap-1"
+              >
+                Connect <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
+              <div className="flex justify-between items-start mb-3">
+                <p className="text-slate-500 text-sm font-medium">Engagement Rate Goal</p>
+                <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center">
+                  <TrendUp className="h-5 w-5 text-emerald-500" />
+                </div>
+              </div>
+              <p className="text-slate-900 text-3xl font-bold mb-1">
+                4.2%<span className="text-slate-400 text-lg font-normal"> / 5%</span>
+              </p>
+              <div className="flex items-center gap-1 mb-3">
+                <TrendUp className="h-4 w-4 text-emerald-600" />
+                <p className="text-emerald-600 text-xs font-medium">+0.5% vs last week</p>
+              </div>
+              <Link 
+                href="/analytics"
+                className="text-rose-600 font-semibold text-sm hover:underline flex items-center gap-1"
+              >
+                Boost Now <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
+              <div className="flex justify-between items-start mb-3">
+                <p className="text-slate-500 text-sm font-medium">Profile Views Goal</p>
+                <div className="relative w-16 h-16">
+                  <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                    <path
+                      className="text-slate-100"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3"
                     />
+                    <path
+                      className="text-rose-500"
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeDasharray="75, 100"
+                      strokeWidth="3"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-sm font-bold text-slate-900">75%</span>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-5">
-            <h3 className="text-lg font-bold text-slate-900">Network Leverage Points</h3>
-            {leveragePoints.map((point, idx) => (
-              <Card 
-                key={idx} 
-                className="hover:bg-slate-50 cursor-pointer transition-colors group"
-                data-testid={`leverage-point-${idx}`}
+                </div>
+              </div>
+              <p className="text-slate-500 text-xs mb-3">903 / 1200 views</p>
+              <Link 
+                href="/analytics"
+                className="text-rose-600 font-semibold text-sm hover:underline flex items-center gap-1"
               >
-                <CardContent className="p-5">
-                  <div className="flex items-start">
-                    <div className="flex-shrink-0 mt-1">
-                      <div className={`w-10 h-10 rounded ${point.color} flex items-center justify-center`}>
-                        <point.icon className="h-5 w-5" />
-                      </div>
-                    </div>
-                    <div className="ml-4 flex-1">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="font-semibold text-slate-900">
-                            Engage with {point.name} ({point.title})
-                          </p>
-                          <p className="text-sm text-slate-500 mt-0.5">{point.action}</p>
-                        </div>
-                        <CaretRight className="h-5 w-5 text-slate-400 group-hover:text-slate-600 transition-colors" />
-                      </div>
-                    </div>
+                Optimize Profile <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
+              <div className="flex justify-between items-start mb-3">
+                <p className="text-slate-500 text-sm font-medium">Chat Response Rate</p>
+                <div className="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center">
+                  <ChatCircle className="h-5 w-5 text-rose-500" />
+                </div>
+              </div>
+              <p className="text-slate-900 text-3xl font-bold mb-1">18%</p>
+              <div className="flex items-center gap-1 mb-3">
+                <TrendDown className="h-4 w-4 text-rose-500" />
+                <p className="text-rose-500 text-xs font-medium">-2% needs attention</p>
+              </div>
+              <Link 
+                href="/connections"
+                className="text-rose-600 font-semibold text-sm hover:underline flex items-center gap-1"
+              >
+                Follow Up <ArrowUpRight className="h-3 w-3" />
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-lg font-bold text-slate-900">Recent Activity Feed</h3>
+              <button className="text-rose-600 text-sm font-bold hover:underline">View All</button>
+            </div>
+            <div className="flex flex-col divide-y divide-slate-100">
+              {activityFeed.map((activity, idx) => (
+                <div 
+                  key={idx} 
+                  className="flex items-start gap-4 py-4 first:pt-0 last:pb-0"
+                  data-testid={`activity-${idx}`}
+                >
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${activity.iconBg}`}>
+                    <activity.icon className="h-5 w-5" />
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </section>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-slate-900 font-semibold text-sm">{activity.title}</p>
+                    <p className="text-slate-500 text-sm truncate">{activity.description}</p>
+                  </div>
+                  <span className="text-slate-400 text-xs whitespace-nowrap">{activity.time}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </Layout>
   );
