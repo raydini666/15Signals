@@ -66,36 +66,84 @@ const ONBOARDING_QUESTIONS = [
     question: "Who is your ideal client? Describe the type of person or company you most want to work with.",
     placeholder: "e.g., B2B SaaS founders with 10-50 employees, looking to scale their sales team...",
     helperText: "Think about your best past clients or dream customers",
+    chips: ["B2B SaaS founders", "Agency owners", "Consultants", "Sales leaders", "Marketing teams", "Startup CEOs"],
   },
   {
     id: "problems_solved",
     question: "What specific problems do you help your clients solve?",
     placeholder: "e.g., Struggling to hire quality salespeople, inconsistent sales processes...",
     helperText: "Focus on the pain points that keep them up at night",
+    chips: ["Scaling sales", "Lead generation", "Hiring talent", "Process optimization", "Revenue growth", "Market positioning"],
   },
   {
     id: "unique_approach",
     question: "What makes your approach different from others in your space?",
     placeholder: "e.g., I combine data-driven methods with hands-on coaching, not just theory...",
     helperText: "Your unique methodology, experience, or perspective",
+    chips: ["Data-driven", "Hands-on coaching", "Proven frameworks", "Real-world experience", "Personalized approach", "Results-focused"],
   },
   {
     id: "expertise_topics",
     question: "What topics do you want to be known as an expert in?",
     placeholder: "e.g., Sales hiring, outbound strategy, startup growth, GTM playbooks...",
     helperText: "These become your signature content pillars",
+    chips: ["Sales strategy", "Leadership", "GTM playbooks", "Outbound", "Startup growth", "Team building"],
   },
   {
     id: "content_style",
     question: "How would you describe your communication style?",
     placeholder: "e.g., Direct and actionable, data-backed insights, storytelling with lessons...",
     helperText: "This helps match your authentic voice",
+    chips: ["Direct & actionable", "Data-backed", "Storytelling", "Conversational", "Educational", "Motivational"],
   },
   {
     id: "success_story",
     question: "Share a quick success story - how did you help a client achieve results?",
     placeholder: "e.g., Helped a Series A startup go from 2 to 15 SDRs in 6 months, tripling pipeline...",
     helperText: "Real examples make your expertise tangible",
+    chips: [],
+  },
+  {
+    id: "company_size",
+    question: "What's the typical size or stage of company you work best with?",
+    placeholder: "e.g., Seed-stage startups, Series A-C scale-ups, Enterprise with 500+ employees...",
+    helperText: "Helps target content to the right audience",
+    chips: ["Seed stage", "Series A-B", "Series C+", "SMB (10-100)", "Mid-market (100-500)", "Enterprise (500+)"],
+  },
+  {
+    id: "job_titles",
+    question: "What job titles or roles do your ideal clients typically hold?",
+    placeholder: "e.g., VP of Sales, Founders, Revenue Operations leaders...",
+    helperText: "Who makes the decisions you want to influence",
+    chips: ["Founders/CEOs", "VP Sales", "Head of Marketing", "RevOps leaders", "HR Directors", "C-suite executives"],
+  },
+  {
+    id: "industry_niche",
+    question: "What industry or niche do you specialize in?",
+    placeholder: "e.g., B2B SaaS, Professional services, E-commerce...",
+    helperText: "Your vertical focus for targeted content",
+    chips: ["B2B SaaS", "Professional services", "E-commerce", "Fintech", "Healthcare", "Manufacturing"],
+  },
+  {
+    id: "client_testimonial",
+    question: "What's one thing your clients often say after working with you?",
+    placeholder: "e.g., 'Finally found someone who understands our challenges', 'Results exceeded expectations'...",
+    helperText: "Captures testimonial-style language and outcomes",
+    chips: [],
+  },
+  {
+    id: "thought_leadership_topics",
+    question: "What topics do you want to be known for on LinkedIn?",
+    placeholder: "e.g., Sales leadership, Hiring strategies, Growth mindset...",
+    helperText: "Defines your thought leadership positioning",
+    chips: ["Sales leadership", "Hiring strategies", "Growth mindset", "Productivity", "Innovation", "Company culture"],
+  },
+  {
+    id: "content_inspirations",
+    question: "Who are 2-3 people in your space whose content you admire?",
+    placeholder: "e.g., Chris Walker, Kyle Poyar, Emily Kramer...",
+    helperText: "Helps calibrate tone and style against peers",
+    chips: [],
   },
 ] as const;
 
@@ -1066,14 +1114,13 @@ export default function SidekickPage() {
                               </div>
                             )}
                             {!hasExpandableContent && isCurrentStep && !isLocked && (
-                              <Button
-                                size="sm"
-                                className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
+                              <span
+                                className="shrink-0 inline-flex items-center justify-center px-3 py-1.5 text-sm font-medium bg-rose-500 hover:bg-rose-600 text-white rounded-md gap-1"
                                 data-testid={`button-start-${step.id}`}
                               >
                                 Start
                                 <ArrowRight className="h-4 w-4" />
-                              </Button>
+                              </span>
                             )}
                           </button>
                         </CollapsibleTrigger>
@@ -1171,7 +1218,29 @@ export default function SidekickPage() {
                                 </ScrollArea>
                                 
                                 {inlineOnboardingStep < ONBOARDING_QUESTIONS.length && (
-                                  <div className="space-y-2">
+                                  <div className="space-y-3">
+                                    {ONBOARDING_QUESTIONS[inlineOnboardingStep].chips.length > 0 && (
+                                      <div className="flex flex-wrap gap-2">
+                                        {ONBOARDING_QUESTIONS[inlineOnboardingStep].chips.map((chip, chipIdx) => (
+                                          <button
+                                            key={chipIdx}
+                                            type="button"
+                                            onClick={() => {
+                                              const current = inlineCurrentAnswer.trim();
+                                              if (current) {
+                                                setInlineCurrentAnswer(current + ", " + chip);
+                                              } else {
+                                                setInlineCurrentAnswer(chip);
+                                              }
+                                            }}
+                                            className="px-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-full hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition-all"
+                                            data-testid={`chip-${ONBOARDING_QUESTIONS[inlineOnboardingStep].id}-${chipIdx}`}
+                                          >
+                                            {chip}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
                                     <Textarea
                                       value={inlineCurrentAnswer}
                                       onChange={(e) => setInlineCurrentAnswer(e.target.value)}
@@ -1859,32 +1928,56 @@ export default function SidekickPage() {
           {/* Input Area */}
           <div className="border-t pt-4 space-y-3">
             {localStep < ONBOARDING_QUESTIONS.length ? (
-              <div className="flex gap-2">
-                <Textarea
-                  value={currentAnswer}
-                  onChange={(e) => setCurrentAnswer(e.target.value)}
-                  placeholder={ONBOARDING_QUESTIONS[localStep].placeholder}
-                  className="min-h-[80px] resize-none"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSubmitAnswer();
-                    }
-                  }}
-                  data-testid="input-onboarding-answer"
-                />
-                <Button
-                  onClick={handleSubmitAnswer}
-                  disabled={!currentAnswer.trim() || submitAnswerMutation.isPending}
-                  className="shrink-0 bg-rose-500 hover:bg-rose-600"
-                  data-testid="button-submit-answer"
-                >
-                  {submitAnswerMutation.isPending ? (
-                    <CircleNotch className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <PaperPlaneTilt className="h-5 w-5" weight="fill" />
-                  )}
-                </Button>
+              <div className="space-y-3">
+                {ONBOARDING_QUESTIONS[localStep].chips.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {ONBOARDING_QUESTIONS[localStep].chips.map((chip, chipIdx) => (
+                      <button
+                        key={chipIdx}
+                        type="button"
+                        onClick={() => {
+                          const current = currentAnswer.trim();
+                          if (current) {
+                            setCurrentAnswer(current + ", " + chip);
+                          } else {
+                            setCurrentAnswer(chip);
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-full hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition-all"
+                        data-testid={`dialog-chip-${ONBOARDING_QUESTIONS[localStep].id}-${chipIdx}`}
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Textarea
+                    value={currentAnswer}
+                    onChange={(e) => setCurrentAnswer(e.target.value)}
+                    placeholder={ONBOARDING_QUESTIONS[localStep].placeholder}
+                    className="min-h-[80px] resize-none"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSubmitAnswer();
+                      }
+                    }}
+                    data-testid="input-onboarding-answer"
+                  />
+                  <Button
+                    onClick={handleSubmitAnswer}
+                    disabled={!currentAnswer.trim() || submitAnswerMutation.isPending}
+                    className="shrink-0 bg-rose-500 hover:bg-rose-600"
+                    data-testid="button-submit-answer"
+                  >
+                    {submitAnswerMutation.isPending ? (
+                      <CircleNotch className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <PaperPlaneTilt className="h-5 w-5" weight="fill" />
+                    )}
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="flex gap-2 justify-end">
