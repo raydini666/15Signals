@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NetEngage Dashboard</title>
+<!-- Tailwind CSS v3 with plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries">
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            sidebar: '#0f1115', 
+            sidebarHover: '#1f2128', 
+            mainBg: '#f8f9fb', 
+            primaryRed: '#e63946',
+            accentRed: '#ff4d4d',
+            accentBlue: '#0f172a', 
+            successGreen: '#22c55e',
+          },
+          backgroundImage: {
+            'hero-gradient': 'linear-gradient(90deg, #d03028 0%, #a82828 40%, #111827 100%)',
+          }
+        }
+      }
+    }
+  </script>
+<!-- FontAwesome for Icons -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+<!-- Google Fonts: Inter -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            sidebar: '#0f1115', 
+            sidebarHover: '#1f2128', 
+            mainBg: '#f8f9fb', 
+            primaryRed: '#e63946',
+            accentRed: '#ff4d4d',
+            accentBlue: '#0f172a', 
+            successGreen: '#22c55e',
+          },
+          backgroundImage: {
+            'hero-gradient': 'linear-gradient(90deg, #d03028 0%, #a82828 40%, #111827 100%)',
+          }
+        }
+      }
+    }
+  </script>
+<style data-purpose="custom-utilities">
+    /* Custom Scrollbar for sleek look */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1; 
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #ccc; 
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #aaa; 
+    }
+    
+    /* Watermark icon styling for cards */
+    .watermark-icon {
+      position: absolute;
+      top: -1.5rem;
+      right: -1rem;
+      font-size: 8rem;
+      color: #f3f4f6;
+      transform: rotate(15deg);
+      pointer-events: none;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased text-gray-800 bg-mainBg h-screen flex overflow-hidden">
+<!-- BEGIN: Sidebar -->
+<aside class="w-64 bg-sidebar text-gray-400 flex flex-col flex-shrink-0 h-full border-r border-gray-800/50" data-purpose="sidebar">
+<!-- Logo Area -->
+<div class="h-20 flex items-center px-6">
+<div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center mr-3 text-gray-800"><i class="fa-brands fa-hubspot text-lg"></i></div>
+<span class="text-white text-xl font-bold tracking-tight">NetEngage</span>
+</div>
+<!-- Navigation -->
+<nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+<!-- Active Item -->
+<a class="flex items-center px-4 py-3 bg-[#2b1d22] border-l-4 border-primaryRed rounded-r-lg text-white group transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-solid fa-table-cells-large text-primaryRed"></i>
+</span>
+<span class="font-medium">Dashboard</span>
+</a>
+<a class="flex items-center px-4 py-3 hover:bg-white/5 rounded-lg hover:text-white transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-solid fa-globe"></i>
+</span>
+<span class="font-medium">My Network</span>
+</a>
+<a class="flex items-center px-4 py-3 hover:bg-white/5 rounded-lg hover:text-white transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-solid fa-chart-simple"></i>
+</span>
+<span class="font-medium">Analytics</span>
+</a>
+<a class="flex items-center px-4 py-3 hover:bg-white/5 rounded-lg hover:text-white transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-regular fa-comment-dots"></i>
+</span>
+<span class="font-medium">Messages</span>
+</a>
+<a class="flex items-center px-4 py-3 hover:bg-white/5 rounded-lg hover:text-white transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-regular fa-file-lines"></i>
+</span>
+<span class="font-medium">Content</span>
+</a>
+</nav>
+<!-- Bottom Actions -->
+<div class="px-4 py-4 border-t border-gray-800">
+<a class="flex items-center px-4 py-3 mb-2 hover:text-white transition-colors" href="#">
+<span class="w-6 flex justify-center mr-3">
+<i class="fa-solid fa-gear"></i>
+</span>
+<span class="font-medium">Settings</span>
+</a>
+<!-- User Profile -->
+<div class="flex items-center px-2 py-2 mt-2">
+<div class="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center text-gray-600"><i class="fas fa-user"></i></div>
+<div class="ml-3">
+<p class="text-sm font-semibold text-white">Alex Morgan</p>
+<p class="text-xs text-gray-500">Premium Member</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- END: Sidebar -->
+<!-- BEGIN: Main Content Area -->
+<main class="flex-1 overflow-y-auto bg-mainBg relative" data-purpose="main-content">
+<!-- Content Container -->
+<div class="max-w-7xl mx-auto px-8 py-8">
+<!-- BEGIN: Header -->
+<header class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+<div>
+<h1 class="text-3xl font-bold text-gray-900 mb-1">Growth-Oriented Thought Leader</h1>
+<p class="text-gray-500 text-sm md:text-base">Your daily engine for proactive content and network amplification.</p>
+</div>
+<div class="flex items-center gap-4">
+<!-- Date Toggle -->
+<div class="inline-flex rounded-lg shadow-sm border border-gray-200 bg-white overflow-hidden">
+<button class="px-4 py-1.5 text-sm font-semibold text-red-600 bg-red-50 border-r border-gray-200 hover:bg-red-100">Today</button>
+<button class="px-4 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 border-r border-gray-200 hover:bg-gray-50">7D</button>
+<button class="px-4 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-50">30D</button>
+</div>
+<!-- New Goal Button -->
+<button class="flex items-center px-4 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 transition-colors">
+<i class="fa-solid fa-list-check mr-2"></i>
+            New Goal
+          </button>
+</div>
+</header>
+<!-- END: Header -->
+<!-- BEGIN: Hero Banner -->
+<section class="relative w-full rounded-2xl overflow-hidden bg-hero-gradient shadow-lg mb-10 p-8 md:p-10 text-white flex flex-col justify-between min-h-[220px]">
+<div class="relative z-10 max-w-2xl">
+<div class="flex items-center gap-2 mb-3 text-yellow-300 text-xs font-bold tracking-widest uppercase">
+<i class="fa-solid fa-star"></i>
+            Executive Growth Summary
+          </div>
+<h2 class="text-3xl md:text-4xl font-bold leading-tight mb-2">
+            AI-Suggested Hook: “The future of Fintech leadership is here.”
+          </h2>
+<p class="text-red-100 text-base md:text-lg opacity-90">
+            Consider sharing insights on this to boost engagement.
+          </p>
+</div>
+<div class="relative z-10 self-end mt-6 md:mt-0">
+<button class="bg-white text-gray-900 hover:bg-gray-100 font-semibold py-2 px-6 rounded-full flex items-center transition-transform hover:scale-105 shadow-md">
+            Boost Reach
+            <i class="fa-solid fa-arrow-right ml-2 text-sm"></i>
+</button>
+</div>
+<!-- Decorative blur behind (optional visual flair) -->
+<div class="absolute top-0 right-0 w-64 h-full bg-blue-900/30 blur-3xl pointer-events-none"></div>
+</section>
+<!-- END: Hero Banner -->
+<!-- BEGIN: Workflow Grid -->
+<section class="mb-10">
+<h3 class="text-lg font-bold text-gray-900 mb-5">Content Creation &amp; Distribution Workflow</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+<!-- Card 1: Ideate -->
+<article class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group hover:shadow-md transition-shadow">
+<i class="fa-regular fa-lightbulb watermark-icon"></i>
+<h4 class="text-lg font-bold text-gray-900 mb-2 relative z-10">Ideate</h4>
+<p class="text-sm text-gray-600 mb-4 relative z-10 h-10 line-clamp-2">AI-Suggested Hook: Future of Fintech</p>
+<a class="text-red-600 font-semibold text-sm hover:underline flex items-center relative z-10" href="#">
+              Draft Now <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs"></i>
+</a>
+</article>
+<!-- Card 2: Draft -->
+<article class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group hover:shadow-md transition-shadow">
+<i class="fa-regular fa-file-lines watermark-icon"></i>
+<h4 class="text-lg font-bold text-gray-900 mb-2 relative z-10">Draft</h4>
+<p class="text-sm text-gray-600 mb-4 relative z-10 h-10 line-clamp-2">Draft New Article on Fintech</p>
+<a class="text-red-600 font-semibold text-sm hover:underline flex items-center relative z-10" href="#">
+              Continue Writing <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs"></i>
+</a>
+</article>
+<!-- Card 3: Publish -->
+<article class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group hover:shadow-md transition-shadow">
+<i class="fa-solid fa-arrow-up-from-bracket watermark-icon"></i>
+<h4 class="text-lg font-bold text-gray-900 mb-2 relative z-10">Publish</h4>
+<p class="text-sm text-gray-600 mb-4 relative z-10 h-10 line-clamp-2">Schedule Post: Fintech Trends</p>
+<a class="text-red-600 font-semibold text-sm hover:underline flex items-center relative z-10" href="#">
+              Schedule <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs"></i>
+</a>
+</article>
+<!-- Card 4: Amplify -->
+<article class="bg-white rounded-xl p-6 shadow-sm border border-gray-100 relative overflow-hidden group hover:shadow-md transition-shadow">
+<i class="fa-solid fa-bullhorn watermark-icon"></i>
+<h4 class="text-lg font-bold text-gray-900 mb-2 relative z-10">Amplify</h4>
+<p class="text-sm text-gray-600 mb-4 relative z-10 h-10 line-clamp-2">Engage with Key Leaders: Sarah L., David K.</p>
+<a class="text-red-600 font-semibold text-sm hover:underline flex items-center relative z-10" href="#">
+              Start Engaging <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs"></i>
+</a>
+</article>
+</div>
+</section>
+<!-- END: Workflow Grid -->
+<!-- BEGIN: Bottom Grid (Scorecards & Leverage) -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-8">
+<!-- Column 1: Influence Scorecards -->
+<div class="flex flex-col gap-5">
+<h3 class="text-lg font-bold text-gray-900">Influence Scorecards</h3>
+<!-- Scorecard 1 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+<div class="flex justify-between items-center mb-2">
+<span class="font-bold text-gray-800">Content Reach: 8,500</span>
+<span class="text-xs font-semibold text-successGreen bg-green-50 px-2 py-1 rounded">
+<i class="fa-solid fa-arrow-trend-up mr-1"></i> Up 12%
+              </span>
+</div>
+<div class="w-full bg-gray-100 rounded-full h-2.5">
+<div class="bg-successGreen h-2.5 rounded-full" style="width: 75%"></div>
+</div>
+</div>
+<!-- Scorecard 2 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+<div class="flex justify-between items-center mb-2">
+<span class="font-bold text-gray-800">Industry Voice: Top 10%</span>
+<span class="text-xs font-semibold text-successGreen bg-green-50 px-2 py-1 rounded">
+<i class="fa-solid fa-arrow-trend-up mr-1"></i> Up 5%
+              </span>
+</div>
+<div class="w-full bg-gray-100 rounded-full h-2.5">
+<div class="bg-red-500 h-2.5 rounded-full" style="width: 45%"></div>
+</div>
+</div>
+<!-- Scorecard 3 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+<div class="flex justify-between items-center mb-2">
+<span class="font-bold text-gray-800">Engagement Quality: 4.5/5</span>
+<span class="text-xs font-semibold text-successGreen bg-green-50 px-2 py-1 rounded">
+<i class="fa-solid fa-arrow-trend-up mr-1"></i> Up 0.5
+              </span>
+</div>
+<div class="w-full bg-gray-100 rounded-full h-2.5">
+<div class="bg-successGreen h-2.5 rounded-full" style="width: 85%"></div>
+</div>
+</div>
+</div>
+<!-- Column 2: Network Leverage Points -->
+<div class="flex flex-col gap-5">
+<h3 class="text-lg font-bold text-gray-900">Network Leverage Points</h3>
+<!-- Leverage Item 1 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors group">
+<div class="flex items-start">
+<div class="flex-shrink-0 mt-1">
+<div class="w-10 h-10 rounded bg-green-100 text-green-600 flex items-center justify-center">
+<i class="fa-solid fa-user-plus text-sm"></i>
+</div>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h4 class="text-sm font-bold text-gray-900">Engage with Sarah L. (VP of Engineering)</h4>
+<p class="text-sm text-gray-600 mt-1">Comment on her recent post about AI Ethics</p>
+</div>
+<i class="fa-solid fa-chevron-right text-gray-300 group-hover:text-gray-500 transition-colors text-sm mt-1"></i>
+</div>
+</div>
+</div>
+</div>
+<!-- Leverage Item 2 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors group">
+<div class="flex items-start">
+<div class="flex-shrink-0 mt-1">
+<div class="w-10 h-10 rounded bg-blue-100 text-blue-600 flex items-center justify-center">
+<i class="fa-solid fa-comment-dots text-sm"></i>
+</div>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h4 class="text-sm font-bold text-gray-900">Connect with David K. (Mentioned "future of product development")</h4>
+<p class="text-sm text-gray-600 mt-1">Send personalized message</p>
+</div>
+<i class="fa-solid fa-chevron-right text-gray-300 group-hover:text-gray-500 transition-colors text-sm mt-1"></i>
+</div>
+</div>
+</div>
+</div>
+<!-- Leverage Item 3 -->
+<div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors group">
+<div class="flex items-start">
+<div class="flex-shrink-0 mt-1">
+<div class="w-10 h-10 rounded bg-purple-100 text-purple-600 flex items-center justify-center">
+<i class="fa-solid fa-eye text-sm"></i>
+</div>
+</div>
+<div class="ml-4 flex-1">
+<div class="flex justify-between items-start">
+<div>
+<h4 class="text-sm font-bold text-gray-900">Follow Up with Emily R. (Accepted request)</h4>
+<p class="text-sm text-gray-600 mt-1">Schedule virtual coffee</p>
+</div>
+<i class="fa-solid fa-chevron-right text-gray-300 group-hover:text-gray-500 transition-colors text-sm mt-1"></i>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- END: Bottom Grid -->
+</div>
+</main>
+<!-- END: Main Content Area -->
+</body></html>
