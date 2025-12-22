@@ -481,13 +481,25 @@ export default function SettingsPage() {
 
 // Automation Logs Section Component
 function AutomationLogsSection({ userId }: { userId: number }) {
+  const [providerFilter, setProviderFilter] = useState<string>('all');
+  
   const { data: logsData, isLoading } = useQuery({
-    queryKey: ['automation-logs', userId],
-    queryFn: () => automationApi.getLogs(userId, 20),
+    queryKey: ['automation-logs', userId, providerFilter],
+    queryFn: () => automationApi.getLogs(userId, 20, providerFilter === 'all' ? undefined : providerFilter),
     refetchInterval: 30000,
   });
 
   const logs = logsData?.logs || [];
+  
+  const providers = [
+    { value: 'all', label: 'All Platforms' },
+    { value: 'linkedin', label: 'LinkedIn' },
+    { value: 'quora', label: 'Quora' },
+    { value: 'reddit', label: 'Reddit' },
+    { value: 'sidekick', label: 'Sidekick' },
+    { value: 'apify', label: 'Apify' },
+    { value: 'research', label: 'Research' },
+  ];
 
   const formatDuration = (ms?: number) => {
     if (!ms) return '-';
@@ -518,6 +530,10 @@ function AutomationLogsSection({ userId }: { userId: number }) {
         return <Badge variant="outline" className="text-red-600 border-red-300">Reddit</Badge>;
       case 'research':
         return <Badge variant="outline" className="text-purple-600 border-purple-300">Research</Badge>;
+      case 'sidekick':
+        return <Badge variant="outline" className="text-rose-600 border-rose-300">Sidekick</Badge>;
+      case 'apify':
+        return <Badge variant="outline" className="text-green-600 border-green-300">Apify</Badge>;
       default:
         return <Badge variant="outline">{provider}</Badge>;
     }
@@ -528,13 +544,27 @@ function AutomationLogsSection({ userId }: { userId: number }) {
       <h2 className="text-xl font-heading font-semibold">Automation Logs</h2>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            Recent Activity
-          </CardTitle>
-          <CardDescription>
-            Track all scraper and research runs with query details and results
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Recent Activity
+              </CardTitle>
+              <CardDescription>
+                Track all scraper and research runs with query details and results
+              </CardDescription>
+            </div>
+            <select
+              value={providerFilter}
+              onChange={(e) => setProviderFilter(e.target.value)}
+              className="px-3 py-1.5 text-sm border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+              data-testid="select-automation-provider"
+            >
+              {providers.map(p => (
+                <option key={p.value} value={p.value}>{p.label}</option>
+              ))}
+            </select>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (

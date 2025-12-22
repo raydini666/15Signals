@@ -1261,8 +1261,12 @@ export interface AutomationLog {
 }
 
 export const automationApi = {
-  getLogs: async (userId: number, limit = 50): Promise<{ logs: AutomationLog[] }> => {
-    const res = await fetch(`${API_BASE}/automation/logs/${userId}?limit=${limit}`);
+  getLogs: async (userId: number, limit = 50, provider?: string): Promise<{ logs: AutomationLog[] }> => {
+    let url = `${API_BASE}/automation/logs/${userId}?limit=${limit}`;
+    if (provider) {
+      url += `&provider=${encodeURIComponent(provider)}`;
+    }
+    const res = await fetch(url);
     if (!res.ok) throw new Error('Failed to fetch automation logs');
     return res.json();
   },

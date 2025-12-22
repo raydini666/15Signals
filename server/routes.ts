@@ -3584,7 +3584,8 @@ Create a content kit that helps the user write their own post inspired by or res
     try {
       const userId = Number(req.params.userId);
       const limit = Number(req.query.limit) || 50;
-      const logs = await storage.getAutomationLogs(userId, limit);
+      const provider = req.query.provider as string | undefined;
+      const logs = await storage.getAutomationLogs(userId, limit, provider);
       res.json({ logs });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

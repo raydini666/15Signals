@@ -196,7 +196,7 @@ export interface IStorage {
   deleteDraft(id: number): Promise<void>;
 
   // Automation Logs
-  getAutomationLogs(userId: number, limit?: number): Promise<AutomationLog[]>;
+  getAutomationLogs(userId: number, limit?: number, provider?: string): Promise<AutomationLog[]>;
   createAutomationLog(log: InsertAutomationLog): Promise<AutomationLog>;
   updateAutomationLog(id: number, updates: Partial<AutomationLog>): Promise<void>;
 
@@ -890,7 +890,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Automation Logs
-  async getAutomationLogs(userId: number, limit: number = 50): Promise<AutomationLog[]> {
+  async getAutomationLogs(userId: number, limit: number = 50, provider?: string): Promise<AutomationLog[]> {
+    if (provider) {
+      return await db
+        .select()
+        .from(automationLogs)
+        .where(and(eq(automationLogs.userId, userId), eq(automationLogs.provider, provider)))
+        .orderBy(desc(automationLogs.startedAt))
+        .limit(limit);
+    }
     return await db
       .select()
       .from(automationLogs)

@@ -287,109 +287,121 @@ export async function runDeepResearch(userId: number, topics: string[], field?: 
     parameters: { topics, field: field || 'general', maxIterations: 3 },
   });
 
-  const maxIterations = 3;
-  let allResults: SearchResult[] = [];
-  let totalIterations = 0;
+  try {
+    const maxIterations = 3;
+    let allResults: SearchResult[] = [];
+    let totalIterations = 0;
 
-  for (const topic of topics) {
-    let state: ResearchState = {
-      topic,
-      searchResults: [],
-      iteration: 1,
-      maxIterations,
-      qualityScore: 0,
-      needsMoreResearch: true
-    };
+    for (const topic of topics) {
+      let state: ResearchState = {
+        topic,
+        searchResults: [],
+        iteration: 1,
+        maxIterations,
+        qualityScore: 0,
+        needsMoreResearch: true
+      };
 
-    while (state.needsMoreResearch && state.iteration <= maxIterations) {
-      console.log(`Research iteration ${state.iteration} for topic: ${topic}`);
-      
-      const query = state.iteration === 1 
-        ? `${topic} latest news trends 2024 2025`
-        : topic;
+      while (state.needsMoreResearch && state.iteration <= maxIterations) {
+        console.log(`Research iteration ${state.iteration} for topic: ${topic}`);
+        
+        const query = state.iteration === 1 
+          ? `${topic} latest news trends 2024 2025`
+          : topic;
 
-      const results = await searchAllSources(query);
-      state.searchResults = [...state.searchResults, ...results];
-      
-      const evaluation = await evaluateResearch(state);
-      state.qualityScore = evaluation.qualityScore;
-      state.needsMoreResearch = evaluation.needsMoreResearch;
-      
-      if (evaluation.needsMoreResearch && evaluation.refinedQuery) {
-        console.log(`Refining search with: ${evaluation.refinedQuery}`);
-        const refinedResults = await searchAllSources(evaluation.refinedQuery);
-        state.searchResults = [...state.searchResults, ...refinedResults];
+        const results = await searchAllSources(query);
+        state.searchResults = [...state.searchResults, ...results];
+        
+        const evaluation = await evaluateResearch(state);
+        state.qualityScore = evaluation.qualityScore;
+        state.needsMoreResearch = evaluation.needsMoreResearch;
+        
+        if (evaluation.needsMoreResearch && evaluation.refinedQuery) {
+          console.log(`Refining search with: ${evaluation.refinedQuery}`);
+          const refinedResults = await searchAllSources(evaluation.refinedQuery);
+          state.searchResults = [...state.searchResults, ...refinedResults];
+        }
+
+        state.iteration++;
+        totalIterations++;
       }
 
-      state.iteration++;
-      totalIterations++;
+      const uniqueResults = state.searchResults.filter((r, i, arr) => 
+        arr.findIndex(x => x.url === r.url) === i
+      );
+      allResults = [...allResults, ...uniqueResults];
     }
 
-    const uniqueResults = state.searchResults.filter((r, i, arr) => 
+    const uniqueAllResults = allResults.filter((r, i, arr) => 
       arr.findIndex(x => x.url === r.url) === i
-    );
-    allResults = [...allResults, ...uniqueResults];
-  }
+    ).slice(0, 20);
 
-  const uniqueAllResults = allResults.filter((r, i, arr) => 
-    arr.findIndex(x => x.url === r.url) === i
-  ).slice(0, 20);
+    console.log(`Synthesizing ${uniqueAllResults.length} sources into briefing...`);
+    
+    const briefing = await synthesizeBriefing(topics.join(", "), uniqueAllResults);
 
-  console.log(`Synthesizing ${uniqueAllResults.length} sources into briefing...`);
-  
-  const briefing = await synthesizeBriefing(topics.join(", "), uniqueAllResults);
-
-  const [insertedBriefing] = await db.insert(researchBriefings).values({
-    userId,
-    topics,
-    title: briefing.title,
-    summary: briefing.summary,
-    keyInsights: briefing.keyInsights,
-    sources: uniqueAllResults.map(r => ({ title: r.title, url: r.url, snippet: r.snippet, source: r.source })),
-    contentIdeas: briefing.contentIdeas,
-    searchIterations: totalIterations,
-    qualityScore: briefing.qualityScore,
-    status: "completed"
-  }).returning();
-
-  for (const idea of briefing.contentIdeas.slice(0, 10)) {
-    const matchingSource = uniqueAllResults.find(r => 
-      idea.toLowerCase().includes(r.title.toLowerCase().split(" ")[0])
-    );
-
-    await db.insert(dailyInspiration).values({
+    const [insertedBriefing] = await db.insert(researchBriefings).values({
       userId,
-      briefingId: insertedBriefing.id,
-      title: idea.substring(0, 100),
-      summary: idea,
-      sourceUrl: matchingSource?.url,
-      sourceName: matchingSource?.source,
-      topic: topics[0],
-      contentIdea: idea,
-      relevanceScore: briefing.qualityScore * 10,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      topics,
+      title: briefing.title,
+      summary: briefing.summary,
+      keyInsights: briefing.keyInsights,
+      sources: uniqueAllResults.map(r => ({ title: r.title, url: r.url, snippet: r.snippet, source: r.source })),
+      contentIdeas: briefing.contentIdeas,
+      searchIterations: totalIterations,
+      qualityScore: briefing.qualityScore,
+      status: "completed"
+    }).returning();
+
+    for (const idea of briefing.contentIdeas.slice(0, 10)) {
+      const matchingSource = uniqueAllResults.find(r => 
+        idea.toLowerCase().includes(r.title.toLowerCase().split(" ")[0])
+      );
+
+      await db.insert(dailyInspiration).values({
+        userId,
+        briefingId: insertedBriefing.id,
+        title: idea.substring(0, 100),
+        summary: idea,
+        sourceUrl: matchingSource?.url,
+        sourceName: matchingSource?.source,
+        topic: topics[0],
+        contentIdea: idea,
+        relevanceScore: briefing.qualityScore * 10,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      });
+    }
+
+    console.log(`Deep research complete. Briefing ID: ${insertedBriefing.id}`);
+
+    // Update automation log with completion
+    await storage.updateAutomationLog(log.id, {
+      status: 'completed',
+      itemsFound: uniqueAllResults.length,
+      durationMs: Date.now() - startTime,
     });
+
+    return {
+      briefingId: insertedBriefing.id,
+      title: briefing.title,
+      summary: briefing.summary,
+      keyInsights: briefing.keyInsights,
+      contentIdeas: briefing.contentIdeas,
+      sources: uniqueAllResults,
+      iterations: totalIterations,
+      qualityScore: briefing.qualityScore
+    };
+  } catch (error) {
+    console.error(`Deep research failed:`, error);
+    
+    // Update automation log with failure
+    await storage.updateAutomationLog(log.id, {
+      status: 'failed',
+      durationMs: Date.now() - startTime,
+    });
+    
+    throw error;
   }
-
-  console.log(`Deep research complete. Briefing ID: ${insertedBriefing.id}`);
-
-  // Update automation log with completion
-  await storage.updateAutomationLog(log.id, {
-    status: 'completed',
-    itemsFound: uniqueAllResults.length,
-    durationMs: Date.now() - startTime,
-  });
-
-  return {
-    briefingId: insertedBriefing.id,
-    title: briefing.title,
-    summary: briefing.summary,
-    keyInsights: briefing.keyInsights,
-    contentIdeas: briefing.contentIdeas,
-    sources: uniqueAllResults,
-    iterations: totalIterations,
-    qualityScore: briefing.qualityScore
-  };
 }
 
 export async function getUserTopics(userId: number): Promise<string[]> {
