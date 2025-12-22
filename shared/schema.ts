@@ -920,3 +920,31 @@ export const discoveryItems = pgTable("discovery_items", {
 export const insertDiscoveryItemSchema = createInsertSchema(discoveryItems).omit({ id: true, createdAt: true });
 export type InsertDiscoveryItem = z.infer<typeof insertDiscoveryItemSchema>;
 export type DiscoveryItem = typeof discoveryItems.$inferSelect;
+
+// User Onboarding Progress - tracks completion of getting started steps
+export const userOnboardingProgress = pgTable("user_onboarding_progress", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  linkedInConnectedAt: timestamp("linkedin_connected_at"),
+  profileAnalyzedAt: timestamp("profile_analyzed_at"),
+  icpCompletedAt: timestamp("icp_completed_at"),
+  contentDiscoveredAt: timestamp("content_discovered_at"),
+  firstEngagementAt: timestamp("first_engagement_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertUserOnboardingProgressSchema = createInsertSchema(userOnboardingProgress).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertUserOnboardingProgress = z.infer<typeof insertUserOnboardingProgressSchema>;
+export type UserOnboardingProgress = typeof userOnboardingProgress.$inferSelect;
+
+// Onboarding step definitions
+export const ONBOARDING_STEPS = [
+  { id: "connect_linkedin", label: "Connect LinkedIn", description: "Link your account to start building your personal brand" },
+  { id: "analyze_profile", label: "Check Profile Strength", description: "See how your LinkedIn profile measures up" },
+  { id: "complete_icp", label: "Define Your Audience", description: "Tell The Sidekick about your ideal clients" },
+  { id: "discover_content", label: "Discover Content", description: "Find trending posts relevant to your expertise" },
+  { id: "first_engagement", label: "Make First Engagement", description: "Comment on a post to start building authority" },
+] as const;
+
+export type OnboardingStepId = typeof ONBOARDING_STEPS[number]["id"];

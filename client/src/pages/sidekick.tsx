@@ -46,7 +46,11 @@ import {
   ChatCircle,
   PaperPlaneTilt,
   ArrowCounterClockwise,
-  PencilSimple
+  PencilSimple,
+  LinkedinLogo,
+  UserCircle,
+  Compass,
+  Circle
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
@@ -157,6 +161,24 @@ interface ResearchBriefing {
   createdAt: string;
 }
 
+interface OnboardingProgress {
+  id: number;
+  userId: number;
+  linkedInConnectedAt: string | null;
+  profileAnalyzedAt: string | null;
+  icpCompletedAt: string | null;
+  contentDiscoveredAt: string | null;
+  firstEngagementAt: string | null;
+}
+
+const LAUNCHPAD_STEPS = [
+  { id: "connect_linkedin", label: "Connect LinkedIn", description: "Link your account to start building your brand", icon: LinkedinLogo, href: "/settings" },
+  { id: "analyze_profile", label: "Check Profile Strength", description: "See how your LinkedIn profile measures up", icon: UserCircle, href: "/profile-insights" },
+  { id: "complete_icp", label: "Define Your Audience", description: "Tell The Sidekick about your ideal clients", icon: Robot, action: "onboarding" },
+  { id: "discover_content", label: "Discover Content", description: "Find trending posts relevant to your expertise", icon: Compass, href: "/discovery" },
+  { id: "first_engagement", label: "Make First Engagement", description: "Comment on a post to start building authority", icon: ChatCircle, href: "/discovery" },
+] as const;
+
 const DEMO_USER_ID = 1;
 
 export default function SidekickPage() {
@@ -175,6 +197,15 @@ export default function SidekickPage() {
     queryKey: ['business-profile', DEMO_USER_ID],
     queryFn: async () => {
       const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  const { data: onboardingProgress } = useQuery<OnboardingProgress | null>({
+    queryKey: ['onboarding-progress', DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/onboarding-progress/${DEMO_USER_ID}`);
       if (!res.ok) return null;
       return res.json();
     },
@@ -445,6 +476,26 @@ export default function SidekickPage() {
     });
   };
 
+  // Launchpad step completion check
+  const isStepComplete = (stepId: string): boolean => {
+    if (!onboardingProgress) return false;
+    switch (stepId) {
+      case "connect_linkedin": return !!onboardingProgress.linkedInConnectedAt;
+      case "analyze_profile": return !!onboardingProgress.profileAnalyzedAt;
+      case "complete_icp": return !!onboardingProgress.icpCompletedAt;
+      case "discover_content": return !!onboardingProgress.contentDiscoveredAt;
+      case "first_engagement": return !!onboardingProgress.firstEngagementAt;
+      default: return false;
+    }
+  };
+
+  const completedStepsCount = LAUNCHPAD_STEPS.filter(s => isStepComplete(s.id)).length;
+  const allStepsComplete = completedStepsCount === LAUNCHPAD_STEPS.length;
+  const launchpadProgress = (completedStepsCount / LAUNCHPAD_STEPS.length) * 100;
+
+  // Find the next incomplete step
+  const nextIncompleteStep = LAUNCHPAD_STEPS.find(s => !isStepComplete(s.id));
+
   return (
     <Layout>
       <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -509,33 +560,128 @@ export default function SidekickPage() {
           </Card>
         )}
 
-        {/* No Profile State */}
-        {!hasProfile && !loadingProfile && (
-          <Card className="border-dashed border-2 border-rose-200 bg-gradient-to-br from-rose-50/50 to-white">
-            <CardContent className="py-8">
-              <div className="text-center">
-                <div className="w-16 h-16 rounded-2xl bg-rose-100 flex items-center justify-center mx-auto mb-4">
-                  <ChatCircle className="h-8 w-8 text-rose-500" weight="fill" />
+        {/* Sidekick Launchpad - shows until all steps are complete */}
+        {!allStepsComplete && !loadingProfile && (
+          <Card className="border-rose-100 bg-gradient-to-br from-rose-50/30 to-white shadow-sm" data-testid="sidekick-launchpad">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Sparkle className="h-5 w-5 text-rose-500" weight="fill" />
+                    Getting Started
+                  </CardTitle>
+                  <CardDescription>
+                    Complete these steps to unlock your personalized research assistant
+                  </CardDescription>
                 </div>
-                <h3 className="font-semibold text-lg text-slate-800 mb-2">Let's Get to Know You</h3>
-                <p className="text-sm text-slate-600 mb-6 max-w-md mx-auto">
-                  Answer a few quick questions so your Sidekick can find the right content and opportunities for you.
-                </p>
-                <Button 
-                  size="lg"
-                  className="gap-2 bg-rose-500 hover:bg-rose-600"
-                  onClick={() => startOnboardingMutation.mutate()}
-                  disabled={startOnboardingMutation.isPending}
-                  data-testid="button-start-onboarding"
-                >
-                  {startOnboardingMutation.isPending ? (
-                    <CircleNotch className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <Robot className="h-5 w-5" weight="fill" />
-                  )}
-                  Start Sidekick Setup
-                  <ArrowRight className="h-5 w-5" />
-                </Button>
+                <div className="flex items-center gap-2">
+                  <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-rose-500 rounded-full transition-all duration-500"
+                      style={{ width: `${launchpadProgress}%` }}
+                    />
+                  </div>
+                  <span className="text-sm font-medium text-slate-600">{completedStepsCount}/{LAUNCHPAD_STEPS.length}</span>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-2">
+              <div className="space-y-2">
+                {LAUNCHPAD_STEPS.map((step, idx) => {
+                  const StepIcon = step.icon;
+                  const isComplete = isStepComplete(step.id);
+                  const isPreviousComplete = idx === 0 || isStepComplete(LAUNCHPAD_STEPS[idx - 1].id);
+                  const isCurrentStep = !isComplete && isPreviousComplete;
+                  const isLocked = !isPreviousComplete && !isComplete;
+                  
+                  const handleStepClick = () => {
+                    if (isLocked) return;
+                    if (step.id === "complete_icp") {
+                      startOnboardingMutation.mutate();
+                    }
+                  };
+                  
+                  const StepWrapper = step.id === "complete_icp" ? "button" : Link;
+                  const stepProps = step.id === "complete_icp" 
+                    ? { onClick: handleStepClick, disabled: isLocked || startOnboardingMutation.isPending }
+                    : { href: step.href || "/" };
+                  
+                  return (
+                    <div 
+                      key={step.id}
+                      className={`flex items-center gap-3 p-3 rounded-lg transition-all ${
+                        isComplete 
+                          ? 'bg-emerald-50/50' 
+                          : isCurrentStep 
+                            ? 'bg-rose-50 border border-rose-200' 
+                            : isLocked 
+                              ? 'opacity-50' 
+                              : 'hover:bg-slate-50'
+                      }`}
+                      data-testid={`launchpad-step-${step.id}`}
+                    >
+                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                        isComplete 
+                          ? 'bg-emerald-100' 
+                          : isCurrentStep 
+                            ? 'bg-rose-100' 
+                            : 'bg-slate-100'
+                      }`}>
+                        {isComplete ? (
+                          <CheckCircle className="h-5 w-5 text-emerald-600" weight="fill" />
+                        ) : (
+                          <span className="text-sm font-bold text-slate-500">{idx + 1}</span>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm font-medium ${
+                          isComplete ? 'text-slate-500 line-through' : isCurrentStep ? 'text-slate-900' : 'text-slate-600'
+                        }`}>
+                          {step.label}
+                        </p>
+                        <p className="text-xs text-slate-500">{step.description}</p>
+                      </div>
+                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                        isComplete ? 'bg-emerald-50' : isCurrentStep ? 'bg-rose-100' : 'bg-slate-50'
+                      }`}>
+                        <StepIcon className={`h-4 w-4 ${
+                          isComplete ? 'text-emerald-500' : isCurrentStep ? 'text-rose-500' : 'text-slate-400'
+                        }`} weight={isComplete || isCurrentStep ? "fill" : "regular"} />
+                      </div>
+                      {isCurrentStep && !isLocked && (
+                        step.id === "complete_icp" ? (
+                          <Button
+                            size="sm"
+                            className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
+                            onClick={handleStepClick}
+                            disabled={startOnboardingMutation.isPending}
+                            data-testid={`button-start-${step.id}`}
+                          >
+                            {startOnboardingMutation.isPending ? (
+                              <CircleNotch className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <>
+                                Start
+                                <ArrowRight className="h-4 w-4" />
+                              </>
+                            )}
+                          </Button>
+                        ) : (
+                          <Link href={step.href || "/"}>
+                            <Button
+                              size="sm"
+                              className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
+                              data-testid={`button-start-${step.id}`}
+                            >
+                              Start
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </CardContent>
           </Card>

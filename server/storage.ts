@@ -85,6 +85,10 @@ import {
   discoveryItems,
   type DiscoveryItem,
   type InsertDiscoveryItem,
+  userOnboardingProgress,
+  type UserOnboardingProgress,
+  type InsertUserOnboardingProgress,
+  type OnboardingStepId,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -204,6 +208,11 @@ export interface IStorage {
   getDiscoveryItems(userId: number, platform?: string, limit?: number): Promise<DiscoveryItem[]>;
   upsertDiscoveryItems(items: InsertDiscoveryItem[]): Promise<void>;
   getDiscoveryItemsFreshness(userId: number, platform: string): Promise<Date | null>;
+
+  // Onboarding Progress
+  getOnboardingProgress(userId: number): Promise<UserOnboardingProgress | undefined>;
+  createOrGetOnboardingProgress(userId: number): Promise<UserOnboardingProgress>;
+  markOnboardingStepComplete(userId: number, stepId: OnboardingStepId): Promise<UserOnboardingProgress>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -991,6 +1000,53 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(discoveryItems.fetchedAt))
       .limit(1);
     return latest?.fetchedAt || null;
+  }
+
+  async getOnboardingProgress(userId: number): Promise<UserOnboardingProgress | undefined> {
+    const [progress] = await db
+      .select()
+      .from(userOnboardingProgress)
+      .where(eq(userOnboardingProgress.userId, userId));
+    return progress;
+  }
+
+  async createOrGetOnboardingProgress(userId: number): Promise<UserOnboardingProgress> {
+    const existing = await this.getOnboardingProgress(userId);
+    if (existing) return existing;
+    
+    const [created] = await db
+      .insert(userOnboardingProgress)
+      .values({ userId })
+      .returning();
+    return created;
+  }
+
+  async markOnboardingStepComplete(userId: number, stepId: OnboardingStepId): Promise<UserOnboardingProgress> {
+    const progress = await this.createOrGetOnboardingProgress(userId);
+    
+    const stepFieldMap: Record<OnboardingStepId, keyof UserOnboardingProgress> = {
+      connect_linkedin: "linkedInConnectedAt",
+      analyze_profile: "profileAnalyzedAt",
+      complete_icp: "icpCompletedAt",
+      discover_content: "contentDiscoveredAt",
+      first_engagement: "firstEngagementAt",
+    };
+    
+    const fieldToUpdate = stepFieldMap[stepId];
+    if (!fieldToUpdate || progress[fieldToUpdate]) {
+      return progress;
+    }
+    
+    const [updated] = await db
+      .update(userOnboardingProgress)
+      .set({ 
+        [fieldToUpdate]: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(userOnboardingProgress.userId, userId))
+      .returning();
+    
+    return updated;
   }
 }
 

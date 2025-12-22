@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { sidekickOnboardingSessions, userBusinessProfiles, ONBOARDING_QUESTIONS } from "@shared/schema";
+import { sidekickOnboardingSessions, userBusinessProfiles, userOnboardingProgress, ONBOARDING_QUESTIONS } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import OpenAI from "openai";
 
@@ -170,7 +170,30 @@ export async function completeOnboarding(userId: number, currentGoal: string = "
       },
     });
 
+  // Auto-mark the complete_icp step as complete
+  await markIcpStepComplete(userId);
+
   return extractedProfile;
+}
+
+async function markIcpStepComplete(userId: number) {
+  try {
+    await db
+      .insert(userOnboardingProgress)
+      .values({
+        userId,
+        icpCompletedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: userOnboardingProgress.userId,
+        set: {
+          icpCompletedAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+  } catch (error) {
+    console.error("Failed to mark ICP step complete:", error);
+  }
 }
 
 async function analyzeOnboardingAnswers(answers: OnboardingAnswer[], currentGoal: string): Promise<ExtractedProfile> {

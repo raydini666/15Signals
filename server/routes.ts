@@ -3777,6 +3777,43 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Onboarding Progress - Get user's onboarding status
+  app.get("/api/onboarding-progress/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const progress = await storage.createOrGetOnboardingProgress(userId);
+      
+      // Also check if LinkedIn is connected (auto-sync this status)
+      const linkedinAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      if (linkedinAccounts.length > 0 && !progress.linkedInConnectedAt) {
+        const updated = await storage.markOnboardingStepComplete(userId, "connect_linkedin");
+        return res.json(updated);
+      }
+      
+      res.json(progress);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Onboarding Progress - Mark a step as complete
+  app.post("/api/onboarding-progress/:userId/complete/:stepId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const stepId = req.params.stepId as any;
+      
+      const validSteps = ["connect_linkedin", "analyze_profile", "complete_icp", "discover_content", "first_engagement"];
+      if (!validSteps.includes(stepId)) {
+        return res.status(400).json({ error: "Invalid step ID" });
+      }
+      
+      const progress = await storage.markOnboardingStepComplete(userId, stepId);
+      res.json(progress);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Profile Strength Analysis
   app.get("/api/profile-strength/:userId", async (req, res) => {
     try {
@@ -3789,6 +3826,10 @@ Create a content kit that helps the user write their own post inspired by or res
       
       const { analyzeProfileStrength } = await import("./profile-strength");
       const result = await analyzeProfileStrength(linkedinAccount[0].unipileAccountId);
+      
+      // Auto-mark the analyze_profile step as complete
+      await storage.markOnboardingStepComplete(userId, "analyze_profile");
+      
       res.json(result);
     } catch (error: any) {
       console.error("Profile strength error:", error);

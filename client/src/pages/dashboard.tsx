@@ -11,91 +11,47 @@ import {
   Eye,
   ChatCircle,
   ArrowUpRight,
-  CheckCircle,
-  Circle,
-  LinkedinLogo,
-  Robot,
-  Globe,
-  ChatCenteredDots
+  Robot
 } from "@phosphor-icons/react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 
 const DEMO_USER_ID = 1;
 
+interface OnboardingProgress {
+  linkedInConnectedAt: string | null;
+  profileAnalyzedAt: string | null;
+  icpCompletedAt: string | null;
+  contentDiscoveredAt: string | null;
+  firstEngagementAt: string | null;
+}
+
 export default function DashboardPage() {
-  const { data: linkedInAccounts, isLoading: loadingLinkedIn, isError: linkedInError } = useQuery({
-    queryKey: ["linkedin-accounts", DEMO_USER_ID],
+  const { data: onboardingProgress, isLoading: loadingProgress, isError: progressError } = useQuery<OnboardingProgress | null>({
+    queryKey: ["onboarding-progress", DEMO_USER_ID],
     queryFn: async () => {
-      const res = await fetch(`/api/linkedin/accounts/${DEMO_USER_ID}`);
+      const res = await fetch(`/api/onboarding-progress/${DEMO_USER_ID}`);
       if (!res.ok) {
-        throw new Error("Failed to fetch LinkedIn accounts");
-      }
-      return res.json();
-    },
-    retry: 1,
-  });
-
-  const { data: businessProfile, isLoading: loadingProfile, isError: profileError } = useQuery({
-    queryKey: ["business-profile", DEMO_USER_ID],
-    queryFn: async () => {
-      const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`);
-      if (!res.ok) {
-        // 404 means no profile yet, which is valid
         if (res.status === 404) return null;
-        throw new Error("Failed to fetch profile");
+        throw new Error("Failed to fetch onboarding progress");
       }
       return res.json();
     },
     retry: 1,
   });
 
-  const isChecklistLoading = loadingLinkedIn || loadingProfile;
-  const hasChecklistError = linkedInError || profileError;
-  const hasLinkedInConnected = Array.isArray(linkedInAccounts) && linkedInAccounts.length > 0;
-  const hasSetupICP = businessProfile?.icpSource && businessProfile.icpSource !== "none";
-  // Note: Discovery and engagement tracking will be implemented when those features are fully built
-  const hasUsedDiscovery = false;
-  const hasEngaged = false;
-
-  const gettingStartedSteps = [
-    {
-      id: "connect_linkedin",
-      label: "Connect your LinkedIn account",
-      description: "Link your account to start building your personal brand",
-      completed: hasLinkedInConnected,
-      href: "/settings",
-      icon: LinkedinLogo,
-    },
-    {
-      id: "setup_icp",
-      label: "Set up your Ideal Client Profile",
-      description: "Answer a few questions so The Sidekick knows your audience",
-      completed: hasSetupICP,
-      href: "/sidekick",
-      icon: Robot,
-    },
-    {
-      id: "discover_content",
-      label: "Discover trending content",
-      description: "Find relevant posts and questions to engage with",
-      completed: hasUsedDiscovery,
-      href: "/discovery",
-      icon: Globe,
-    },
-    {
-      id: "engage",
-      label: "Make your first strategic engagement",
-      description: "Comment on a post to start building authority",
-      completed: hasEngaged,
-      href: "/discovery",
-      icon: ChatCenteredDots,
-    },
-  ];
-
-  const completedSteps = gettingStartedSteps.filter(s => s.completed).length;
-  const progressPercent = (completedSteps / gettingStartedSteps.length) * 100;
-  const allCompleted = completedSteps === gettingStartedSteps.length;
+  const completedStepsCount = onboardingProgress ? [
+    onboardingProgress.linkedInConnectedAt,
+    onboardingProgress.profileAnalyzedAt,
+    onboardingProgress.icpCompletedAt,
+    onboardingProgress.contentDiscoveredAt,
+    onboardingProgress.firstEngagementAt,
+  ].filter(Boolean).length : 0;
+  
+  const totalSteps = 5;
+  const progressPercent = (completedStepsCount / totalSteps) * 100;
+  const allCompleted = completedStepsCount === totalSteps;
+  const showGettingStarted = !allCompleted && !progressError;
 
   const activityFeed = [
     {
@@ -202,60 +158,32 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Getting Started Checklist */}
-        {!allCompleted && (
-          <Card className="shadow-sm mb-6 border-rose-100" data-testid="getting-started-checklist">
-            <CardContent className="p-6">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Getting Started</h3>
-                  <p className="text-slate-500 text-sm">
-                    {hasChecklistError ? "Unable to load status" : isChecklistLoading ? "Loading..." : `${completedSteps} of ${gettingStartedSteps.length} steps complete`}
-                  </p>
+        {/* Getting Started Summary Card */}
+        {showGettingStarted && (
+          <Link href="/sidekick" data-testid="getting-started-summary">
+            <Card className="shadow-sm mb-6 border-rose-100 hover:shadow-md transition-shadow cursor-pointer group">
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="shrink-0 w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center">
+                  <Robot className="h-5 w-5 text-rose-500" weight="fill" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-sm font-semibold text-slate-900 group-hover:text-rose-600 transition-colors">
+                    {loadingProgress ? "Loading..." : `${completedStepsCount} of ${totalSteps} setup tasks complete`}
+                  </h3>
+                  <p className="text-xs text-slate-500">Click to continue setting up your Sidekick</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div 
-                      className={`h-full bg-rose-500 rounded-full transition-all duration-500 ${isChecklistLoading ? 'animate-pulse' : ''}`}
-                      style={{ width: isChecklistLoading ? '30%' : `${progressPercent}%` }}
+                      className={`h-full bg-rose-500 rounded-full transition-all duration-500 ${loadingProgress ? 'animate-pulse' : ''}`}
+                      style={{ width: loadingProgress ? '30%' : `${progressPercent}%` }}
                     />
                   </div>
-                  <span className="text-sm font-medium text-slate-600">
-                    {isChecklistLoading ? "..." : `${Math.round(progressPercent)}%`}
-                  </span>
+                  <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-rose-500 transition-colors" />
                 </div>
-              </div>
-              <div className="space-y-3">
-                {gettingStartedSteps.map((step) => (
-                  <Link 
-                    key={step.id} 
-                    href={step.href}
-                    className="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-50 transition-colors group"
-                    data-testid={`step-${step.id}`}
-                  >
-                    <div className="shrink-0 mt-0.5">
-                      {isChecklistLoading || hasChecklistError ? (
-                        <Circle className={`h-5 w-5 ${isChecklistLoading ? 'text-slate-200 animate-pulse' : 'text-slate-300'}`} />
-                      ) : step.completed ? (
-                        <CheckCircle className="h-5 w-5 text-emerald-500" weight="fill" />
-                      ) : (
-                        <Circle className="h-5 w-5 text-slate-300 group-hover:text-rose-400 transition-colors" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-medium ${isChecklistLoading || hasChecklistError ? 'text-slate-400' : step.completed ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                        {step.label}
-                      </p>
-                      <p className="text-xs text-slate-500">{step.description}</p>
-                    </div>
-                    <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${isChecklistLoading || hasChecklistError || step.completed ? 'bg-slate-100' : 'bg-rose-50'}`}>
-                      <step.icon className={`h-4 w-4 ${isChecklistLoading || hasChecklistError || step.completed ? 'text-slate-400' : 'text-rose-500'}`} weight="fill" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
