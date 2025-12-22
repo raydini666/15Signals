@@ -45,6 +45,7 @@ Preferred communication style: Simple, everyday language.
 - **Profile Enrichment with Engagement Timeline**: Enriching a profile fetches both Unipile profile data AND Apify engagement timeline (who they interact with, reaction types, dates, post snippets). Displayed in expandable card view with profile data on left, scrollable engagement timeline on right.
 - **Content Discovery**: Finds trending content and relevant posts/questions across various platforms based on user topics.
 - **AI Sidekick Training**: Allows users to define topics and provide examples to train an AI for identifying engagement opportunities.
+- **Personalized Sidekick**: Users add their website URL in Settings, which is crawled and analyzed by AI to extract business profile (name, description, industry, target audience, value proposition). The Sidekick then displays a profile blurb, goal tabs (Build Authority, Generate Leads, Grow Network, Thought Leadership), and AI-suggested audience segments. Users can toggle segments on/off, and keywords from selected segments pre-populate research topics.
 - **Analytics Dashboard**: Comprehensive view of post performance, engagement leaderboards, and AI-powered recommendations.
 - **API Usage Tracking**: Monitors LinkedIn API limits and provides usage insights.
 - **Automation Logging**: Tracks all scraper and research operations for monitoring.

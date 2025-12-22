@@ -3625,5 +3625,71 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // ============ Business Profile Routes ============
+
+  // Get business profile
+  app.get("/api/business-profile/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getBusinessProfile } = await import("./website-crawler");
+      const profile = await getBusinessProfile(userId);
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Crawl website and analyze
+  app.post("/api/business-profile/:userId/crawl", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { websiteUrl, currentGoal } = req.body;
+      
+      if (!websiteUrl) {
+        return res.status(400).json({ error: "Website URL is required" });
+      }
+      
+      const { crawlAndAnalyzeWebsite } = await import("./website-crawler");
+      const result = await crawlAndAnalyzeWebsite(userId, websiteUrl, currentGoal);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Website crawl error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update business profile (goal, segments)
+  app.patch("/api/business-profile/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { currentGoal, suggestedSegments, websiteUrl } = req.body;
+      
+      const { updateBusinessProfile } = await import("./website-crawler");
+      const profile = await updateBusinessProfile(userId, {
+        currentGoal,
+        suggestedSegments,
+        websiteUrl,
+      });
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Toggle segment selection
+  app.patch("/api/business-profile/:userId/segment/:segmentId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { segmentId } = req.params;
+      const { isSelected } = req.body;
+      
+      const { updateSegmentSelection } = await import("./website-crawler");
+      const profile = await updateSegmentSelection(userId, segmentId, isSelected);
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

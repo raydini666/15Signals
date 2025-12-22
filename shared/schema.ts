@@ -775,6 +775,39 @@ export const insertScraperSettingsSchema = createInsertSchema(scraperSettings).o
 export type InsertScraperSettings = z.infer<typeof insertScraperSettingsSchema>;
 export type ScraperSettings = typeof scraperSettings.$inferSelect;
 
+// User Business Profile - extracted from website crawl for Sidekick personalization
+export const userBusinessProfiles = pgTable("user_business_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  websiteUrl: text("website_url"),
+  businessName: text("business_name"),
+  businessDescription: text("business_description"),
+  industry: text("industry"),
+  targetAudience: text("target_audience"),
+  valueProposition: text("value_proposition"),
+  keyProducts: text("key_products").array().default(sql`'{}'::text[]`),
+  suggestedSegments: jsonb("suggested_segments").default(sql`'[]'::jsonb`), // AI-suggested audience segments
+  currentGoal: text("current_goal").default("build_authority"), // build_authority, generate_leads, grow_network, thought_leadership
+  crawlStatus: text("crawl_status").default("pending"), // pending, crawling, completed, failed
+  lastCrawledAt: timestamp("last_crawled_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertUserBusinessProfileSchema = createInsertSchema(userBusinessProfiles).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertUserBusinessProfile = z.infer<typeof insertUserBusinessProfileSchema>;
+export type UserBusinessProfile = typeof userBusinessProfiles.$inferSelect;
+
+// Goal types for Sidekick
+export const SIDEKICK_GOALS = {
+  build_authority: { label: "Build Authority", description: "Establish yourself as an expert in your field" },
+  generate_leads: { label: "Generate Leads", description: "Attract potential customers and clients" },
+  grow_network: { label: "Grow Network", description: "Expand your professional connections" },
+  thought_leadership: { label: "Thought Leadership", description: "Shape industry conversations and trends" },
+} as const;
+
+export type SidekickGoal = keyof typeof SIDEKICK_GOALS;
+
 // Engagement analysis - track who a profile engages with most
 export const engagementAnalysis = pgTable("engagement_analysis", {
   id: serial("id").primaryKey(),

@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import { 
   Robot, 
   Sparkle, 
@@ -25,9 +26,50 @@ import {
   X,
   Newspaper,
   TrendUp,
-  Clock
+  Clock,
+  Target,
+  UsersThree,
+  ChartLineUp,
+  Crown,
+  Buildings,
+  Gear,
+  CaretRight
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
+import { toast } from "sonner";
+import { Link } from "wouter";
+
+interface BusinessProfile {
+  id: number;
+  userId: number;
+  websiteUrl: string | null;
+  businessName: string | null;
+  businessDescription: string | null;
+  industry: string | null;
+  targetAudience: string | null;
+  valueProposition: string | null;
+  keyProducts: string[] | null;
+  suggestedSegments: SuggestedSegment[] | null;
+  currentGoal: string | null;
+  crawlStatus: string | null;
+  lastCrawledAt: string | null;
+}
+
+interface SuggestedSegment {
+  id: string;
+  name: string;
+  description: string;
+  keywords: string[];
+  relevanceScore: number;
+  isSelected: boolean;
+}
+
+const GOALS = {
+  build_authority: { label: "Build Authority", icon: Crown, description: "Establish yourself as an expert", color: "rose" },
+  generate_leads: { label: "Generate Leads", icon: Target, description: "Attract potential customers", color: "emerald" },
+  grow_network: { label: "Grow Network", icon: UsersThree, description: "Expand connections", color: "blue" },
+  thought_leadership: { label: "Thought Leadership", icon: ChartLineUp, description: "Shape industry trends", color: "purple" },
+} as const;
 
 interface ResearchBriefing {
   id: number;
@@ -60,12 +102,52 @@ export default function SidekickPage() {
   const [inputValue, setInputValue] = useState("");
   const [activeTab, setActiveTab] = useState("research");
 
+  const { data: businessProfile, isLoading: loadingProfile } = useQuery<BusinessProfile | null>({
+    queryKey: ['business-profile', DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
   const { data: briefings, isLoading: loadingBriefings } = useQuery<ResearchBriefing[]>({
     queryKey: ["/api/research/briefings", DEMO_USER_ID],
     queryFn: async () => {
       const response = await fetch(`/api/research/briefings/${DEMO_USER_ID}`);
       if (!response.ok) throw new Error("Failed to load briefings");
       return response.json();
+    },
+  });
+
+  const updateGoalMutation = useMutation({
+    mutationFn: async (currentGoal: string) => {
+      const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentGoal }),
+      });
+      if (!res.ok) throw new Error('Failed to update goal');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['business-profile', DEMO_USER_ID] });
+      toast.success("Goal updated!");
+    },
+  });
+
+  const toggleSegmentMutation = useMutation({
+    mutationFn: async ({ segmentId, isSelected }: { segmentId: string; isSelected: boolean }) => {
+      const res = await fetch(`/api/business-profile/${DEMO_USER_ID}/segment/${segmentId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isSelected }),
+      });
+      if (!res.ok) throw new Error('Failed to update segment');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['business-profile', DEMO_USER_ID] });
     },
   });
 
@@ -79,8 +161,17 @@ export default function SidekickPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/research/briefings", DEMO_USER_ID] });
       setTopics([]);
+      toast.success("Research completed! Check Past Briefings.");
     },
   });
+
+  const hasProfile = businessProfile && businessProfile.crawlStatus === 'completed';
+  const currentGoal = businessProfile?.currentGoal || 'build_authority';
+  const selectedSegments = (businessProfile?.suggestedSegments || []).filter(s => s.isSelected);
+  
+  const getTopicsFromSegments = () => {
+    return selectedSegments.flatMap(s => s.keywords.slice(0, 2));
+  };
 
   const addTopic = () => {
     const trimmed = inputValue.trim();
@@ -135,18 +226,170 @@ export default function SidekickPage() {
 
   return (
     <Layout>
-      <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center">
-            <Robot className="h-6 w-6 text-rose-500" weight="fill" />
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
+        {/* Header with Profile Blurb */}
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center">
+              <Robot className="h-6 w-6 text-rose-500" weight="fill" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900" data-testid="page-title">
+                The Sidekick
+              </h1>
+              {hasProfile ? (
+                <p className="text-slate-500 text-sm">
+                  Helping <span className="font-medium text-slate-700">{businessProfile?.businessName}</span> with {GOALS[currentGoal as keyof typeof GOALS]?.label.toLowerCase()}
+                </p>
+              ) : (
+                <p className="text-slate-500 text-sm">AI-powered deep research for thought leadership</p>
+              )}
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900" data-testid="page-title">
-              The Sidekick
-            </h1>
-            <p className="text-slate-500 text-sm">AI-powered deep research for thought leadership</p>
-          </div>
+          
+          <Link href="/settings">
+            <Button variant="outline" size="sm" className="gap-2">
+              <Gear className="h-4 w-4" />
+              Configure Profile
+            </Button>
+          </Link>
         </div>
+
+        {/* Profile Blurb Card - only show if profile exists */}
+        {hasProfile && (
+          <Card className="border-rose-100 bg-gradient-to-r from-rose-50/50 to-white">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-lg bg-rose-100 flex items-center justify-center shrink-0">
+                  <Buildings className="h-5 w-5 text-rose-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-slate-900">{businessProfile?.businessName}</h3>
+                  <p className="text-sm text-slate-600 truncate">{businessProfile?.businessDescription}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge variant="outline" className="text-rose-600 border-rose-200 bg-rose-50">
+                    {businessProfile?.industry}
+                  </Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* No Profile State */}
+        {!hasProfile && !loadingProfile && (
+          <Card className="border-dashed border-2 border-slate-200 bg-slate-50/50">
+            <CardContent className="py-6">
+              <div className="text-center">
+                <Robot className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                <h3 className="font-medium text-slate-700 mb-1">Set Up Your Sidekick</h3>
+                <p className="text-sm text-slate-500 mb-4 max-w-md mx-auto">
+                  Add your website in Settings to help your Sidekick understand your business and suggest personalized research topics.
+                </p>
+                <Link href="/settings">
+                  <Button className="gap-2">
+                    <Gear className="h-4 w-4" />
+                    Configure in Settings
+                    <CaretRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Goal Tabs */}
+        {hasProfile && (
+          <div className="space-y-3">
+            <h3 className="text-sm font-medium text-slate-700">Your Current Goal</h3>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(GOALS).map(([key, goal]) => {
+                const Icon = goal.icon;
+                const isActive = currentGoal === key;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => updateGoalMutation.mutate(key)}
+                    disabled={updateGoalMutation.isPending}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${
+                      isActive 
+                        ? 'bg-rose-50 border-rose-200 text-rose-700' 
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                    data-testid={`button-goal-${key}`}
+                  >
+                    <Icon className="h-4 w-4" weight={isActive ? "fill" : "regular"} />
+                    <span className="text-sm font-medium">{goal.label}</span>
+                    {isActive && <CheckCircle className="h-4 w-4 text-rose-500" weight="fill" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Suggested Segments */}
+        {hasProfile && businessProfile?.suggestedSegments && businessProfile.suggestedSegments.length > 0 && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Target className="h-5 w-5 text-rose-500" />
+                Target Segments
+              </CardTitle>
+              <CardDescription>
+                AI-suggested audience segments based on your profile. Select segments to focus your research.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(businessProfile.suggestedSegments as SuggestedSegment[]).map((segment) => (
+                  <div
+                    key={segment.id}
+                    className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                      segment.isSelected 
+                        ? 'border-rose-200 bg-rose-50/50' 
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                    onClick={() => toggleSegmentMutation.mutate({ 
+                      segmentId: segment.id, 
+                      isSelected: !segment.isSelected 
+                    })}
+                    data-testid={`segment-${segment.id}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Checkbox 
+                        checked={segment.isSelected}
+                        className="mt-0.5 data-[state=checked]:bg-rose-500 data-[state=checked]:border-rose-500"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-medium text-sm text-slate-900">{segment.name}</h4>
+                        <p className="text-xs text-slate-500 mt-0.5">{segment.description}</p>
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {segment.keywords.slice(0, 3).map((kw, idx) => (
+                            <Badge key={idx} variant="outline" className="text-xs px-1.5 py-0 bg-white">
+                              {kw}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                      <Badge 
+                        variant="outline" 
+                        className={`shrink-0 text-xs ${
+                          segment.relevanceScore >= 80 
+                            ? 'text-emerald-600 border-emerald-200 bg-emerald-50' 
+                            : 'text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {segment.relevanceScore}%
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-slate-100 p-1 rounded-lg">
@@ -175,6 +418,46 @@ export default function SidekickPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {/* Suggested Topics from Segments */}
+                {selectedSegments.length > 0 && topics.length === 0 && (
+                  <div className="bg-rose-50/50 border border-rose-100 rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Sparkle className="h-4 w-4 text-rose-500" weight="fill" />
+                      <span className="text-sm font-medium text-slate-700">Suggested topics from your segments</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedSegments.flatMap(s => s.keywords).slice(0, 8).map((keyword, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => {
+                            if (!topics.includes(keyword)) {
+                              setTopics([...topics, keyword]);
+                            }
+                          }}
+                          className="px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-full hover:border-rose-300 hover:bg-rose-50 transition-all flex items-center gap-1"
+                          data-testid={`suggested-topic-${keyword}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                          {keyword}
+                        </button>
+                      ))}
+                    </div>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="mt-2 p-0 h-auto text-rose-600"
+                      onClick={() => {
+                        const suggestedTopics = getTopicsFromSegments();
+                        const uniqueTopics = Array.from(new Set([...topics, ...suggestedTopics]));
+                        setTopics(uniqueTopics);
+                      }}
+                      data-testid="button-add-all-suggested"
+                    >
+                      Add all suggested topics
+                    </Button>
+                  </div>
+                )}
+
                 <div>
                   <label className="text-sm font-medium text-slate-700 mb-2 block">
                     What topics do you want to research?

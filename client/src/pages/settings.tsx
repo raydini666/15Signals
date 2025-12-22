@@ -21,12 +21,41 @@ import {
   ArrowsClockwise,
   Brain,
   Clock,
-  Play
+  Play,
+  Globe,
+  Buildings,
+  Target,
+  MagicWand
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { UsageDashboard } from "@/components/UsageDashboard";
 import { automationApi, AutomationLog, scraperSettingsApi, ScraperSettings } from "@/lib/api";
 import { Slider } from "@/components/ui/slider";
+
+interface BusinessProfile {
+  id: number;
+  userId: number;
+  websiteUrl: string | null;
+  businessName: string | null;
+  businessDescription: string | null;
+  industry: string | null;
+  targetAudience: string | null;
+  valueProposition: string | null;
+  keyProducts: string[] | null;
+  suggestedSegments: SuggestedSegment[] | null;
+  currentGoal: string | null;
+  crawlStatus: string | null;
+  lastCrawledAt: string | null;
+}
+
+interface SuggestedSegment {
+  id: string;
+  name: string;
+  description: string;
+  keywords: string[];
+  relevanceScore: number;
+  isSelected: boolean;
+}
 
 const DEMO_USER_ID = 1;
 
@@ -190,6 +219,8 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          <BusinessProfileSection userId={DEMO_USER_ID} />
 
           <Card>
             <CardHeader>
@@ -730,5 +761,191 @@ function ScraperLimitsSection({ userId }: { userId: number }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// Business Profile Section Component
+function BusinessProfileSection({ userId }: { userId: number }) {
+  const queryClient = useQueryClient();
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  
+  const { data: profile, isLoading } = useQuery<BusinessProfile | null>({
+    queryKey: ['business-profile', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/business-profile/${userId}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+  
+  const crawlMutation = useMutation({
+    mutationFn: async (data: { websiteUrl: string; currentGoal?: string }) => {
+      const res = await fetch(`/api/business-profile/${userId}/crawl`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to crawl website');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['business-profile', userId] });
+      toast.success("Website analyzed! Your business profile is ready.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+  
+  useEffect(() => {
+    if (profile?.websiteUrl) {
+      setWebsiteUrl(profile.websiteUrl);
+    }
+  }, [profile]);
+  
+  const handleCrawl = () => {
+    if (!websiteUrl.trim()) {
+      toast.error("Please enter a website URL");
+      return;
+    }
+    
+    let url = websiteUrl.trim();
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://' + url;
+    }
+    
+    crawlMutation.mutate({ websiteUrl: url });
+  };
+  
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <div className="h-32 bg-muted animate-pulse rounded" />
+        </CardContent>
+      </Card>
+    );
+  }
+  
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Globe className="h-5 w-5 text-rose-500" />
+          <CardTitle>Business Profile</CardTitle>
+        </div>
+        <CardDescription>
+          Help your Sidekick understand your business by adding your website. We'll analyze it to suggest the best audience segments for your goals.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="space-y-3">
+          <Label>Website URL</Label>
+          <div className="flex gap-2">
+            <Input
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://yourwebsite.com"
+              className="flex-1"
+              data-testid="input-website-url"
+            />
+            <Button
+              onClick={handleCrawl}
+              disabled={crawlMutation.isPending || !websiteUrl.trim()}
+              className="gap-2"
+              data-testid="button-crawl-website"
+            >
+              {crawlMutation.isPending ? (
+                <>
+                  <Spinner className="h-4 w-4 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <MagicWand className="h-4 w-4" />
+                  Analyze
+                </>
+              )}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            We'll crawl your website to understand your business, products, and target audience.
+          </p>
+        </div>
+        
+        {profile && profile.crawlStatus === 'completed' && (
+          <>
+            <Separator />
+            
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Buildings className="h-4 w-4 text-muted-foreground" />
+                <h4 className="font-medium">Extracted Profile</h4>
+                <Badge variant="outline" className="text-green-600 border-green-200 bg-green-50 text-xs">
+                  <CheckCircle weight="fill" className="mr-1 h-3 w-3" />
+                  Analyzed
+                </Badge>
+              </div>
+              
+              <div className="grid gap-3 p-4 bg-slate-50 rounded-lg">
+                {profile.businessName && (
+                  <div>
+                    <span className="text-xs text-muted-foreground">Business Name</span>
+                    <p className="font-medium">{profile.businessName}</p>
+                  </div>
+                )}
+                {profile.industry && (
+                  <div>
+                    <span className="text-xs text-muted-foreground">Industry</span>
+                    <p className="text-sm">{profile.industry}</p>
+                  </div>
+                )}
+                {profile.businessDescription && (
+                  <div>
+                    <span className="text-xs text-muted-foreground">About</span>
+                    <p className="text-sm">{profile.businessDescription}</p>
+                  </div>
+                )}
+                {profile.valueProposition && (
+                  <div>
+                    <span className="text-xs text-muted-foreground">Value Proposition</span>
+                    <p className="text-sm">{profile.valueProposition}</p>
+                  </div>
+                )}
+                {profile.targetAudience && (
+                  <div>
+                    <span className="text-xs text-muted-foreground">Target Audience</span>
+                    <p className="text-sm">{profile.targetAudience}</p>
+                  </div>
+                )}
+              </div>
+              
+              {profile.lastCrawledAt && (
+                <p className="text-xs text-muted-foreground">
+                  Last analyzed: {new Date(profile.lastCrawledAt).toLocaleDateString()}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+        
+        {profile && profile.crawlStatus === 'crawling' && (
+          <div className="flex items-center gap-2 p-4 bg-blue-50 rounded-lg">
+            <Spinner className="h-4 w-4 animate-spin text-blue-600" />
+            <span className="text-sm text-blue-700">Analyzing your website...</span>
+          </div>
+        )}
+        
+        {profile && profile.crawlStatus === 'failed' && (
+          <div className="flex items-center gap-2 p-4 bg-red-50 rounded-lg">
+            <XCircle className="h-4 w-4 text-red-600" />
+            <span className="text-sm text-red-700">Failed to analyze website. Please try again.</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
