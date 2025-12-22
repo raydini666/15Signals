@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -50,7 +51,10 @@ import {
   LinkedinLogo,
   UserCircle,
   Compass,
-  Circle
+  Circle,
+  CaretDown,
+  CaretUp,
+  XCircle
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
@@ -172,6 +176,21 @@ interface OnboardingProgress {
   firstEngagementAt: string | null;
 }
 
+interface ProfileCategory {
+  name: string;
+  score: number;
+  maxScore: number;
+  status: "missing" | "weak" | "good" | "excellent";
+  tips: string[];
+}
+
+interface ProfileStrengthResult {
+  overallScore: number;
+  level: "Beginner" | "Intermediate" | "Advanced" | "Expert" | "All-Star";
+  categories: ProfileCategory[];
+  recommendations: string[];
+}
+
 const LAUNCHPAD_STEPS = [
   { id: "connect_linkedin", label: "Connect LinkedIn", description: "Link your account to start building your brand", icon: LinkedinLogo, href: "/settings" },
   { id: "analyze_profile", label: "Check Profile Strength", description: "See how your LinkedIn profile measures up", icon: UserCircle, href: "/profile-insights" },
@@ -193,6 +212,10 @@ export default function SidekickPage() {
   const [localAnswers, setLocalAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
   const [isCompleting, setIsCompleting] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const [expandedStep, setExpandedStep] = useState<string | null>(null);
+  const [inlineOnboardingStep, setInlineOnboardingStep] = useState(0);
+  const [inlineAnswers, setInlineAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
+  const [inlineCurrentAnswer, setInlineCurrentAnswer] = useState("");
 
   const { data: businessProfile, isLoading: loadingProfile } = useQuery<BusinessProfile | null>({
     queryKey: ['business-profile', DEMO_USER_ID],
@@ -219,6 +242,16 @@ export default function SidekickPage() {
       if (!res.ok) return null;
       return res.json();
     },
+  });
+
+  const { data: profileStrength, isLoading: loadingStrength, refetch: refetchStrength } = useQuery<ProfileStrengthResult | null>({
+    queryKey: ['profile-strength', DEMO_USER_ID],
+    queryFn: async () => {
+      const res = await fetch(`/api/profile-strength/${DEMO_USER_ID}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: expandedStep === "analyze_profile",
   });
 
   useEffect(() => {
@@ -671,93 +704,352 @@ export default function SidekickPage() {
                   const isPreviousComplete = idx === 0 || isStepComplete(LAUNCHPAD_STEPS[idx - 1].id);
                   const isCurrentStep = !isComplete && isPreviousComplete;
                   const isLocked = !isPreviousComplete && !isComplete;
+                  const isExpanded = expandedStep === step.id;
+                  const hasExpandableContent = ["analyze_profile", "complete_icp", "discover_content"].includes(step.id);
                   
-                  const handleStepClick = () => {
+                  const toggleExpand = () => {
                     if (isLocked) return;
-                    if (step.id === "complete_icp") {
-                      startOnboardingMutation.mutate();
+                    setExpandedStep(isExpanded ? null : step.id);
+                  };
+
+                  const getStatusBadgeColor = (status: string) => {
+                    switch (status) {
+                      case "excellent": return "bg-emerald-100 text-emerald-700 border-emerald-200";
+                      case "good": return "bg-blue-100 text-blue-700 border-blue-200";
+                      case "weak": return "bg-amber-100 text-amber-700 border-amber-200";
+                      case "missing": return "bg-red-100 text-red-700 border-red-200";
+                      default: return "bg-slate-100 text-slate-700 border-slate-200";
                     }
                   };
                   
-                  const StepWrapper = step.id === "complete_icp" ? "button" : Link;
-                  const stepProps = step.id === "complete_icp" 
-                    ? { onClick: handleStepClick, disabled: isLocked || startOnboardingMutation.isPending }
-                    : { href: step.href || "/" };
-                  
                   return (
-                    <div 
+                    <Collapsible 
                       key={step.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg transition-all ${
-                        isComplete 
-                          ? 'bg-emerald-50/50' 
-                          : isCurrentStep 
-                            ? 'bg-rose-50 border border-rose-200' 
-                            : isLocked 
-                              ? 'opacity-50' 
-                              : 'hover:bg-slate-50'
-                      }`}
-                      data-testid={`launchpad-step-${step.id}`}
+                      open={isExpanded && hasExpandableContent}
+                      onOpenChange={() => hasExpandableContent && toggleExpand()}
                     >
-                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                        isComplete 
-                          ? 'bg-emerald-100' 
-                          : isCurrentStep 
-                            ? 'bg-rose-100' 
-                            : 'bg-slate-100'
-                      }`}>
-                        {isComplete ? (
-                          <CheckCircle className="h-5 w-5 text-emerald-600" weight="fill" />
-                        ) : (
-                          <span className="text-sm font-bold text-slate-500">{idx + 1}</span>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-medium ${
-                          isComplete ? 'text-slate-500 line-through' : isCurrentStep ? 'text-slate-900' : 'text-slate-600'
-                        }`}>
-                          {step.label}
-                        </p>
-                        <p className="text-xs text-slate-500">{step.description}</p>
-                      </div>
-                      <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                        isComplete ? 'bg-emerald-50' : isCurrentStep ? 'bg-rose-100' : 'bg-slate-50'
-                      }`}>
-                        <StepIcon className={`h-4 w-4 ${
-                          isComplete ? 'text-emerald-500' : isCurrentStep ? 'text-rose-500' : 'text-slate-400'
-                        }`} weight={isComplete || isCurrentStep ? "fill" : "regular"} />
-                      </div>
-                      {isCurrentStep && !isLocked && (
-                        step.id === "complete_icp" ? (
-                          <Button
-                            size="sm"
-                            className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
-                            onClick={handleStepClick}
-                            disabled={startOnboardingMutation.isPending}
-                            data-testid={`button-start-${step.id}`}
+                      <div 
+                        className={`rounded-lg transition-all ${
+                          isComplete 
+                            ? 'bg-emerald-50/50' 
+                            : isCurrentStep 
+                              ? 'bg-rose-50 border border-rose-200' 
+                              : isLocked 
+                                ? 'opacity-50' 
+                                : 'hover:bg-slate-50'
+                        } ${isExpanded ? 'ring-2 ring-rose-200' : ''}`}
+                        data-testid={`launchpad-step-${step.id}`}
+                      >
+                        <CollapsibleTrigger asChild disabled={isLocked || !hasExpandableContent}>
+                          <button 
+                            className={`flex items-center gap-3 p-3 w-full text-left ${hasExpandableContent && !isLocked ? 'cursor-pointer' : ''}`}
+                            onClick={() => {
+                              if (step.id === "connect_linkedin" && !isComplete) {
+                                window.location.href = "/settings";
+                              } else if (step.id === "first_engagement" && !isComplete) {
+                                window.location.href = "/discovery";
+                              }
+                            }}
                           >
-                            {startOnboardingMutation.isPending ? (
-                              <CircleNotch className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <>
+                            <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                              isComplete 
+                                ? 'bg-emerald-100' 
+                                : isCurrentStep 
+                                  ? 'bg-rose-100' 
+                                  : 'bg-slate-100'
+                            }`}>
+                              {isComplete ? (
+                                <CheckCircle className="h-5 w-5 text-emerald-600" weight="fill" />
+                              ) : (
+                                <span className="text-sm font-bold text-slate-500">{idx + 1}</span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className={`text-sm font-medium ${
+                                isComplete ? 'text-slate-500 line-through' : isCurrentStep ? 'text-slate-900' : 'text-slate-600'
+                              }`}>
+                                {step.label}
+                              </p>
+                              <p className="text-xs text-slate-500">{step.description}</p>
+                            </div>
+                            <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                              isComplete ? 'bg-emerald-50' : isCurrentStep ? 'bg-rose-100' : 'bg-slate-50'
+                            }`}>
+                              <StepIcon className={`h-4 w-4 ${
+                                isComplete ? 'text-emerald-500' : isCurrentStep ? 'text-rose-500' : 'text-slate-400'
+                              }`} weight={isComplete || isCurrentStep ? "fill" : "regular"} />
+                            </div>
+                            {hasExpandableContent && !isLocked && (
+                              <div className="shrink-0">
+                                {isExpanded ? (
+                                  <CaretUp className="h-4 w-4 text-slate-400" />
+                                ) : (
+                                  <CaretDown className="h-4 w-4 text-slate-400" />
+                                )}
+                              </div>
+                            )}
+                            {!hasExpandableContent && isCurrentStep && !isLocked && (
+                              <Button
+                                size="sm"
+                                className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
+                                data-testid={`button-start-${step.id}`}
+                              >
                                 Start
                                 <ArrowRight className="h-4 w-4" />
-                              </>
+                              </Button>
                             )}
-                          </Button>
-                        ) : (
-                          <Link href={step.href || "/"}>
-                            <Button
-                              size="sm"
-                              className="shrink-0 bg-rose-500 hover:bg-rose-600 gap-1"
-                              data-testid={`button-start-${step.id}`}
-                            >
-                              Start
-                              <ArrowRight className="h-4 w-4" />
-                            </Button>
-                          </Link>
-                        )
-                      )}
-                    </div>
+                          </button>
+                        </CollapsibleTrigger>
+                        
+                        <CollapsibleContent>
+                          <div className="px-3 pb-3">
+                            {step.id === "analyze_profile" && (
+                              <div className="mt-2 p-4 bg-white rounded-lg border border-slate-200 space-y-4">
+                                {loadingStrength ? (
+                                  <div className="flex items-center justify-center py-6">
+                                    <CircleNotch className="h-6 w-6 animate-spin text-rose-500" />
+                                    <span className="ml-2 text-sm text-slate-500">Analyzing your profile...</span>
+                                  </div>
+                                ) : profileStrength ? (
+                                  <>
+                                    <div className="flex items-center justify-between">
+                                      <div>
+                                        <p className="text-lg font-bold text-slate-900">{profileStrength.overallScore}/100</p>
+                                        <p className="text-sm text-slate-500">{profileStrength.level} Profile</p>
+                                      </div>
+                                      <Badge className={`${
+                                        profileStrength.overallScore >= 80 ? 'bg-emerald-100 text-emerald-700' :
+                                        profileStrength.overallScore >= 60 ? 'bg-blue-100 text-blue-700' :
+                                        profileStrength.overallScore >= 40 ? 'bg-amber-100 text-amber-700' :
+                                        'bg-red-100 text-red-700'
+                                      }`}>
+                                        {profileStrength.level}
+                                      </Badge>
+                                    </div>
+                                    <div className="space-y-2">
+                                      {profileStrength.categories.map((cat) => (
+                                        <div key={cat.name} className="flex items-start gap-3 p-2 rounded-lg bg-slate-50">
+                                          <div className="shrink-0 mt-0.5">
+                                            {cat.status === "excellent" ? (
+                                              <CheckCircle className="h-4 w-4 text-emerald-500" weight="fill" />
+                                            ) : cat.status === "good" ? (
+                                              <CheckCircle className="h-4 w-4 text-blue-500" weight="fill" />
+                                            ) : cat.status === "weak" ? (
+                                              <Warning className="h-4 w-4 text-amber-500" weight="fill" />
+                                            ) : (
+                                              <XCircle className="h-4 w-4 text-red-500" weight="fill" />
+                                            )}
+                                          </div>
+                                          <div className="flex-1 min-w-0">
+                                            <div className="flex items-center justify-between">
+                                              <p className="text-sm font-medium text-slate-700">{cat.name}</p>
+                                              <Badge variant="outline" className={`text-xs ${getStatusBadgeColor(cat.status)}`}>
+                                                {cat.score}/{cat.maxScore}
+                                              </Badge>
+                                            </div>
+                                            <p className="text-xs text-slate-500 mt-0.5">{cat.tips[0]}</p>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="text-center py-4">
+                                    <p className="text-sm text-slate-500">Connect LinkedIn first to analyze your profile</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
+                            {step.id === "complete_icp" && (
+                              <div className="mt-2 p-4 bg-white rounded-lg border border-slate-200 space-y-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                  <Robot className="h-5 w-5 text-rose-500" />
+                                  <span className="text-sm font-medium text-slate-700">Define Your Audience</span>
+                                  <span className="text-xs text-slate-400">({inlineOnboardingStep + 1}/{ONBOARDING_QUESTIONS.length})</span>
+                                </div>
+                                
+                                <ScrollArea className="h-[200px] pr-4">
+                                  <div className="space-y-3">
+                                    {inlineAnswers.map((answer, i) => (
+                                      <div key={i} className="space-y-1">
+                                        <p className="text-xs font-medium text-slate-500">
+                                          {ONBOARDING_QUESTIONS.find(q => q.id === answer.questionId)?.question}
+                                        </p>
+                                        <p className="text-sm text-slate-700 bg-slate-50 p-2 rounded">{answer.answer}</p>
+                                      </div>
+                                    ))}
+                                    
+                                    {inlineOnboardingStep < ONBOARDING_QUESTIONS.length && (
+                                      <div className="space-y-2">
+                                        <p className="text-sm font-medium text-slate-900">
+                                          {ONBOARDING_QUESTIONS[inlineOnboardingStep].question}
+                                        </p>
+                                        <p className="text-xs text-slate-400">
+                                          {ONBOARDING_QUESTIONS[inlineOnboardingStep].helperText}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                </ScrollArea>
+                                
+                                {inlineOnboardingStep < ONBOARDING_QUESTIONS.length && (
+                                  <div className="space-y-2">
+                                    <Textarea
+                                      value={inlineCurrentAnswer}
+                                      onChange={(e) => setInlineCurrentAnswer(e.target.value)}
+                                      placeholder={ONBOARDING_QUESTIONS[inlineOnboardingStep].placeholder}
+                                      className="min-h-[80px] text-sm"
+                                    />
+                                    <div className="flex justify-end gap-2">
+                                      <Button
+                                        size="sm"
+                                        onClick={() => {
+                                          if (inlineCurrentAnswer.trim()) {
+                                            const newAnswers = [...inlineAnswers, {
+                                              questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
+                                              answer: inlineCurrentAnswer.trim()
+                                            }];
+                                            setInlineAnswers(newAnswers);
+                                            setInlineCurrentAnswer("");
+                                            
+                                            if (inlineOnboardingStep + 1 >= ONBOARDING_QUESTIONS.length) {
+                                              submitAnswerMutation.mutate({
+                                                questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
+                                                answer: inlineCurrentAnswer.trim()
+                                              });
+                                            }
+                                            setInlineOnboardingStep(inlineOnboardingStep + 1);
+                                          }
+                                        }}
+                                        disabled={!inlineCurrentAnswer.trim()}
+                                        className="bg-rose-500 hover:bg-rose-600"
+                                      >
+                                        {inlineOnboardingStep + 1 >= ONBOARDING_QUESTIONS.length ? 'Finish' : 'Next'}
+                                        <ArrowRight className="h-4 w-4 ml-1" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                                
+                                {inlineOnboardingStep >= ONBOARDING_QUESTIONS.length && (
+                                  <div className="text-center py-2">
+                                    <CheckCircle className="h-8 w-8 text-emerald-500 mx-auto mb-2" weight="fill" />
+                                    <p className="text-sm font-medium text-slate-700">All questions answered!</p>
+                                    <p className="text-xs text-slate-500">Click "Complete" to generate your profile</p>
+                                    <Button
+                                      size="sm"
+                                      className="mt-2 bg-rose-500 hover:bg-rose-600"
+                                      onClick={() => {
+                                        inlineAnswers.forEach(a => {
+                                          submitAnswerMutation.mutate({ questionId: a.questionId, answer: a.answer });
+                                        });
+                                      }}
+                                      disabled={submitAnswerMutation.isPending}
+                                    >
+                                      {submitAnswerMutation.isPending ? (
+                                        <CircleNotch className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        'Complete Setup'
+                                      )}
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
+                            {step.id === "discover_content" && (
+                              <div className="mt-2 p-4 bg-white rounded-lg border border-slate-200 space-y-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <Compass className="h-5 w-5 text-rose-500" />
+                                  <span className="text-sm font-medium text-slate-700">Quick Discovery</span>
+                                </div>
+                                
+                                {businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0 && (
+                                  <div>
+                                    <p className="text-xs text-slate-500 mb-2">Suggested topics from your profile:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                      {businessProfile.signatureTopics.slice(0, 4).map((topic, i) => (
+                                        <button
+                                          key={i}
+                                          onClick={() => {
+                                            if (!topics.includes(topic)) {
+                                              setTopics([...topics, topic]);
+                                            }
+                                          }}
+                                          className="px-3 py-1.5 text-xs bg-rose-50 border border-rose-200 rounded-full hover:bg-rose-100 transition-all flex items-center gap-1"
+                                        >
+                                          <Plus className="h-3 w-3" />
+                                          {topic}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                
+                                <div className="flex gap-2">
+                                  <Input
+                                    value={inputValue}
+                                    onChange={(e) => setInputValue(e.target.value)}
+                                    placeholder="Add a topic to research..."
+                                    className="flex-1 text-sm"
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && inputValue.trim()) {
+                                        setTopics([...topics, inputValue.trim()]);
+                                        setInputValue("");
+                                      }
+                                    }}
+                                  />
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      if (inputValue.trim()) {
+                                        setTopics([...topics, inputValue.trim()]);
+                                        setInputValue("");
+                                      }
+                                    }}
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                                
+                                {topics.length > 0 && (
+                                  <div className="flex flex-wrap gap-2">
+                                    {topics.map((topic) => (
+                                      <Badge key={topic} variant="secondary" className="bg-rose-50 text-rose-700 gap-1">
+                                        {topic}
+                                        <button onClick={() => setTopics(topics.filter(t => t !== topic))}>
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                )}
+                                
+                                <Button
+                                  size="sm"
+                                  className="w-full bg-rose-500 hover:bg-rose-600"
+                                  disabled={topics.length === 0 || runResearchMutation.isPending}
+                                  onClick={() => {
+                                    runResearchMutation.mutate(topics);
+                                    setExpandedStep(null);
+                                    setActiveTab("briefings");
+                                  }}
+                                >
+                                  {runResearchMutation.isPending ? (
+                                    <CircleNotch className="h-4 w-4 animate-spin mr-2" />
+                                  ) : (
+                                    <Lightning className="h-4 w-4 mr-2" weight="fill" />
+                                  )}
+                                  Start Research
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </CollapsibleContent>
+                      </div>
+                    </Collapsible>
                   );
                 })}
               </div>
