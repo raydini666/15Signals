@@ -963,11 +963,6 @@ export default function ConnectionsPage() {
         {/* Connection Analytics Card */}
         {connectedAccount && !needsInitialSync && (
           <div className="rounded-2xl p-6 md:p-8 bg-gradient-to-br from-[#1e1b4b] via-[#4c1d95] to-[#7c3aed] text-white relative overflow-hidden shadow-xl">
-            {/* Decorative background elements */}
-            <div className="absolute inset-0 opacity-20">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500/30 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-violet-400/20 rounded-full blur-2xl" />
-            </div>
             <div className="relative flex flex-col md:flex-row items-start justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center shadow-lg">
