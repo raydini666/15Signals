@@ -3244,6 +3244,76 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // ============ Sidekick Brain Routes ============
+
+  // Get complete Sidekick insights (topic suggestions, content gaps, research recommendations)
+  app.get("/api/sidekick/insights/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getSidekickInsights } = await import("./sidekick-brain");
+      const insights = await getSidekickInsights(userId);
+      res.json(insights);
+    } catch (error: any) {
+      console.error("Sidekick insights error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get user context only (for debugging/display)
+  app.get("/api/sidekick/context/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { buildUserContext } = await import("./sidekick-brain");
+      const context = await buildUserContext(userId);
+      res.json(context);
+    } catch (error: any) {
+      console.error("Sidekick context error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get topic suggestions only
+  app.get("/api/sidekick/suggestions/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { buildUserContext, generateTopicSuggestions } = await import("./sidekick-brain");
+      const context = await buildUserContext(userId);
+      const suggestions = await generateTopicSuggestions(context);
+      res.json(suggestions);
+    } catch (error: any) {
+      console.error("Sidekick suggestions error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get content gaps analysis
+  app.get("/api/sidekick/gaps/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { buildUserContext, analyzeContentGaps } = await import("./sidekick-brain");
+      const context = await buildUserContext(userId);
+      const gaps = await analyzeContentGaps(context);
+      res.json(gaps);
+    } catch (error: any) {
+      console.error("Sidekick gaps error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get research recommendations
+  app.get("/api/sidekick/recommendations/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { buildUserContext, generateResearchRecommendations } = await import("./sidekick-brain");
+      const context = await buildUserContext(userId);
+      const recommendations = await generateResearchRecommendations(context);
+      res.json(recommendations);
+    } catch (error: any) {
+      console.error("Sidekick recommendations error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ============ Deep Research Agent Routes ============
 
   // Run deep research on user's topics

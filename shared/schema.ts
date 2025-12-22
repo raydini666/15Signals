@@ -948,3 +948,79 @@ export const ONBOARDING_STEPS = [
 ] as const;
 
 export type OnboardingStepId = typeof ONBOARDING_STEPS[number]["id"];
+
+// Sidekick AI Suggestions - Proactive topic and research recommendations
+export const sidekickSuggestions = pgTable("sidekick_suggestions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'topic', 'content_gap', 'research'
+  topic: text("topic").notNull(),
+  reasoning: text("reasoning").notNull(),
+  urgency: text("urgency").notNull().default("medium"), // 'high', 'medium', 'low'
+  source: text("source"), // 'trending', 'icp_gap', 'engagement_pattern', 'competitor', 'audience_interest'
+  relatedTopics: text("related_topics").array().default(sql`'{}'::text[]`),
+  confidence: integer("confidence").default(70), // 0-100
+  status: text("status").notNull().default("pending"), // 'pending', 'accepted', 'dismissed', 'completed'
+  actionTakenAt: timestamp("action_taken_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickSuggestionSchema = createInsertSchema(sidekickSuggestions).omit({ id: true, createdAt: true });
+export type InsertSidekickSuggestion = z.infer<typeof insertSidekickSuggestionSchema>;
+export type SidekickSuggestion = typeof sidekickSuggestions.$inferSelect;
+
+// Sidekick Content Gaps - Areas where user should create content
+export const sidekickContentGaps = pgTable("sidekick_content_gaps", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  area: text("area").notNull(),
+  description: text("description").notNull(),
+  suggestedTopics: text("suggested_topics").array().default(sql`'{}'::text[]`),
+  priority: text("priority").notNull().default("medium"), // 'high', 'medium', 'low'
+  icpRelevance: text("icp_relevance"),
+  status: text("status").notNull().default("open"), // 'open', 'addressed', 'dismissed'
+  addressedAt: timestamp("addressed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickContentGapSchema = createInsertSchema(sidekickContentGaps).omit({ id: true, createdAt: true });
+export type InsertSidekickContentGap = z.infer<typeof insertSidekickContentGapSchema>;
+export type SidekickContentGap = typeof sidekickContentGaps.$inferSelect;
+
+// Sidekick Research Recommendations - What to research and how
+export const sidekickResearchRecs = pgTable("sidekick_research_recs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'deep_dive', 'quick_scan', 'monitor'
+  topic: text("topic").notNull(),
+  reasoning: text("reasoning").notNull(),
+  suggestedSources: text("suggested_sources").array().default(sql`'{}'::text[]`),
+  timing: text("timing").notNull().default("this_week"), // 'urgent', 'this_week', 'when_convenient'
+  estimatedTime: text("estimated_time"),
+  status: text("status").notNull().default("pending"), // 'pending', 'started', 'completed', 'dismissed'
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  briefingId: integer("briefing_id").references(() => researchBriefings.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickResearchRecSchema = createInsertSchema(sidekickResearchRecs).omit({ id: true, createdAt: true });
+export type InsertSidekickResearchRec = z.infer<typeof insertSidekickResearchRecSchema>;
+export type SidekickResearchRec = typeof sidekickResearchRecs.$inferSelect;
+
+// Sidekick Feedback - Track user responses to suggestions
+export const sidekickFeedback = pgTable("sidekick_feedback", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  suggestionId: integer("suggestion_id"),
+  contentGapId: integer("content_gap_id"),
+  researchRecId: integer("research_rec_id"),
+  feedbackType: text("feedback_type").notNull(), // 'helpful', 'not_helpful', 'used', 'dismissed'
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickFeedbackSchema = createInsertSchema(sidekickFeedback).omit({ id: true, createdAt: true });
+export type InsertSidekickFeedback = z.infer<typeof insertSidekickFeedbackSchema>;
+export type SidekickFeedback = typeof sidekickFeedback.$inferSelect;
