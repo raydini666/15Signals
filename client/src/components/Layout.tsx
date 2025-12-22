@@ -28,6 +28,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: PiSquaresFour },
     { href: "/connections", label: "My Network", icon: PiAddressBook },
+    { href: "/discovery", label: "Discovery", icon: PiGlobe },
     { href: "/sidekick", label: "The Sidekick", icon: PiRobot },
     { href: "/settings", label: "Settings", icon: PiGear },
   ];
