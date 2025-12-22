@@ -2,8 +2,9 @@ import { ChatOpenAI } from "@langchain/openai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import { db } from "./db";
-import { researchBriefings, dailyInspiration, topicEngagement, sidekickTopics } from "@shared/schema";
+import { researchBriefings, dailyInspiration, topicEngagement, sidekickTopics, automationLogs } from "@shared/schema";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { storage } from "./storage";
 
 // Use Replit AI integrations OpenAI key if available
 if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY && !process.env.OPENAI_API_KEY) {
@@ -262,7 +263,7 @@ Create a comprehensive briefing for LinkedIn content creation.`)
   };
 }
 
-export async function runDeepResearch(userId: number, topics: string[]): Promise<{
+export async function runDeepResearch(userId: number, topics: string[], field?: string): Promise<{
   briefingId: number;
   title: string;
   summary: string;
@@ -273,6 +274,18 @@ export async function runDeepResearch(userId: number, topics: string[]): Promise
   qualityScore: number;
 }> {
   console.log(`Starting deep research for user ${userId} on topics:`, topics);
+
+  const startTime = Date.now();
+  
+  // Create automation log entry
+  const log = await storage.createAutomationLog({
+    userId,
+    provider: 'sidekick',
+    taskType: 'deep_research',
+    status: 'running',
+    query: topics.join(', '),
+    parameters: { topics, field: field || 'general', maxIterations: 3 },
+  });
 
   const maxIterations = 3;
   let allResults: SearchResult[] = [];
@@ -359,6 +372,13 @@ export async function runDeepResearch(userId: number, topics: string[]): Promise
   }
 
   console.log(`Deep research complete. Briefing ID: ${insertedBriefing.id}`);
+
+  // Update automation log with completion
+  await storage.updateAutomationLog(log.id, {
+    status: 'completed',
+    itemsFound: uniqueAllResults.length,
+    durationMs: Date.now() - startTime,
+  });
 
   return {
     briefingId: insertedBriefing.id,
