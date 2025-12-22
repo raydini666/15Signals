@@ -11,7 +11,8 @@ import {
   PiCaretRight,
   PiNotePencil,
   PiAddressBook,
-  PiSquaresFour
+  PiSquaresFour,
+  PiChartLine
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -28,6 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/dashboard", label: "Dashboard", icon: PiSquaresFour },
     { href: "/connections", label: "My Network", icon: PiAddressBook },
+    { href: "/analytics", label: "Analytics", icon: PiChartLine },
     { href: "/discovery", label: "Discovery", icon: PiGlobe },
     { href: "/sidekick", label: "The Sidekick", icon: PiRobot },
     { href: "/settings", label: "Settings", icon: PiGear },

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Network Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+            extend: {
+                colors: {
+                "primary": "#DC2626", // Red-600
+                "background-light": "#F9FAFB", // Gray-50
+                "surface-light": "#FFFFFF",
+                "text-main": "#111827", // Gray-900
+                "text-muted": "#6B7280", // Gray-500
+                "border-light": "#E5E7EB", // Gray-200
+                },
+                fontFamily: {
+                "display": ["Manrope", "sans-serif"]
+                },
+                borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+            },
+            },
+        }
+    </script>
+<style>::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F3F4F6; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9CA3AF; 
+        }aside ::-webkit-scrollbar-track {
+            background: #111318; 
+        }
+        aside ::-webkit-scrollbar-thumb {
+            background: #282e39; 
+        }
+        aside ::-webkit-scrollbar-thumb:hover {
+            background: #3a4250; 
+        }
+    </style>
+</head>
+<body class="bg-background-light text-text-main font-display overflow-hidden">
+<div class="flex h-screen w-full overflow-hidden">
+<aside class="w-[280px] shrink-0 h-full flex flex-col justify-between bg-[#111318] border-r border-[#282e39] p-4 hidden md:flex overflow-y-auto">
+<div class="flex flex-col gap-6">
+<div class="flex items-center gap-3 px-2">
+<div class="bg-center bg-no-repeat bg-cover rounded-full size-10 shadow-inner" data-alt="Abstract network logo with connecting nodes" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAlKmjdUtI7ztC_quDDwWTLFS1nWVaIJ79L8L7umAPbWggjZWHlonP_I5jww7edtEsQVmOGjdWeOjcfm-Ru3n2HoZBhy64LCQNxu6omSIHfzfDZr_rxxGd-CsIebF_mrOkDHv-vomoAWLtgxHM4Jhi3v20VmnKXELf5kEWdMQuAquvNRofcMXCR8qcmu_Q0gm6Ug0qcoW65RVvqD9u50674yWrsQqva2LI3R-j6kHshCegsn5j7C1PxPY3SFwfl9dfBr1i5aazNPwK0");'></div>
+<h1 class="text-white text-xl font-bold leading-normal tracking-tight">NetEngage</h1>
+</div>
+<nav class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-3 rounded-lg text-[#9da6b9] hover:bg-[#282e39] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9da6b9] group-hover:text-white">dashboard</span>
+<p class="text-sm font-medium leading-normal">Dashboard</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-3 rounded-lg text-[#9da6b9] hover:bg-[#282e39] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9da6b9] group-hover:text-white">wifi_tethering</span>
+<p class="text-sm font-medium leading-normal">My Network</p>
+</a>
+<div class="flex items-center gap-3 px-3 py-3 rounded-lg bg-[#282e39] border border-primary/20">
+<span class="material-symbols-outlined text-primary fill-1">analytics</span>
+<p class="text-white text-sm font-bold leading-normal">Analytics</p>
+</div>
+<a class="flex items-center gap-3 px-3 py-3 rounded-lg text-[#9da6b9] hover:bg-[#282e39] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9da6b9] group-hover:text-white">chat</span>
+<p class="text-sm font-medium leading-normal">Messages</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-3 rounded-lg text-[#9da6b9] hover:bg-[#282e39] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9da6b9] group-hover:text-white">library_books</span>
+<p class="text-sm font-medium leading-normal">Content</p>
+</a>
+</nav>
+</div>
+<div class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-3 rounded-lg text-[#9da6b9] hover:bg-[#282e39] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9da6b9] group-hover:text-white">settings</span>
+<p class="text-sm font-medium leading-normal">Settings</p>
+</a>
+<div class="flex items-center gap-3 px-3 py-4 mt-2 border-t border-[#282e39]">
+<div class="size-10 rounded-full bg-cover bg-center" data-alt="User profile picture showing a professional headshot" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuC4teXLo-U2OvwNei0pPVTLw_x4ZXss8h8b0xNTw2h_0Ry63ennX39bF9dFedtpTmUUnAAtyuCsqHFvU3_f2t9HJqqxxT6CXxOQdd2FjtmAzaayJvYFcoviyQeEQ1Zif5I2S7f5UAKrzMonCk9lc6uoMz1Kzl-E1OExDapk9rKeIvOWSD5FKsjLvo4lAL46wluMgSpuDxTxAWSzyH5xQrM1ohWttDFBC4ccRTfT7FFUBXSinyEx43jASbHYJ3a19izsOWC3Cx3prr-i");'></div>
+<div class="flex flex-col">
+<p class="text-white text-sm font-bold">Alex Morgan</p>
+<p class="text-[#9da6b9] text-xs">Premium Member</p>
+</div>
+</div>
+</div>
+</aside>
+<main class="flex-1 flex flex-col h-full overflow-hidden bg-background-light">
+<header class="flex-shrink-0 px-6 py-5 border-b border-border-light bg-white/95 backdrop-blur z-10">
+<div class="flex flex-wrap justify-between items-end gap-4">
+<div class="flex flex-col gap-1">
+<h2 class="text-text-main text-3xl font-black leading-tight tracking-[-0.033em]">Network Analytics</h2>
+<p class="text-text-muted text-base font-normal">Track your networking performance and health.</p>
+</div>
+<div class="flex items-center gap-3">
+<div class="hidden sm:flex bg-gray-100 border border-gray-200 rounded-lg p-1">
+<button class="px-4 py-1.5 rounded bg-white text-primary text-sm font-bold shadow-sm ring-1 ring-black/5">7D</button>
+<button class="px-4 py-1.5 rounded text-text-muted hover:text-text-main hover:bg-white/50 text-sm font-medium transition-colors">30D</button>
+<button class="px-4 py-1.5 rounded text-text-muted hover:text-text-main hover:bg-white/50 text-sm font-medium transition-colors">3M</button>
+<button class="px-4 py-1.5 rounded text-text-muted hover:text-text-main hover:bg-white/50 text-sm font-medium transition-colors">YTD</button>
+</div>
+<button class="flex items-center justify-center gap-2 rounded-lg h-10 px-4 bg-white hover:bg-gray-50 text-text-main text-sm font-bold border border-gray-300 transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[20px]">download</span>
+<span class="hidden sm:inline">Export Report</span>
+</button>
+</div>
+</div>
+</header>
+<div class="flex-1 overflow-y-auto p-6 scroll-smooth">
+<div class="max-w-[1200px] mx-auto flex flex-col gap-6 pb-10">
+<div class="w-full rounded-xl overflow-hidden relative shadow-lg group">
+<div class="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-overlay transition-transform duration-700 group-hover:scale-105" data-alt="Abstract blue digital network connections background" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAHlNZaTNCmuMNfcnVZqwjq9oqRirUwoRgBnlZ37VaWAH6hZq0wRYa5tFbaKLBydWKveAscCxwXw4K-h77RyOZY9_0nsOVQtFNzUbIGsFfj_baO3CikPzxiX8x4d5cflha5RxVt20YekVq6pSG1iIwDT4220fQsRWZxXjkWnnR58GzYIBXecGSD4EmT_isDLpAJ_hvlVVPZVGpYJlyVpVzQjHG_mr17PzwvBFBkXSiiWjbieDO82Bw8c904ugeG9rU6T53EWQBil6o7");'></div>
+<div class="absolute inset-0 bg-gradient-to-r from-primary/95 to-gray-900 opacity-95"></div>
+<div class="relative p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-start sm:items-end justify-between">
+<div class="flex flex-col gap-3 max-w-2xl">
+<div class="flex items-center gap-2 text-white/90">
+<span class="material-symbols-outlined text-yellow-300">auto_awesome</span>
+<span class="text-sm font-bold uppercase tracking-wider">AI Executive Summary</span>
+</div>
+<h3 class="text-white text-2xl sm:text-3xl font-bold leading-tight">
+                                Engagement with Fintech leaders is up <span class="text-white bg-white/20 px-1 rounded">+15%</span>.
+                            </h3>
+<p class="text-white/90 text-base leading-relaxed font-medium">
+                                However, conversion from 'View' to 'Chat' has dropped slightly. Consider personalizing your connection requests with industry-specific insights to boost response rates.
+                            </p>
+</div>
+<button class="flex-shrink-0 flex items-center gap-2 bg-white text-primary hover:bg-gray-50 px-5 py-2.5 rounded-lg text-sm font-bold transition-colors shadow-md border border-white/20">
+                            View Recommendations
+                            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="bg-white rounded-xl p-5 border border-border-light flex flex-col justify-between h-32 hover:border-primary/50 transition-colors shadow-sm">
+<div class="flex justify-between items-start">
+<p class="text-text-muted text-sm font-medium">Total Connections</p>
+<span class="material-symbols-outlined text-gray-400">group</span>
+</div>
+<div>
+<p class="text-text-main text-3xl font-bold">2,845</p>
+<div class="flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-green-600 text-sm">trending_up</span>
+<p class="text-green-600 text-xs font-bold">+124 this week</p>
+</div>
+</div>
+</div>
+<div class="bg-white rounded-xl p-5 border border-border-light flex flex-col justify-between h-32 hover:border-primary/50 transition-colors shadow-sm">
+<div class="flex justify-between items-start">
+<p class="text-text-muted text-sm font-medium">Engagement Rate</p>
+<span class="material-symbols-outlined text-gray-400">bolt</span>
+</div>
+<div>
+<p class="text-text-main text-3xl font-bold">4.2%</p>
+<div class="flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-green-600 text-sm">trending_up</span>
+<p class="text-green-600 text-xs font-bold">+0.5% vs last week</p>
+</div>
+</div>
+</div>
+<div class="bg-white rounded-xl p-5 border border-border-light flex flex-col justify-between h-32 hover:border-primary/50 transition-colors shadow-sm">
+<div class="flex justify-between items-start">
+<p class="text-text-muted text-sm font-medium">Profile Views</p>
+<span class="material-symbols-outlined text-gray-400">visibility</span>
+</div>
+<div>
+<p class="text-text-main text-3xl font-bold">1,204</p>
+<div class="flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-green-600 text-sm">trending_up</span>
+<p class="text-green-600 text-xs font-bold">+15% spike</p>
+</div>
+</div>
+</div>
+<div class="bg-white rounded-xl p-5 border border-border-light flex flex-col justify-between h-32 hover:border-primary/50 transition-colors shadow-sm">
+<div class="flex justify-between items-start">
+<p class="text-text-muted text-sm font-medium">Chat Response</p>
+<span class="material-symbols-outlined text-gray-400">forum</span>
+</div>
+<div>
+<p class="text-text-main text-3xl font-bold">18%</p>
+<div class="flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-[#fa6238] text-sm">trending_down</span>
+<p class="text-[#fa6238] text-xs font-bold">-2% needs attention</p>
+</div>
+</div>
+</div>
+</div>
+<div class="bg-white rounded-xl p-6 border border-border-light shadow-sm">
+<div class="flex justify-between items-center mb-6">
+<h3 class="text-text-main text-lg font-bold">Network Pipeline Funnel</h3>
+<button class="text-primary text-sm font-bold hover:underline">View Details</button>
+</div>
+<div class="flex flex-col md:flex-row gap-2 w-full overflow-x-auto pb-2">
+<div class="flex-1 min-w-[140px] flex flex-col gap-2 group cursor-pointer">
+<div class="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-full rounded-full"></div>
+</div>
+<div class="p-3 bg-gray-50 rounded-lg border border-border-light group-hover:border-primary/50 transition-all">
+<p class="text-text-muted text-xs uppercase font-bold tracking-wider mb-1">Followers</p>
+<p class="text-text-main text-xl font-bold">5,420</p>
+</div>
+</div>
+<div class="hidden md:flex flex-col items-center justify-center w-8 shrink-0 relative top-3">
+<span class="text-text-muted text-[10px] font-mono mb-1">32%</span>
+<span class="material-symbols-outlined text-gray-300">arrow_forward</span>
+</div>
+<div class="flex-1 min-w-[140px] flex flex-col gap-2 group cursor-pointer">
+<div class="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[75%] rounded-full"></div>
+</div>
+<div class="p-3 bg-gray-50 rounded-lg border border-border-light group-hover:border-primary/50 transition-all">
+<p class="text-text-muted text-xs uppercase font-bold tracking-wider mb-1">Connected</p>
+<p class="text-text-main text-xl font-bold">1,734</p>
+</div>
+</div>
+<div class="hidden md:flex flex-col items-center justify-center w-8 shrink-0 relative top-3">
+<span class="text-text-muted text-[10px] font-mono mb-1">68%</span>
+<span class="material-symbols-outlined text-gray-300">arrow_forward</span>
+</div>
+<div class="flex-1 min-w-[140px] flex flex-col gap-2 group cursor-pointer">
+<div class="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[50%] rounded-full"></div>
+</div>
+<div class="p-3 bg-gray-50 rounded-lg border border-border-light group-hover:border-primary/50 transition-all">
+<p class="text-text-muted text-xs uppercase font-bold tracking-wider mb-1">Viewed</p>
+<p class="text-text-main text-xl font-bold">1,180</p>
+</div>
+</div>
+<div class="hidden md:flex flex-col items-center justify-center w-8 shrink-0 relative top-3">
+<span class="text-text-muted text-[10px] font-mono mb-1">24%</span>
+<span class="material-symbols-outlined text-gray-300">arrow_forward</span>
+</div>
+<div class="flex-1 min-w-[140px] flex flex-col gap-2 group cursor-pointer">
+<div class="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[30%] rounded-full"></div>
+</div>
+<div class="p-3 bg-gray-50 rounded-lg border border-border-light group-hover:border-primary/50 transition-all">
+<p class="text-text-muted text-xs uppercase font-bold tracking-wider mb-1">Engaged</p>
+<p class="text-text-main text-xl font-bold">283</p>
+</div>
+</div>
+<div class="hidden md:flex flex-col items-center justify-center w-8 shrink-0 relative top-3">
+<span class="text-text-muted text-[10px] font-mono mb-1">15%</span>
+<span class="material-symbols-outlined text-gray-300">arrow_forward</span>
+</div>
+<div class="flex-1 min-w-[140px] flex flex-col gap-2 group cursor-pointer">
+<div class="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[10%] rounded-full"></div>
+</div>
+<div class="p-3 bg-primary/5 rounded-lg border border-primary border-dashed transition-all">
+<p class="text-primary text-xs uppercase font-bold tracking-wider mb-1">Chat</p>
+<p class="text-text-main text-xl font-bold">42</p>
+</div>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<div class="lg:col-span-2 bg-white rounded-xl p-6 border border-border-light shadow-sm">
+<div class="flex justify-between items-center mb-6">
+<div>
+<h3 class="text-text-main text-lg font-bold">Connection Growth</h3>
+<p class="text-text-muted text-sm">Net new connections over last 30 days</p>
+</div>
+<div class="bg-gray-100 p-1 rounded-lg flex text-xs font-bold border border-gray-200">
+<button class="px-3 py-1 bg-white text-text-main rounded shadow-sm border border-gray-200">Total</button>
+<button class="px-3 py-1 text-text-muted hover:text-text-main">New</button>
+</div>
+</div>
+<div class="w-full h-64 relative">
+<div class="absolute inset-0 flex flex-col justify-between text-gray-400 text-xs">
+<div class="flex items-center w-full border-b border-gray-200 h-0"><span class="-ml-8 w-6 text-right">3k</span></div>
+<div class="flex items-center w-full border-b border-gray-200 h-0"><span class="-ml-8 w-6 text-right">2k</span></div>
+<div class="flex items-center w-full border-b border-gray-200 h-0"><span class="-ml-8 w-6 text-right">1k</span></div>
+<div class="flex items-center w-full border-b border-gray-200 h-0"><span class="-ml-8 w-6 text-right">0</span></div>
+</div>
+<svg class="absolute inset-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="gradient" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#DC2626;stop-opacity:0.2"></stop>
+<stop offset="100%" style="stop-color:#DC2626;stop-opacity:0"></stop>
+</linearGradient>
+</defs>
+<path d="M0,80 C10,75 20,78 30,65 C40,55 50,60 60,45 C70,35 80,40 90,20 L100,15 L100,100 L0,100 Z" fill="url(#gradient)"></path>
+<path d="M0,80 C10,75 20,78 30,65 C40,55 50,60 60,45 C70,35 80,40 90,20 L100,15" fill="none" stroke="#DC2626" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="60" cy="45" fill="white" r="3" stroke="#DC2626" stroke-width="2"></circle>
+</svg>
+<div class="absolute top-[35%] left-[58%] bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-xl z-20">
+                                2,140
+                            </div>
+</div>
+<div class="flex justify-between text-text-muted text-xs mt-2 px-2">
+<span>Nov 1</span>
+<span>Nov 8</span>
+<span>Nov 15</span>
+<span>Nov 22</span>
+<span>Nov 29</span>
+</div>
+</div>
+<div class="lg:col-span-1 bg-white rounded-xl p-6 border border-border-light flex flex-col shadow-sm">
+<h3 class="text-text-main text-lg font-bold mb-4">Top Engagers</h3>
+<div class="flex flex-col gap-4 overflow-y-auto max-h-[300px] pr-1">
+<div class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+<div class="size-10 rounded-full bg-cover bg-center shrink-0 border border-gray-200" data-alt="Profile picture of Sarah L." style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBcxzZVRPt0-qEipHfjZWaxKT4zYm-yUFQelU_jWKy6dPRhCe4pkWI884cY1pMnyP_90Z0MFhWrBgNlojL1XuYkRhKBKDc9ybL1lEGRoeXvbEbeek7zHMxOwvBCLUZnAPEBbisa-Vu5xJQkwOSpXYdZK7BTkJPd-DQx7eB-FtqyRxAEJNoKFQBsR_8DzigJAe1yEwRGYjCg-DJ3Lh2Hij-hMDhtC98GvsbcV1ot2-z_hEDB-xmUe3R82BUXLHcnWkAEZ3bA8W4pBCvB");'></div>
+<div class="flex-1 min-w-0">
+<p class="text-text-main text-sm font-bold truncate">Sarah L.</p>
+<p class="text-text-muted text-xs truncate">VP of Engineering @ Stripe</p>
+</div>
+<div class="text-green-600 font-bold text-sm bg-green-50 px-2 py-0.5 rounded-full">+24</div>
+</div>
+<div class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+<div class="size-10 rounded-full bg-cover bg-center shrink-0 border border-gray-200" data-alt="Profile picture of David K." style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAwGJKS4znT3MkfJ2y1V4YTa_Bnbp-ypAq4w2dMa2pkDlfJcXK6gXR1TMOxNmbzNs1PZmqA2bHftwbII-EESCUwuRS6pF0khBo8XiWBSLQpdHa6kjgO6KWZwtFwfVXzTCrZwqn_iOp0UW4QgdvaEBXDunioA2lVDhtL_21_XKiu10MUXiV9S5KkCmDp5Gvl84o3NxO5LTQPC-2_MFtzun0YajB_CszK3PaiNEP97HAXvAIhuodOxketydXFUs0___OYv5-MBk1Un2Yj");'></div>
+<div class="flex-1 min-w-0">
+<p class="text-text-main text-sm font-bold truncate">David K.</p>
+<p class="text-text-muted text-xs truncate">Product Lead @ Meta</p>
+</div>
+<div class="text-green-600 font-bold text-sm bg-green-50 px-2 py-0.5 rounded-full">+18</div>
+</div>
+<div class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+<div class="size-10 rounded-full bg-cover bg-center shrink-0 border border-gray-200" data-alt="Profile picture of Emily R." style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDJYOC8TuXf6kDmk3ufjJJY6g7Q5g9-1ZfT_WgQJjnP6pCn3klqaXChor0-zjqvqs2PeUlR7UjLIl8NbeX1qwvbDP0_rYPX17IJwZD0qqanIr3lcCQdi4FOFy3axlwqKYUigw-MuPROco9gWq9msdIxYmTaHydh1Ux68iQxkfJnxS0iSmaefnSFgrU2cl7ERj98A57ij8xNn1JTTXyMeOj9EdCB1AhOwY4qrHtkQ92MPVos5mOSyuzKAvQJA5O_oWR5uGRTl4yeVN41");'></div>
+<div class="flex-1 min-w-0">
+<p class="text-text-main text-sm font-bold truncate">Emily R.</p>
+<p class="text-text-muted text-xs truncate">Founder @ TechFlow</p>
+</div>
+<div class="text-green-600 font-bold text-sm bg-green-50 px-2 py-0.5 rounded-full">+12</div>
+</div>
+<div class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+<div class="size-10 rounded-full bg-cover bg-center shrink-0 border border-gray-200" data-alt="Profile picture of Michael T." style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCQZ66o8unZUV91gNVGw1lXdUq8MHQwrSZz9HBkPazjA6r-KQPNgXVh0G6wS7RCCKpbqxeK3m3WmTs3nvSdBMtTpf04_ddhgUQlL40w_feYDCJb5mf5Nmq4569ucpit-Suh-21hLy4BzzBZqCK8ABQy74VhgnMipYvZN1MQUAOMKMRRDSmFThmvHiIe2Hz6-zalbFQBU1K86iOjigwzWJsOQNocu4y879Pni7Kindu1dhm48kBO3CI4n5DYbCzBJEzKEPiQngbqN7sw");'></div>
+<div class="flex-1 min-w-0">
+<p class="text-text-main text-sm font-bold truncate">Michael T.</p>
+<p class="text-text-muted text-xs truncate">Sr. Recruiter @ Amazon</p>
+</div>
+<div class="text-text-muted font-bold text-sm bg-gray-50 px-2 py-0.5 rounded-full">+5</div>
+</div>
+</div>
+<button class="w-full mt-auto pt-4 text-primary text-sm font-bold hover:text-red-800 transition-colors">View All Connections</button>
+</div>
+</div>
+<div class="bg-white rounded-xl p-6 border border-border-light shadow-sm">
+<h3 class="text-text-main text-lg font-bold mb-6">Demographic Alignment</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+<div class="flex flex-col gap-4">
+<h4 class="text-text-muted text-sm font-bold uppercase tracking-wide">Top Industries</h4>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between text-sm">
+<span class="text-text-main font-medium">Fintech</span>
+<span class="text-text-main font-bold">45%</span>
+</div>
+<div class="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 45%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between text-sm">
+<span class="text-text-main font-medium">SaaS / Enterprise</span>
+<span class="text-text-main font-bold">30%</span>
+</div>
+<div class="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+<div class="h-full bg-gray-600 rounded-full" style="width: 30%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex justify-between text-sm">
+<span class="text-text-main font-medium">Healthcare</span>
+<span class="text-text-main font-bold">15%</span>
+</div>
+<div class="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+<div class="h-full bg-gray-400 rounded-full" style="width: 15%"></div>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-4">
+<h4 class="text-text-muted text-sm font-bold uppercase tracking-wide">Job Roles</h4>
+<div class="flex items-center gap-6">
+<div class="relative size-32 shrink-0">
+<svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+<path class="text-gray-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3.8"></path>
+<path class="text-primary" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="40, 100" stroke-width="3.8"></path>
+<path class="text-gray-600" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="30, 100" stroke-dashoffset="-40" stroke-width="3.8"></path>
+<path class="text-gray-400" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="20, 100" stroke-dashoffset="-70" stroke-width="3.8"></path>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center flex-col">
+<span class="text-2xl font-bold text-text-main">2.8k</span>
+<span class="text-[10px] text-text-muted uppercase">Total</span>
+</div>
+</div>
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2">
+<div class="size-3 rounded-full bg-primary"></div>
+<p class="text-sm text-text-main">Founders / C-Suite (40%)</p>
+</div>
+<div class="flex items-center gap-2">
+<div class="size-3 rounded-full bg-gray-600"></div>
+<p class="text-sm text-text-main">Engineering (30%)</p>
+</div>
+<div class="flex items-center gap-2">
+<div class="size-3 rounded-full bg-gray-400"></div>
+<p class="text-sm text-text-main">Product (20%)</p>
+</div>
+<div class="flex items-center gap-2">
+<div class="size-3 rounded-full bg-gray-200 border border-gray-300"></div>
+<p class="text-sm text-text-muted">Others (10%)</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+
+</body></html>
