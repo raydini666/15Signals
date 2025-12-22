@@ -2,7 +2,6 @@ import Layout from "@/components/Layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
-  Star, 
   ArrowRight,
   Users,
   Lightning,
@@ -101,32 +100,6 @@ export default function NetworkAnalyticsPage() {
 
         <div className="flex-1 overflow-y-auto p-6">
           <div className="max-w-[1200px] mx-auto flex flex-col gap-6 pb-10">
-            
-            <div className="w-full rounded-xl overflow-hidden relative shadow-lg group">
-              <div className="absolute inset-0 bg-gradient-to-r from-rose-600/95 to-slate-900 opacity-95"></div>
-              <div className="relative p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-start sm:items-end justify-between">
-                <div className="flex flex-col gap-3 max-w-2xl">
-                  <div className="flex items-center gap-2 text-white/90">
-                    <Star weight="fill" className="h-5 w-5 text-yellow-300" />
-                    <span className="text-sm font-bold uppercase tracking-wider">AI Executive Summary</span>
-                  </div>
-                  <h3 className="text-white text-2xl sm:text-3xl font-bold leading-tight">
-                    Engagement with Fintech leaders is up <span className="text-white bg-white/20 px-1 rounded">+15%</span>.
-                  </h3>
-                  <p className="text-white/90 text-base leading-relaxed font-medium">
-                    However, conversion from 'View' to 'Chat' has dropped slightly. Consider personalizing your connection requests with industry-specific insights to boost response rates.
-                  </p>
-                </div>
-                <Button 
-                  className="flex-shrink-0 bg-white text-rose-600 hover:bg-slate-50 font-bold shadow-md gap-2"
-                  data-testid="button-view-recommendations"
-                >
-                  View Recommendations
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {stats.map((stat) => (
                 <Card 
