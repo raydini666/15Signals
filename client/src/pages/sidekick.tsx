@@ -116,6 +116,7 @@ interface BusinessProfile {
   targetAudience: string | null;
   valueProposition: string | null;
   keyProducts: string[] | null;
+  signatureTopics: string[] | null;
   suggestedSegments: SuggestedSegment[] | null;
   currentGoal: string | null;
   crawlStatus: string | null;
@@ -527,10 +528,10 @@ export default function SidekickPage() {
           </Link>
         </div>
 
-        {/* Profile Blurb Card - only show if profile exists */}
-        {hasProfile && (
+        {/* Profile Summary Card - only show after Getting Started is complete */}
+        {hasProfile && allStepsComplete && (
           <Card className="border-rose-100 bg-gradient-to-r from-rose-50/50 to-white">
-            <CardContent className="pt-4 pb-4">
+            <CardContent className="pt-4 pb-4 space-y-4">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-lg bg-rose-100 flex items-center justify-center shrink-0">
                   <Buildings className="h-5 w-5 text-rose-600" />
@@ -554,6 +555,83 @@ export default function SidekickPage() {
                     <ChatCircle className="h-4 w-4 mr-1" />
                     Refine ICP
                   </Button>
+                </div>
+              </div>
+              
+              <Separator className="bg-rose-100" />
+              
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Link 
+                  href="/settings"
+                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:shadow-sm ${
+                    businessProfile?.websiteUrl 
+                      ? 'bg-emerald-50/50 border-emerald-200' 
+                      : 'bg-slate-50 border-slate-200 hover:border-rose-200'
+                  }`}
+                  data-testid="config-domain"
+                >
+                  {businessProfile?.websiteUrl ? (
+                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-700">Domain</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {businessProfile?.websiteUrl || 'Add your website'}
+                    </p>
+                  </div>
+                  <LinkIcon className={`h-4 w-4 ${businessProfile?.websiteUrl ? 'text-emerald-500' : 'text-slate-400'}`} />
+                </Link>
+
+                <button 
+                  onClick={() => startOnboardingMutation.mutate()}
+                  disabled={startOnboardingMutation.isPending}
+                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:shadow-sm text-left ${
+                    businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0
+                      ? 'bg-emerald-50/50 border-emerald-200' 
+                      : 'bg-slate-50 border-slate-200 hover:border-rose-200'
+                  }`}
+                  data-testid="config-topics"
+                >
+                  {businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0 ? (
+                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-700">Root Topics</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0
+                        ? businessProfile.signatureTopics.slice(0, 2).join(', ')
+                        : 'Define your expertise areas'}
+                    </p>
+                  </div>
+                  <Lightbulb className={`h-4 w-4 ${businessProfile?.signatureTopics?.length ? 'text-emerald-500' : 'text-slate-400'}`} />
+                </button>
+
+                <div 
+                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${
+                    businessProfile?.currentGoal 
+                      ? 'bg-emerald-50/50 border-emerald-200' 
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                  data-testid="config-goals"
+                >
+                  {businessProfile?.currentGoal ? (
+                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-slate-700">Goals</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {businessProfile?.currentGoal 
+                        ? GOALS[businessProfile.currentGoal as keyof typeof GOALS]?.label 
+                        : 'Set your primary goal'}
+                    </p>
+                  </div>
+                  <Target className={`h-4 w-4 ${businessProfile?.currentGoal ? 'text-emerald-500' : 'text-slate-400'}`} />
                 </div>
               </div>
             </CardContent>
