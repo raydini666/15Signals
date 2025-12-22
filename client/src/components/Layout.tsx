@@ -10,7 +10,8 @@ import {
   PiCaretLeft,
   PiCaretRight,
   PiNotePencil,
-  PiAddressBook
+  PiAddressBook,
+  PiSquaresFour
 } from "react-icons/pi";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -25,10 +26,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const navItems = [
-    { href: "/my-posts", label: "My Posts", icon: PiNotePencil },
-    { href: "/connections", label: "Connections", icon: PiAddressBook },
-    { href: "/discovery", label: "Discovery", icon: PiGlobe },
-    { href: "/pod", label: "Pod", icon: PiUsers },
+    { href: "/dashboard", label: "Dashboard", icon: PiSquaresFour },
+    { href: "/connections", label: "My Network", icon: PiAddressBook },
     { href: "/sidekick", label: "The Sidekick", icon: PiRobot },
     { href: "/settings", label: "Settings", icon: PiGear },
   ];
@@ -73,7 +72,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             className={cn(
               "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group",
               isCollapsed && "justify-center px-2",
-              location === item.href || (item.href === "/my-posts" && location === "/")
+              location === item.href || (item.href === "/dashboard" && location === "/")
                 ? "bg-white text-secondary shadow-sm"
                 : "text-secondary-foreground/80 hover:bg-secondary-foreground/10 hover:text-secondary-foreground"
             )}
@@ -81,7 +80,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           >
             <item.icon className={cn(
               "w-4 h-4 transition-colors",
-              location === item.href || (item.href === "/my-posts" && location === "/")
+              location === item.href || (item.href === "/dashboard" && location === "/")
                 ? "text-secondary" 
                 : "text-secondary-foreground/80 group-hover:text-secondary-foreground"
             )} />

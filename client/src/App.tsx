@@ -18,10 +18,12 @@ import ConnectionsPage from "@/pages/connections";
 import AnalyticsPage from "@/pages/analytics";
 import EngagementAnalysisPage from "@/pages/engagement-analysis";
 import DiscoveryPage from "@/pages/discovery";
+import DashboardPage from "@/pages/dashboard";
 
 function Router() {
   return (
     <Switch>
+      <Route path="/dashboard" component={DashboardPage} />
       <Route path="/setup" component={SetupPage} />
       <Route path="/monitor" component={MonitorPage} />
       <Route path="/trending" component={TrendingPage} />
@@ -37,9 +39,9 @@ function Router() {
       <Route path="/discovery" component={DiscoveryPage} />
       <Route path="/post/:id" component={AnalysisPage} />
       
-      {/* Default redirect to setup for the prototype flow */}
+      {/* Default redirect to dashboard */}
       <Route path="/">
-        <Redirect to="/setup" />
+        <Redirect to="/dashboard" />
       </Route>
       
       <Route component={NotFound} />
