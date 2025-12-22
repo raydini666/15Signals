@@ -960,40 +960,6 @@ export default function ConnectionsPage() {
           </div>
         </div>
 
-        {/* Connection Analytics Card */}
-        {connectedAccount && !needsInitialSync && (
-          <div className="rounded-2xl p-6 md:p-8 bg-gradient-to-br from-[#1e1b4b] via-[#4c1d95] to-[#7c3aed] text-white relative overflow-hidden shadow-xl">
-            <div className="relative flex flex-col md:flex-row items-start justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center shadow-lg">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M3 3V21H21" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M7 16L11 10L15 14L21 6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <circle cx="7" cy="16" r="2" fill="white"/>
-                    <circle cx="11" cy="10" r="2" fill="white"/>
-                    <circle cx="15" cy="14" r="2" fill="white"/>
-                    <circle cx="21" cy="6" r="2" fill="white"/>
-                  </svg>
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold mb-2">Connection Analytics</h2>
-                  <p className="text-white/70 text-sm max-w-lg leading-relaxed">
-                    Deep dive into your network performance. Analyze connection acceptance rates, engagement velocity, and demographic breakdowns.
-                  </p>
-                </div>
-              </div>
-              <Link href="/analytics">
-                <Button className="bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white border-0 gap-2 shadow-lg px-5" data-testid="button-view-full-report">
-                  View Full Report
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M6 12L10 8L6 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                </Button>
-              </Link>
-            </div>
-          </div>
-        )}
-
         {/* Initial sync prompt */}
         {needsInitialSync && (
           <Card className="border-primary/30 bg-primary/5">
@@ -1102,80 +1068,75 @@ export default function ConnectionsPage() {
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
               {activeTab !== 'invitations' && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex items-center gap-4">
-                    <div className="w-11 h-11 rounded-full bg-blue-50 flex items-center justify-center">
-                      <Users className="h-5 w-5 text-blue-500" />
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div className="p-3 bg-blue-50 rounded-lg text-blue-600">
+                      <Users className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-2xl font-semibold tracking-tight">
+                      <h3 className="text-2xl font-bold text-slate-900">
                         {(activeTab === 'connections' ? connections.length : followers.length).toLocaleString()}
-                      </p>
-                      <p className="text-xs text-slate-500">
+                      </h3>
+                      <p className="text-sm text-slate-500">
                         Total {activeTab === 'connections' ? 'Connections' : 'Followers'}
                       </p>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex items-center gap-4">
-                    <div className="w-11 h-11 rounded-full bg-green-50 flex items-center justify-center">
-                      <Target className="h-5 w-5 text-green-500" />
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div className="p-3 bg-emerald-50 rounded-lg text-emerald-600">
+                      <Target className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-2xl font-semibold tracking-tight">{icpMatches.toLocaleString()}</p>
-                      <p className="text-xs text-slate-500">ICP Matches</p>
+                      <h3 className="text-2xl font-bold text-slate-900">{icpMatches.toLocaleString()}</h3>
+                      <p className="text-sm text-slate-500">ICP Matches</p>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex items-center gap-4">
-                    <div className="w-11 h-11 rounded-full bg-purple-50 flex items-center justify-center">
-                      <Buildings className="h-5 w-5 text-purple-500" />
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div className="p-3 bg-violet-50 rounded-lg text-violet-600">
+                      <Buildings className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-2xl font-semibold tracking-tight">
+                      <h3 className="text-2xl font-bold text-slate-900">
                         {Math.round((icpMatches / Math.max(connections.length, 1)) * 100)}%
-                      </p>
-                      <p className="text-xs text-slate-500">Match Rate</p>
+                      </h3>
+                      <p className="text-sm text-slate-500">Match Rate</p>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm px-5 py-4 flex items-center gap-4">
-                    <div className="w-11 h-11 rounded-full bg-violet-50 flex items-center justify-center">
-                      <Check className="h-5 w-5 text-violet-500" />
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+                    <div className="p-3 bg-amber-50 rounded-lg text-amber-600">
+                      <Check className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-2xl font-semibold tracking-tight">
+                      <h3 className="text-2xl font-bold text-slate-900">
                         {(activeTab === 'connections' ? filteredConnections.length : filteredFollowers.length).toLocaleString()}
-                      </p>
-                      <p className="text-xs text-slate-500">Showing</p>
+                      </h3>
+                      <p className="text-sm text-slate-500">Showing</p>
                     </div>
                   </div>
                 </div>
               )}
 
               {/* Search bar and filters row */}
-              <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between">
-                <div className="flex gap-2 w-full lg:w-auto flex-wrap items-center">
-                  <div className="relative flex-1 lg:w-48">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-80">
                     <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <Input 
-                      placeholder="Search contact..." 
-                      className="pl-9 h-10 rounded-xl bg-slate-50 border-slate-200 focus:ring-2 focus:ring-primary/30"
+                      placeholder="Search by name, title, company..." 
+                      className="pl-9 h-10 rounded-lg bg-white border-slate-200 shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       data-testid="input-search"
                     />
                   </div>
-                  <Button variant="outline" className="h-10 rounded-xl gap-2 bg-white border-slate-200 text-slate-600 hover:bg-slate-50" data-testid="button-date-filter">
-                    <Clock className="h-4 w-4" />
-                    Last 7 Days
-                    <CaretDown className="h-3 w-3 ml-1" />
-                  </Button>
                   {activeTab !== 'invitations' && (
                     <Button 
                       variant="outline"
                       className={cn(
-                        "h-10 rounded-xl gap-2",
+                        "h-10 rounded-lg gap-2 shadow-sm whitespace-nowrap",
                         showICPOnly 
                           ? "bg-primary/10 border-primary/40 text-primary hover:bg-primary/20" 
-                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                          : "bg-white border-slate-200 text-slate-600 hover:text-primary hover:border-primary/50"
                       )}
                       onClick={() => setShowICPOnly(!showICPOnly)}
                       data-testid="button-filter-icp"
@@ -1186,61 +1147,43 @@ export default function ConnectionsPage() {
                   )}
                 </div>
                 
-                {/* Tabs as inline text links with counts */}
-                <div className="flex items-center gap-4">
+                {/* Tabs as pill buttons */}
+                <div className="flex items-center bg-white p-1 rounded-lg border border-slate-200 shadow-sm">
                   <button
                     onClick={() => setActiveTab('connections')}
                     className={cn(
-                      "text-sm font-medium transition-colors flex items-center gap-2",
+                      "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
                       activeTab === 'connections' 
-                        ? "text-foreground" 
-                        : "text-slate-400 hover:text-slate-600"
+                        ? "bg-slate-100 text-slate-900 shadow-sm" 
+                        : "text-slate-500 hover:text-slate-900"
                     )}
                     data-testid="tab-connections"
                   >
-                    Connections
-                    <span className={cn(
-                      "text-xs font-semibold",
-                      activeTab === 'connections' ? "text-primary" : "text-slate-400"
-                    )}>
-                      {connections.length}
-                    </span>
+                    Connections <span className="ml-1 text-xs text-slate-400">{connections.length}</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('followers')}
                     className={cn(
-                      "text-sm font-medium transition-colors flex items-center gap-2",
+                      "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
                       activeTab === 'followers' 
-                        ? "text-foreground" 
-                        : "text-slate-400 hover:text-slate-600"
+                        ? "bg-slate-100 text-slate-900 shadow-sm" 
+                        : "text-slate-500 hover:text-slate-900"
                     )}
                     data-testid="tab-followers"
                   >
-                    Followers
-                    <span className={cn(
-                      "text-xs font-semibold",
-                      activeTab === 'followers' ? "text-primary" : "text-slate-400"
-                    )}>
-                      {followers.length}
-                    </span>
+                    Followers <span className="ml-1 text-xs text-slate-400">{followers.length}</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('invitations')}
                     className={cn(
-                      "text-sm font-medium transition-colors flex items-center gap-2",
+                      "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
                       activeTab === 'invitations' 
-                        ? "text-foreground" 
-                        : "text-slate-400 hover:text-slate-600"
+                        ? "bg-slate-100 text-slate-900 shadow-sm" 
+                        : "text-slate-500 hover:text-slate-900"
                     )}
                     data-testid="tab-invitations"
                   >
-                    Invitations
-                    <span className={cn(
-                      "text-xs font-semibold",
-                      activeTab === 'invitations' ? "text-primary" : "text-slate-400"
-                    )}>
-                      {invitations.length}
-                    </span>
+                    Invitations <span className="ml-1 text-xs text-slate-400">{invitations.length}</span>
                   </button>
                 </div>
               </div>
