@@ -390,8 +390,8 @@ export default function SidekickPage() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [localAnswers, localStep]);
 
-  const [appliedPrefillStep, setAppliedPrefillStep] = useState<number>(-1);
   const [hydratedFromSession, setHydratedFromSession] = useState(false);
+  const lastAppliedRef = useRef<{ step: number; value: string } | null>(null);
   
   useEffect(() => {
     if (!hydratedFromSession) return;
@@ -399,22 +399,24 @@ export default function SidekickPage() {
     if (inlineOnboardingStep < ONBOARDING_QUESTIONS.length) {
       const questionId = ONBOARDING_QUESTIONS[inlineOnboardingStep].id;
       const savedAnswer = inlineAnswers.find(a => a.questionId === questionId);
-      
-      if (savedAnswer) {
-        if (appliedPrefillStep !== inlineOnboardingStep) {
-          setInlineCurrentAnswer(savedAnswer.answer);
-          setAppliedPrefillStep(inlineOnboardingStep);
-        }
-        return;
-      }
-      
       const prefill = prefillSuggestions[questionId];
-      if (prefill && appliedPrefillStep !== inlineOnboardingStep) {
-        setInlineCurrentAnswer(prefill);
-        setAppliedPrefillStep(inlineOnboardingStep);
+      
+      const targetValue = savedAnswer?.answer || prefill || "";
+      
+      const isNewStep = lastAppliedRef.current?.step !== inlineOnboardingStep;
+      const fieldIsEmpty = !inlineCurrentAnswer;
+      const fieldMatchesLastApplied = lastAppliedRef.current?.step === inlineOnboardingStep && 
+                                       lastAppliedRef.current?.value === inlineCurrentAnswer;
+      
+      if (isNewStep) {
+        setInlineCurrentAnswer(targetValue);
+        lastAppliedRef.current = { step: inlineOnboardingStep, value: targetValue };
+      } else if (targetValue && targetValue !== inlineCurrentAnswer && (fieldIsEmpty || fieldMatchesLastApplied)) {
+        setInlineCurrentAnswer(targetValue);
+        lastAppliedRef.current = { step: inlineOnboardingStep, value: targetValue };
       }
     }
-  }, [inlineOnboardingStep, prefillSuggestions, hydratedFromSession, inlineAnswers]);
+  }, [inlineOnboardingStep, prefillSuggestions, hydratedFromSession, inlineAnswers, inlineCurrentAnswer]);
 
   const startOnboardingMutation = useMutation({
     mutationFn: async () => {
