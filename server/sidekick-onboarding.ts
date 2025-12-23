@@ -440,7 +440,7 @@ export async function analyzeAndStoreWebsite(userId: number, url: string): Promi
   }
 
   const session = await getOnboardingSession(userId);
-  if (session && session.status === "in_progress") {
+  if (session) {
     await db
       .update(sidekickOnboardingSessions)
       .set({

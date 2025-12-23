@@ -306,6 +306,17 @@ export default function SidekickPage() {
   const [inlineOnboardingStep, setInlineOnboardingStep] = useState(0);
   const [inlineAnswers, setInlineAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
   const [inlineCurrentAnswer, setInlineCurrentAnswer] = useState("");
+  const [prefillSuggestions, setPrefillSuggestions] = useState<Record<string, string>>({});
+  const [websiteAnalysis, setWebsiteAnalysis] = useState<{
+    businessName: string;
+    businessDescription: string;
+    services: string[];
+    targetAudience: string;
+    valueProposition: string;
+    industry: string;
+    suggestedTopics: string[];
+    communicationStyle: string;
+  } | null>(null);
 
   const { data: businessProfile, isLoading: loadingProfile } = useQuery<BusinessProfile | null>({
     queryKey: ['business-profile', DEMO_USER_ID],
@@ -359,10 +370,11 @@ export default function SidekickPage() {
 
   useEffect(() => {
     if (onboardingSession) {
-      if (onboardingSession.status === 'in_progress') {
-        setLocalStep(onboardingSession.currentStep);
-        setLocalAnswers(onboardingSession.answers || []);
-      }
+      setLocalStep(onboardingSession.currentStep);
+      setLocalAnswers(onboardingSession.answers || []);
+      setInlineAnswers(onboardingSession.answers || []);
+      setInlineOnboardingStep(onboardingSession.currentStep);
+      
       const metadata = onboardingSession.metadata as any;
       if (metadata?.prefillSuggestions) {
         setPrefillSuggestions(metadata.prefillSuggestions);
@@ -370,6 +382,7 @@ export default function SidekickPage() {
       if (metadata?.websiteAnalysis) {
         setWebsiteAnalysis(metadata.websiteAnalysis);
       }
+      setHydratedFromSession(true);
     }
   }, [onboardingSession]);
 
@@ -377,22 +390,31 @@ export default function SidekickPage() {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [localAnswers, localStep]);
 
-  const [appliedPrefill, setAppliedPrefill] = useState<{ step: number; value: string } | null>(null);
+  const [appliedPrefillStep, setAppliedPrefillStep] = useState<number>(-1);
+  const [hydratedFromSession, setHydratedFromSession] = useState(false);
   
   useEffect(() => {
+    if (!hydratedFromSession) return;
+    
     if (inlineOnboardingStep < ONBOARDING_QUESTIONS.length) {
       const questionId = ONBOARDING_QUESTIONS[inlineOnboardingStep].id;
-      const prefill = prefillSuggestions[questionId];
-      if (prefill) {
-        const userHasntChanged = !inlineCurrentAnswer || 
-          (appliedPrefill?.step === inlineOnboardingStep && appliedPrefill?.value === inlineCurrentAnswer);
-        if (userHasntChanged) {
-          setInlineCurrentAnswer(prefill);
-          setAppliedPrefill({ step: inlineOnboardingStep, value: prefill });
+      const savedAnswer = inlineAnswers.find(a => a.questionId === questionId);
+      
+      if (savedAnswer) {
+        if (appliedPrefillStep !== inlineOnboardingStep) {
+          setInlineCurrentAnswer(savedAnswer.answer);
+          setAppliedPrefillStep(inlineOnboardingStep);
         }
+        return;
+      }
+      
+      const prefill = prefillSuggestions[questionId];
+      if (prefill && appliedPrefillStep !== inlineOnboardingStep) {
+        setInlineCurrentAnswer(prefill);
+        setAppliedPrefillStep(inlineOnboardingStep);
       }
     }
-  }, [inlineOnboardingStep, prefillSuggestions]);
+  }, [inlineOnboardingStep, prefillSuggestions, hydratedFromSession, inlineAnswers]);
 
   const startOnboardingMutation = useMutation({
     mutationFn: async () => {
@@ -474,19 +496,6 @@ export default function SidekickPage() {
       queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
     },
   });
-
-  const [websiteAnalysis, setWebsiteAnalysis] = useState<{
-    businessName: string;
-    businessDescription: string;
-    services: string[];
-    targetAudience: string;
-    valueProposition: string;
-    industry: string;
-    suggestedTopics: string[];
-    communicationStyle: string;
-  } | null>(null);
-
-  const [prefillSuggestions, setPrefillSuggestions] = useState<Record<string, string>>({});
 
   const analyzeWebsiteMutation = useMutation({
     mutationFn: async (url: string) => {
