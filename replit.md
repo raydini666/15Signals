@@ -25,9 +25,10 @@ Preferred communication style: Simple, everyday language.
 - **Framework**: React with TypeScript.
 - **Routing**: Wouter for lightweight client-side routing.
 - **State Management**: TanStack React Query for server state and caching.
-- **UI Components**: shadcn/ui built on Radix UI, styled with Tailwind CSS.
+- **UI Components**: shadcn/ui (v4 compatible) built on Radix UI, styled with Tailwind CSS v4.
 - **Icons**: Phosphor Icons and Lucide React.
 - **Fonts**: Inter, Outfit, and JetBrains Mono from Google Fonts.
+- **Design System**: See `DESIGN_SYSTEM.md` for color palette, typography, component patterns, and usage guidelines.
 
 ### Technical Implementations
 - **Backend**: Node.js with Express.js, TypeScript.
