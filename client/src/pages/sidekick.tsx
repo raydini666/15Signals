@@ -69,6 +69,15 @@ const ONBOARDING_QUESTIONS = [
     chips: ["B2B SaaS founders", "Agency owners", "Consultants", "Sales leaders", "Marketing teams", "Startup CEOs"],
   },
   {
+    id: "website_url",
+    question: "What's your website URL? (Optional - we'll analyze it to learn about your business faster)",
+    placeholder: "e.g., https://yourcompany.com",
+    helperText: "We'll extract your services, messaging, and value proposition automatically",
+    chips: [],
+    isOptional: true,
+    isWebsiteField: true,
+  },
+  {
     id: "problems_solved",
     question: "What specific problems do you help your clients solve?",
     placeholder: "e.g., Struggling to hire quality salespeople, inconsistent sales processes...",
@@ -349,15 +358,41 @@ export default function SidekickPage() {
   });
 
   useEffect(() => {
-    if (onboardingSession && onboardingSession.status === 'in_progress') {
-      setLocalStep(onboardingSession.currentStep);
-      setLocalAnswers(onboardingSession.answers || []);
+    if (onboardingSession) {
+      if (onboardingSession.status === 'in_progress') {
+        setLocalStep(onboardingSession.currentStep);
+        setLocalAnswers(onboardingSession.answers || []);
+      }
+      const metadata = onboardingSession.metadata as any;
+      if (metadata?.prefillSuggestions) {
+        setPrefillSuggestions(metadata.prefillSuggestions);
+      }
+      if (metadata?.websiteAnalysis) {
+        setWebsiteAnalysis(metadata.websiteAnalysis);
+      }
     }
   }, [onboardingSession]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [localAnswers, localStep]);
+
+  const [appliedPrefill, setAppliedPrefill] = useState<{ step: number; value: string } | null>(null);
+  
+  useEffect(() => {
+    if (inlineOnboardingStep < ONBOARDING_QUESTIONS.length) {
+      const questionId = ONBOARDING_QUESTIONS[inlineOnboardingStep].id;
+      const prefill = prefillSuggestions[questionId];
+      if (prefill) {
+        const userHasntChanged = !inlineCurrentAnswer || 
+          (appliedPrefill?.step === inlineOnboardingStep && appliedPrefill?.value === inlineCurrentAnswer);
+        if (userHasntChanged) {
+          setInlineCurrentAnswer(prefill);
+          setAppliedPrefill({ step: inlineOnboardingStep, value: prefill });
+        }
+      }
+    }
+  }, [inlineOnboardingStep, prefillSuggestions]);
 
   const startOnboardingMutation = useMutation({
     mutationFn: async () => {
@@ -437,6 +472,44 @@ export default function SidekickPage() {
       setLocalAnswers([]);
       setCurrentAnswer("");
       queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
+    },
+  });
+
+  const [websiteAnalysis, setWebsiteAnalysis] = useState<{
+    businessName: string;
+    businessDescription: string;
+    services: string[];
+    targetAudience: string;
+    valueProposition: string;
+    industry: string;
+    suggestedTopics: string[];
+    communicationStyle: string;
+  } | null>(null);
+
+  const [prefillSuggestions, setPrefillSuggestions] = useState<Record<string, string>>({});
+
+  const analyzeWebsiteMutation = useMutation({
+    mutationFn: async (url: string) => {
+      const res = await fetch('/api/sidekick/analyze-website', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, userId: DEMO_USER_ID }),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || 'Failed to analyze website');
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setWebsiteAnalysis(data.analysis);
+      if (data.prefillSuggestions) {
+        setPrefillSuggestions(data.prefillSuggestions);
+      }
+      toast.success("Website analyzed! We've learned about your business.");
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to analyze website");
     },
   });
 
@@ -1241,34 +1314,104 @@ export default function SidekickPage() {
                                         ))}
                                       </div>
                                     )}
-                                    <Textarea
-                                      value={inlineCurrentAnswer}
-                                      onChange={(e) => setInlineCurrentAnswer(e.target.value)}
-                                      placeholder={ONBOARDING_QUESTIONS[inlineOnboardingStep].placeholder}
-                                      className="min-h-[80px] text-sm"
-                                    />
+                                    
+                                    {(ONBOARDING_QUESTIONS[inlineOnboardingStep] as any).isWebsiteField ? (
+                                      <div className="space-y-2">
+                                        <div className="flex gap-2">
+                                          <Input
+                                            type="url"
+                                            value={inlineCurrentAnswer}
+                                            onChange={(e) => setInlineCurrentAnswer(e.target.value)}
+                                            placeholder={ONBOARDING_QUESTIONS[inlineOnboardingStep].placeholder}
+                                            className="flex-1 text-sm"
+                                          />
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => {
+                                              if (inlineCurrentAnswer.trim()) {
+                                                analyzeWebsiteMutation.mutate(inlineCurrentAnswer.trim());
+                                              }
+                                            }}
+                                            disabled={!inlineCurrentAnswer.trim() || analyzeWebsiteMutation.isPending}
+                                            className="shrink-0"
+                                          >
+                                            {analyzeWebsiteMutation.isPending ? (
+                                              <CircleNotch className="h-4 w-4 animate-spin" />
+                                            ) : (
+                                              <>
+                                                <MagnifyingGlass className="h-4 w-4 mr-1" />
+                                                Analyze
+                                              </>
+                                            )}
+                                          </Button>
+                                        </div>
+                                        {websiteAnalysis && (
+                                          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">
+                                            <div className="flex items-center gap-2 mb-2">
+                                              <CheckCircle className="h-4 w-4 text-emerald-600" weight="fill" />
+                                              <span className="font-medium text-emerald-700">Website analyzed!</span>
+                                            </div>
+                                            <p className="text-slate-600">{websiteAnalysis.businessDescription}</p>
+                                            {websiteAnalysis.suggestedTopics.length > 0 && (
+                                              <div className="flex flex-wrap gap-1 mt-2">
+                                                {websiteAnalysis.suggestedTopics.slice(0, 4).map((topic, i) => (
+                                                  <Badge key={i} variant="secondary" className="text-xs">{topic}</Badge>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <Textarea
+                                        value={inlineCurrentAnswer}
+                                        onChange={(e) => setInlineCurrentAnswer(e.target.value)}
+                                        placeholder={ONBOARDING_QUESTIONS[inlineOnboardingStep].placeholder}
+                                        className="min-h-[80px] text-sm"
+                                      />
+                                    )}
+                                    
                                     <div className="flex justify-end gap-2">
+                                      {(ONBOARDING_QUESTIONS[inlineOnboardingStep] as any).isOptional && (
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => {
+                                            setInlineCurrentAnswer("");
+                                            setInlineOnboardingStep(inlineOnboardingStep + 1);
+                                          }}
+                                          className="text-slate-500"
+                                        >
+                                          Skip
+                                        </Button>
+                                      )}
                                       <Button
                                         size="sm"
                                         onClick={() => {
-                                          if (inlineCurrentAnswer.trim()) {
-                                            const newAnswers = [...inlineAnswers, {
-                                              questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
-                                              answer: inlineCurrentAnswer.trim()
-                                            }];
-                                            setInlineAnswers(newAnswers);
+                                          const answer = inlineCurrentAnswer.trim() || (websiteAnalysis ? inlineCurrentAnswer.trim() : "");
+                                          if (answer || (ONBOARDING_QUESTIONS[inlineOnboardingStep] as any).isOptional) {
+                                            if (answer) {
+                                              const newAnswers = [...inlineAnswers, {
+                                                questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
+                                                answer
+                                              }];
+                                              setInlineAnswers(newAnswers);
+                                            }
                                             setInlineCurrentAnswer("");
                                             
                                             if (inlineOnboardingStep + 1 >= ONBOARDING_QUESTIONS.length) {
-                                              submitAnswerMutation.mutate({
-                                                questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
-                                                answer: inlineCurrentAnswer.trim()
-                                              });
+                                              if (answer) {
+                                                submitAnswerMutation.mutate({
+                                                  questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id,
+                                                  answer
+                                                });
+                                              }
                                             }
                                             setInlineOnboardingStep(inlineOnboardingStep + 1);
                                           }
                                         }}
-                                        disabled={!inlineCurrentAnswer.trim()}
+                                        disabled={!inlineCurrentAnswer.trim() && !(ONBOARDING_QUESTIONS[inlineOnboardingStep] as any).isOptional}
                                         className="bg-rose-500 hover:bg-rose-600"
                                       >
                                         {inlineOnboardingStep + 1 >= ONBOARDING_QUESTIONS.length ? 'Finish' : 'Next'}

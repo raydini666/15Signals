@@ -838,6 +838,14 @@ export const ONBOARDING_QUESTIONS = [
     helperText: "Think about your best past clients or dream customers",
   },
   {
+    id: "website_url",
+    question: "What's your website URL? (Optional - we'll analyze it to learn about your business faster)",
+    placeholder: "e.g., https://yourcompany.com",
+    helperText: "We'll extract your services, messaging, and value proposition automatically",
+    isOptional: true,
+    isWebsiteField: true,
+  },
+  {
     id: "problems_solved",
     question: "What specific problems do you help your clients solve?",
     placeholder: "e.g., Struggling to hire quality salespeople, inconsistent sales processes...",
@@ -1024,3 +1032,109 @@ export const sidekickFeedback = pgTable("sidekick_feedback", {
 export const insertSidekickFeedbackSchema = createInsertSchema(sidekickFeedback).omit({ id: true, createdAt: true });
 export type InsertSidekickFeedback = z.infer<typeof insertSidekickFeedbackSchema>;
 export type SidekickFeedback = typeof sidekickFeedback.$inferSelect;
+
+// Sidekick Embeddings - Store vector embeddings for semantic search
+export const sidekickEmbeddings = pgTable("sidekick_embeddings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(), // 'profile', 'topic', 'content', 'engagement'
+  contentId: text("content_id").notNull(), // Reference to the original content
+  contentText: text("content_text").notNull(), // The text that was embedded
+  embedding: jsonb("embedding").notNull(), // The embedding vector as JSON array
+  metadata: jsonb("metadata"), // Additional context
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("sidekick_embeddings_user_type_content_idx").on(table.userId, table.contentType, table.contentId),
+]);
+
+export const insertSidekickEmbeddingSchema = createInsertSchema(sidekickEmbeddings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSidekickEmbedding = z.infer<typeof insertSidekickEmbeddingSchema>;
+export type SidekickEmbedding = typeof sidekickEmbeddings.$inferSelect;
+
+// Sidekick Relationship Memory - Track interactions with each person
+export const sidekickRelationships = pgTable("sidekick_relationships", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  linkedinProfileUrl: text("linkedin_profile_url").notNull(),
+  personName: text("person_name").notNull(),
+  personHeadline: text("person_headline"),
+  personAvatar: text("person_avatar"),
+  lastEngagedAt: timestamp("last_engaged_at"),
+  totalEngagements: integer("total_engagements").notNull().default(0),
+  engagementTypes: jsonb("engagement_types").default(sql`'{"comments": 0, "likes": 0, "shares": 0}'::jsonb`),
+  topicsDiscussed: text("topics_discussed").array().default(sql`'{}'::text[]`),
+  relationship: text("relationship"), // 'prospect', 'client', 'peer', 'influencer'
+  notes: text("notes"),
+  icpMatchScore: integer("icp_match_score"), // 0-100
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("sidekick_relationships_user_profile_idx").on(table.userId, table.linkedinProfileUrl),
+]);
+
+export const insertSidekickRelationshipSchema = createInsertSchema(sidekickRelationships).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSidekickRelationship = z.infer<typeof insertSidekickRelationshipSchema>;
+export type SidekickRelationship = typeof sidekickRelationships.$inferSelect;
+
+// Sidekick Voice Profile - Learned writing style from user's comments
+export const sidekickVoiceProfiles = pgTable("sidekick_voice_profiles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  toneDescriptors: text("tone_descriptors").array().default(sql`'{}'::text[]`), // e.g., 'professional', 'casual', 'data-driven'
+  avgCommentLength: integer("avg_comment_length"),
+  commonPhrases: text("common_phrases").array().default(sql`'{}'::text[]`),
+  vocabularyLevel: text("vocabulary_level"), // 'simple', 'moderate', 'advanced'
+  emojiUsage: text("emoji_usage"), // 'none', 'minimal', 'moderate', 'frequent'
+  punctuationStyle: text("punctuation_style"),
+  sampleComments: jsonb("sample_comments").default(sql`'[]'::jsonb`), // Recent comments for reference
+  analysisCount: integer("analysis_count").notNull().default(0),
+  lastAnalyzedAt: timestamp("last_analyzed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSidekickVoiceProfileSchema = createInsertSchema(sidekickVoiceProfiles).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSidekickVoiceProfile = z.infer<typeof insertSidekickVoiceProfileSchema>;
+export type SidekickVoiceProfile = typeof sidekickVoiceProfiles.$inferSelect;
+
+// Sidekick Goals - Track user engagement goals and progress
+export const sidekickGoals = pgTable("sidekick_goals", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'weekly_engagements', 'daily_comments', 'connections_made'
+  targetValue: integer("target_value").notNull(),
+  currentValue: integer("current_value").notNull().default(0),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  status: text("status").notNull().default("active"), // 'active', 'completed', 'failed'
+  streak: integer("streak").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickEngagementGoalSchema = createInsertSchema(sidekickGoals).omit({ id: true, createdAt: true });
+export type InsertSidekickEngagementGoal = z.infer<typeof insertSidekickEngagementGoalSchema>;
+export type SidekickEngagementGoal = typeof sidekickGoals.$inferSelect;
+
+// Sidekick Inbox - Store autonomous research findings
+export const sidekickInbox = pgTable("sidekick_inbox", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'opportunity', 'trending', 'prospect_activity', 'content_idea'
+  title: text("title").notNull(),
+  summary: text("summary").notNull(),
+  sourceUrl: text("source_url"),
+  sourcePlatform: text("source_platform"), // 'linkedin', 'reddit', 'quora', 'web'
+  authorName: text("author_name"),
+  authorProfileUrl: text("author_profile_url"),
+  icpMatchScore: integer("icp_match_score"), // 0-100
+  urgency: text("urgency").notNull().default("normal"), // 'urgent', 'normal', 'low'
+  suggestedAction: text("suggested_action"),
+  status: text("status").notNull().default("unread"), // 'unread', 'read', 'acted', 'dismissed'
+  actedAt: timestamp("acted_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSidekickInboxSchema = createInsertSchema(sidekickInbox).omit({ id: true, createdAt: true });
+export type InsertSidekickInbox = z.infer<typeof insertSidekickInboxSchema>;
+export type SidekickInbox = typeof sidekickInbox.$inferSelect;

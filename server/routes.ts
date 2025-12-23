@@ -3829,6 +3829,23 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Analyze website URL to auto-populate profile
+  app.post("/api/sidekick/analyze-website", async (req, res) => {
+    try {
+      const { url, userId } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ error: "Website URL is required" });
+      }
+      
+      const { analyzeAndStoreWebsite } = await import("./sidekick-onboarding");
+      const result = await analyzeAndStoreWebsite(userId || 1, url);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Edit an answer (removes subsequent answers)
   app.patch("/api/sidekick/onboarding/:userId/answer", async (req, res) => {
     try {
