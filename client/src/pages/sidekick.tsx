@@ -883,8 +883,8 @@ export default function SidekickPage() {
           </Link>
         </div>
 
-        {/* Authority DNA Dashboard - shows after Getting Started is complete */}
-        {hasProfile && allStepsComplete && (
+        {/* Authority DNA Dashboard - shows when user has completed onboarding */}
+        {hasProfile && (
           <AuthorityDNADashboard
             profile={businessProfile}
             onEditSection={(section) => {
@@ -910,8 +910,8 @@ export default function SidekickPage() {
           isUpdating={updateDNAMutation.isPending}
         />
 
-        {/* Sidekick Launchpad - shows until all steps are complete or dismissed */}
-        {!allStepsComplete && !loadingProfile && !hideGettingStarted && (
+        {/* Sidekick Launchpad - shows only before onboarding is complete */}
+        {!hasProfile && !loadingProfile && !hideGettingStarted && (
           <Card className="border-rose-100 bg-gradient-to-br from-rose-50/30 to-white shadow-sm" data-testid="sidekick-launchpad">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
