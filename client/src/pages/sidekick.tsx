@@ -1383,38 +1383,35 @@ export default function SidekickPage() {
                             
                             {step.id === "complete_icp" && (
                               <div className="mt-2 p-4 bg-white rounded-lg border border-slate-200 space-y-4">
-                                <div className="flex items-center gap-2 mb-3">
-                                  <Robot className="h-5 w-5 text-rose-500" />
-                                  <span className="text-sm font-medium text-slate-700">Define Your Audience</span>
-                                  <span className="text-xs text-slate-400">({inlineOnboardingStep + 1}/{ONBOARDING_QUESTIONS.length})</span>
-                                </div>
-                                
-                                <ScrollArea className="h-[200px] pr-4">
-                                  <div className="space-y-3">
-                                    {inlineAnswers.map((answer, i) => (
-                                      <div key={i} className="space-y-1">
-                                        <p className="text-xs font-medium text-slate-500">
-                                          {ONBOARDING_QUESTIONS.find(q => q.id === answer.questionId)?.question}
-                                        </p>
-                                        <p className="text-sm text-slate-700 bg-slate-50 p-2 rounded">{answer.answer}</p>
-                                      </div>
-                                    ))}
-                                    
-                                    {inlineOnboardingStep < ONBOARDING_QUESTIONS.length && (
-                                      <div className="space-y-2">
-                                        <p className="text-sm font-medium text-slate-900">
-                                          {ONBOARDING_QUESTIONS[inlineOnboardingStep].question}
-                                        </p>
-                                        <p className="text-xs text-slate-400">
-                                          {ONBOARDING_QUESTIONS[inlineOnboardingStep].helperText}
-                                        </p>
-                                      </div>
-                                    )}
-                                  </div>
-                                </ScrollArea>
-                                
                                 {inlineOnboardingStep < ONBOARDING_QUESTIONS.length && (
                                   <div className="space-y-3">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        <Robot className="h-5 w-5 text-rose-500" />
+                                        <span className="text-sm font-medium text-slate-700">Question {inlineOnboardingStep + 1} of {ONBOARDING_QUESTIONS.length}</span>
+                                      </div>
+                                      <div className="flex gap-1">
+                                        {ONBOARDING_QUESTIONS.map((_, i) => (
+                                          <div
+                                            key={i}
+                                            className={`w-2 h-2 rounded-full ${
+                                              i < inlineOnboardingStep ? 'bg-emerald-500' :
+                                              i === inlineOnboardingStep ? 'bg-rose-500' : 'bg-slate-200'
+                                            }`}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+                                    
+                                    <div className="p-3 bg-slate-50 rounded-lg">
+                                      <p className="text-sm font-medium text-slate-900">
+                                        {ONBOARDING_QUESTIONS[inlineOnboardingStep].question}
+                                      </p>
+                                      <p className="text-xs text-slate-500 mt-1">
+                                        {ONBOARDING_QUESTIONS[inlineOnboardingStep].helperText}
+                                      </p>
+                                    </div>
+                                    
                                     {ONBOARDING_QUESTIONS[inlineOnboardingStep].chips.length > 0 && (
                                       <div className="flex flex-wrap gap-2">
                                         {ONBOARDING_QUESTIONS[inlineOnboardingStep].chips.map((chip, chipIdx) => (
