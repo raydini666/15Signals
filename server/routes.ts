@@ -3776,7 +3776,7 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
-  // Enrich target segment with LinkedIn profile data via Apify
+  // Enrich target segment with LinkedIn profile data via Unipile
   app.post("/api/sidekick/enrich-segment/:userId", async (req, res) => {
     try {
       const userId = Number(req.params.userId);
@@ -3794,60 +3794,118 @@ Create a content kit that helps the user write their own post inspired by or res
         return res.status(400).json({ error: "Invalid LinkedIn URL format. Expected: linkedin.com/in/username" });
       }
 
-      // Verify user exists
-      const [profile] = await db
+      // Verify user's business profile exists
+      const [businessProfile] = await db
         .select()
         .from(userBusinessProfiles)
         .where(eq(userBusinessProfiles.userId, userId));
 
-      if (!profile) {
+      if (!businessProfile) {
         return res.status(404).json({ error: "Business profile not found" });
       }
 
-      const apifyToken = process.env.APIFY_API_TOKEN;
+      // Get user's connected LinkedIn account
+      const accounts = await listLinkedinAccounts(userId);
+      if (!accounts || accounts.length === 0) {
+        return res.status(400).json({ error: "Please connect your LinkedIn account first to analyze profiles" });
+      }
+      const accountId = accounts[0].id;
+
+      let profileName = username.replace(/-/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+      let headline = '';
       let keywords: string[] = [];
-      let description = `LinkedIn profile example for target audience research`;
+      let description = `LinkedIn profile for target audience research`;
+      let postInsights: any = null;
 
-      if (apifyToken) {
-        try {
-          const profileUrl = `https://www.linkedin.com/in/${username}/`;
-          const apifyUrl = `https://api.apify.com/v2/acts/apimaestro~linkedin-profile-reactions/run-sync-get-dataset-items?token=${apifyToken}`;
+      try {
+        // Fetch the target profile via Unipile
+        const targetProfile = await getLinkedinProfile(accountId, username);
+        if (targetProfile) {
+          profileName = targetProfile.first_name && targetProfile.last_name 
+            ? `${targetProfile.first_name} ${targetProfile.last_name}`
+            : profileName;
+          headline = targetProfile.headline || targetProfile.occupation || '';
+          
+          // Extract keywords from headline
+          if (headline) {
+            const headlineWords = headline
+              .toLowerCase()
+              .replace(/[^\w\s]/g, ' ')
+              .split(/\s+/)
+              .filter((w: string) => w.length > 3 && !['and', 'the', 'for', 'with', 'that', 'this'].includes(w));
+            keywords = [...new Set(headlineWords)].slice(0, 5) as string[];
+          }
 
-          const apifyResponse = await fetch(apifyUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username: profileUrl }),
-          });
+          // Fetch and analyze their recent posts (last 30 days)
+          const profileId = targetProfile.provider_id || targetProfile.id;
+          if (profileId) {
+            try {
+              const { getLinkedinPosts } = await import("./unipile");
+              const postsResponse = await getLinkedinPosts(accountId, profileId, 30);
+              const posts = postsResponse?.items || postsResponse || [];
+              
+              if (Array.isArray(posts) && posts.length > 0) {
+                const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
+                const recentPosts = posts.filter((p: any) => {
+                  const postDate = p.created_at || p.date || p.timestamp;
+                  return postDate ? new Date(postDate).getTime() > thirtyDaysAgo : true;
+                });
 
-          if (apifyResponse.ok) {
-            const apifyData = await apifyResponse.json() as any[];
-            
-            // Analyze patterns - common authors they engage with
-            const authorCounts: Record<string, number> = {};
-            apifyData.slice(0, 30).forEach((item: any) => {
-              const author = item.postAuthor || item.post_author || item.author_name || null;
-              if (author && author !== 'Unknown') {
-                authorCounts[author] = (authorCounts[author] || 0) + 1;
+                // Analyze posts
+                let totalLikes = 0;
+                let totalComments = 0;
+                const topicWords: Record<string, number> = {};
+
+                recentPosts.forEach((post: any) => {
+                  totalLikes += post.likes_count || post.reactions_count || 0;
+                  totalComments += post.comments_count || 0;
+                  
+                  // Extract topic keywords from post content
+                  const content = post.text || post.content || '';
+                  const words = content
+                    .toLowerCase()
+                    .replace(/[^\w\s]/g, ' ')
+                    .split(/\s+/)
+                    .filter((w: string) => w.length > 4 && !['about', 'their', 'would', 'could', 'should', 'being', 'these', 'those', 'there', 'where', 'which', 'while'].includes(w));
+                  
+                  words.forEach((word: string) => {
+                    topicWords[word] = (topicWords[word] || 0) + 1;
+                  });
+                });
+
+                // Get top topics from posts
+                const topTopics = Object.entries(topicWords)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 8)
+                  .map(([word]) => word);
+
+                keywords = [...new Set([...keywords, ...topTopics])].slice(0, 10) as string[];
+
+                postInsights = {
+                  postCount: recentPosts.length,
+                  avgLikes: recentPosts.length > 0 ? Math.round(totalLikes / recentPosts.length) : 0,
+                  avgComments: recentPosts.length > 0 ? Math.round(totalComments / recentPosts.length) : 0,
+                  topTopics: topTopics.slice(0, 5),
+                  postsPerWeek: recentPosts.length > 0 ? Math.round((recentPosts.length / 30) * 7 * 10) / 10 : 0,
+                };
+
+                description = `${headline ? headline + '. ' : ''}${recentPosts.length} posts in 30 days, avg ${postInsights.avgLikes} likes. Topics: ${topTopics.slice(0, 3).join(', ')}`;
+              } else {
+                description = headline || `LinkedIn profile added for research`;
               }
-            });
-            
-            keywords = Object.entries(authorCounts)
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 5)
-              .map(([name]) => name);
-
-            if (apifyData.length > 0) {
-              description = `Engages with ${apifyData.length}+ posts. Top influencers: ${keywords.slice(0, 3).join(', ') || 'analyzing...'}`;
+            } catch (postsError) {
+              console.log('Could not fetch posts (may not have access):', postsError);
+              description = headline || `LinkedIn profile added for research`;
             }
           }
-        } catch (apifyError) {
-          console.error('Apify enrichment error:', apifyError);
-          // Continue without enrichment - still save the segment
         }
+      } catch (profileError: any) {
+        console.log('Profile fetch note:', profileError.message);
+        // Continue with basic segment creation
       }
 
-      // Create segment matching the SuggestedSegment interface exactly
-      const currentSegments = (profile.suggestedSegments as any[]) || [];
+      // Create segment matching the SuggestedSegment interface
+      const currentSegments = (businessProfile.suggestedSegments as any[]) || [];
       
       // Check for duplicates
       const existingSegment = currentSegments.find(s => s.id?.includes(username));
@@ -3857,10 +3915,10 @@ Create a content kit that helps the user write their own post inspired by or res
 
       const newSegment = {
         id: `enriched_${username}_${Date.now()}`,
-        name: username.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-        description,
+        name: profileName,
+        description: description.slice(0, 200),
         keywords,
-        relevanceScore: 85,
+        relevanceScore: postInsights ? Math.min(95, 70 + postInsights.postCount) : 75,
         isSelected: true,
       };
 
@@ -3872,7 +3930,11 @@ Create a content kit that helps the user write their own post inspired by or res
         })
         .where(eq(userBusinessProfiles.userId, userId));
 
-      res.json({ success: true, data: newSegment });
+      res.json({ 
+        success: true, 
+        data: newSegment,
+        insights: postInsights,
+      });
     } catch (error: any) {
       console.error('Segment enrichment error:', error);
       res.status(500).json({ error: error.message });
