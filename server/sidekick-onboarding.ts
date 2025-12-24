@@ -110,7 +110,12 @@ export async function submitOnboardingAnswer(userId: number, questionId: string,
   };
 }
 
-export async function completeOnboarding(userId: number, currentGoal: string = "build_authority") {
+export async function completeOnboarding(
+  userId: number, 
+  currentGoal: string = "build_authority",
+  selectedGoals?: string[],
+  customGoals?: string[]
+) {
   const session = await getOnboardingSession(userId);
 
   if (!session) {
@@ -148,6 +153,8 @@ export async function completeOnboarding(userId: number, currentGoal: string = "
       successStory: extractedProfile.successStory,
       suggestedSegments: extractedProfile.suggestedSegments,
       currentGoal,
+      selectedGoals: selectedGoals || [],
+      customGoals: customGoals || [],
       icpSource: "onboarding",
       crawlStatus: "completed",
     })
@@ -164,6 +171,8 @@ export async function completeOnboarding(userId: number, currentGoal: string = "
         successStory: extractedProfile.successStory,
         suggestedSegments: extractedProfile.suggestedSegments,
         currentGoal,
+        selectedGoals: selectedGoals || [],
+        customGoals: customGoals || [],
         icpSource: "onboarding",
         crawlStatus: "completed",
         updatedAt: new Date(),

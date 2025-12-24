@@ -548,11 +548,11 @@ export default function SidekickPage() {
   });
 
   const completeOnboardingMutation = useMutation({
-    mutationFn: async (currentGoal: string) => {
+    mutationFn: async ({ currentGoal, selectedGoals, customGoals }: { currentGoal: string; selectedGoals?: string[]; customGoals?: string[] }) => {
       const res = await fetch(`/api/sidekick/onboarding/${DEMO_USER_ID}/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentGoal }),
+        body: JSON.stringify({ currentGoal, selectedGoals, customGoals }),
       });
       if (!res.ok) throw new Error('Failed to complete onboarding');
       return res.json();
@@ -659,7 +659,33 @@ export default function SidekickPage() {
 
   const handleCompleteOnboarding = () => {
     setIsCompleting(true);
-    completeOnboardingMutation.mutate(businessProfile?.currentGoal || 'build_authority');
+    
+    // Extract goals from the answers
+    const answersToCheck = localAnswers.length > 0 ? localAnswers : inlineAnswers;
+    const goalsAnswer = answersToCheck.find(a => a.questionId === 'goals')?.answer || '';
+    
+    // Parse selected predefined goals
+    const goalKeys = Object.keys(GOALS);
+    const selectedGoals: string[] = [];
+    const customGoals: string[] = [];
+    
+    if (goalsAnswer) {
+      const parts = goalsAnswer.split(';').map(p => p.trim()).filter(Boolean);
+      for (const part of parts) {
+        const matchedKey = goalKeys.find(k => GOALS[k as keyof typeof GOALS].label === part);
+        if (matchedKey) {
+          selectedGoals.push(matchedKey);
+        } else {
+          customGoals.push(part);
+        }
+      }
+    }
+    
+    completeOnboardingMutation.mutate({ 
+      currentGoal: selectedGoals[0] || businessProfile?.currentGoal || 'build_authority',
+      selectedGoals,
+      customGoals
+    });
   };
 
   const { data: briefings, isLoading: loadingBriefings } = useQuery<ResearchBriefing[]>({

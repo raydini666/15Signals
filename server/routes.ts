@@ -3807,10 +3807,10 @@ Create a content kit that helps the user write their own post inspired by or res
   app.post("/api/sidekick/onboarding/:userId/complete", async (req, res) => {
     try {
       const userId = Number(req.params.userId);
-      const { currentGoal } = req.body;
+      const { currentGoal, selectedGoals, customGoals } = req.body;
       
       const { completeOnboarding } = await import("./sidekick-onboarding");
-      const profile = await completeOnboarding(userId, currentGoal || "build_authority");
+      const profile = await completeOnboarding(userId, currentGoal || "build_authority", selectedGoals, customGoals);
       res.json(profile);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
