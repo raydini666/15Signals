@@ -39,7 +39,8 @@ import {
   insertPodRequestSchema, 
   insertPodEngagementSchema,
   linkedinConnections,
-  linkedinFollowers
+  linkedinFollowers,
+  userBusinessProfiles
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql } from "drizzle-orm";
@@ -3771,6 +3772,109 @@ Create a content kit that helps the user write their own post inspired by or res
       
       res.json(profile[0]);
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Enrich target segment with LinkedIn profile data via Apify
+  app.post("/api/sidekick/enrich-segment/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { linkedinUrl } = req.body;
+
+      if (!linkedinUrl || typeof linkedinUrl !== 'string') {
+        return res.status(400).json({ error: "LinkedIn URL is required" });
+      }
+
+      // Extract username from LinkedIn URL
+      const usernameMatch = linkedinUrl.match(/linkedin\.com\/in\/([a-zA-Z0-9\-_]+)/);
+      const username = usernameMatch ? usernameMatch[1] : null;
+
+      if (!username || username.length < 2 || username.length > 100) {
+        return res.status(400).json({ error: "Invalid LinkedIn URL format. Expected: linkedin.com/in/username" });
+      }
+
+      // Verify user exists
+      const [profile] = await db
+        .select()
+        .from(userBusinessProfiles)
+        .where(eq(userBusinessProfiles.userId, userId));
+
+      if (!profile) {
+        return res.status(404).json({ error: "Business profile not found" });
+      }
+
+      const apifyToken = process.env.APIFY_API_TOKEN;
+      let keywords: string[] = [];
+      let description = `LinkedIn profile example for target audience research`;
+
+      if (apifyToken) {
+        try {
+          const profileUrl = `https://www.linkedin.com/in/${username}/`;
+          const apifyUrl = `https://api.apify.com/v2/acts/apimaestro~linkedin-profile-reactions/run-sync-get-dataset-items?token=${apifyToken}`;
+
+          const apifyResponse = await fetch(apifyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: profileUrl }),
+          });
+
+          if (apifyResponse.ok) {
+            const apifyData = await apifyResponse.json() as any[];
+            
+            // Analyze patterns - common authors they engage with
+            const authorCounts: Record<string, number> = {};
+            apifyData.slice(0, 30).forEach((item: any) => {
+              const author = item.postAuthor || item.post_author || item.author_name || null;
+              if (author && author !== 'Unknown') {
+                authorCounts[author] = (authorCounts[author] || 0) + 1;
+              }
+            });
+            
+            keywords = Object.entries(authorCounts)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 5)
+              .map(([name]) => name);
+
+            if (apifyData.length > 0) {
+              description = `Engages with ${apifyData.length}+ posts. Top influencers: ${keywords.slice(0, 3).join(', ') || 'analyzing...'}`;
+            }
+          }
+        } catch (apifyError) {
+          console.error('Apify enrichment error:', apifyError);
+          // Continue without enrichment - still save the segment
+        }
+      }
+
+      // Create segment matching the SuggestedSegment interface exactly
+      const currentSegments = (profile.suggestedSegments as any[]) || [];
+      
+      // Check for duplicates
+      const existingSegment = currentSegments.find(s => s.id?.includes(username));
+      if (existingSegment) {
+        return res.json({ success: true, message: "Profile already added", data: existingSegment });
+      }
+
+      const newSegment = {
+        id: `enriched_${username}_${Date.now()}`,
+        name: username.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+        description,
+        keywords,
+        relevanceScore: 85,
+        isSelected: true,
+      };
+
+      await db
+        .update(userBusinessProfiles)
+        .set({ 
+          suggestedSegments: [...currentSegments, newSegment],
+          updatedAt: new Date(),
+        })
+        .where(eq(userBusinessProfiles.userId, userId));
+
+      res.json({ success: true, data: newSegment });
+    } catch (error: any) {
+      console.error('Segment enrichment error:', error);
       res.status(500).json({ error: error.message });
     }
   });

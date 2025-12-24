@@ -516,6 +516,21 @@ export default function SidekickPage() {
             updateDNAMutation.mutate({ [field]: value });
           }}
           isUpdating={updateDNAMutation.isPending}
+          linkedinConnected={!!linkedinAccount}
+          onEnrichSegment={(linkedinUrl) => {
+            toast.info("Enriching target profile...");
+            fetch(`/api/sidekick/enrich-segment/${DEMO_USER_ID}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ linkedinUrl }),
+            })
+              .then(res => res.json())
+              .then(() => {
+                toast.success("Profile analyzed and added to segments!");
+                queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
+              })
+              .catch(() => toast.error("Failed to analyze profile"));
+          }}
         />
       </div>
 

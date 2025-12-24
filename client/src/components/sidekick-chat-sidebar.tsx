@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import {
   Robot,
   PaperPlaneTilt,
@@ -15,6 +16,13 @@ import {
   UsersThree,
   XCircle,
   MagnifyingGlass,
+  CheckCircle,
+  Warning,
+  Globe,
+  LinkedinLogo,
+  ChartLineUp,
+  Fire,
+  Confetti,
 } from "@phosphor-icons/react";
 
 interface ChatMessage {
@@ -22,12 +30,22 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   chips?: ChipButton[];
+  component?: "profile_score" | "linkedin_input";
+  scoreData?: ProfileScoreData;
 }
 
 interface ChipButton {
   label: string;
   action: string;
   variant?: "default" | "primary" | "secondary";
+}
+
+interface ProfileScoreData {
+  overall: number;
+  linkedin: { score: number; status: string };
+  website: { score: number; status: string };
+  audience: { score: number; status: string };
+  dna: { score: number; status: string };
 }
 
 interface BusinessProfileData {
@@ -38,6 +56,7 @@ interface BusinessProfileData {
   targetAudience?: string | null;
   websiteUrl?: string | null;
   signatureTopics?: string[] | null;
+  businessName?: string | null;
 }
 
 interface SidekickChatSidebarProps {
@@ -47,7 +66,39 @@ interface SidekickChatSidebarProps {
   editingSection?: string | null;
   onUpdateDNA: (field: string, value: string | string[]) => void;
   isUpdating?: boolean;
+  linkedinConnected?: boolean;
+  onEnrichSegment?: (linkedinUrl: string) => void;
 }
+
+const PERSONALITY = {
+  greetings: [
+    "Hey there! 👋 Ready to sharpen your authority?",
+    "Welcome back! Let's make you unforgettable today.",
+    "Good to see you! What shall we work on?",
+    "Hey! Your Authority DNA is looking good. Want to level up?",
+  ],
+  celebrations: [
+    "Boom! 🎯 That's going to resonate.",
+    "Love it! This is pure you.",
+    "Nailed it! Your positioning just got stronger.",
+    "Yes! That's the kind of clarity that converts.",
+    "Perfect! You're becoming impossible to ignore.",
+  ],
+  thinking: [
+    "Let me think about that...",
+    "Hmm, interesting angle...",
+    "Processing that brilliance...",
+    "Crafting something good for you...",
+  ],
+  encouragements: [
+    "You're building something powerful here.",
+    "Each piece makes your authority clearer.",
+    "This is how thought leaders are made.",
+    "Your future clients will thank you for this clarity.",
+  ],
+};
+
+const randomPick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 export function SidekickChatSidebar({
   isOpen,
@@ -56,17 +107,58 @@ export function SidekickChatSidebar({
   editingSection,
   onUpdateDNA,
   isUpdating,
+  linkedinConnected = false,
+  onEnrichSegment,
 }: SidekickChatSidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isThinking, setIsThinking] = useState(false);
+  const [thinkingText, setThinkingText] = useState("Thinking...");
   const [lastSection, setLastSection] = useState<string | null>(null);
+  const [linkedinUrlInput, setLinkedinUrlInput] = useState("");
+  const [pendingUpdate, setPendingUpdate] = useState<{ field: string; value: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const calculateProfileScore = (): ProfileScoreData => {
+    const linkedin = linkedinConnected 
+      ? { score: 25, status: "connected" }
+      : { score: 0, status: "not connected" };
+    
+    const website = profile?.websiteUrl 
+      ? { score: 25, status: "added" }
+      : { score: 0, status: "missing" };
+    
+    const audienceScore = profile?.targetAudience ? 15 : 0;
+    const segmentsScore = (profile as any)?.suggestedSegments?.length > 0 ? 10 : 0;
+    const audience = { 
+      score: audienceScore + segmentsScore, 
+      status: audienceScore + segmentsScore > 15 ? "defined" : audienceScore > 0 ? "basic" : "missing"
+    };
+    
+    let dnaScore = 0;
+    if (profile?.personaTitle) dnaScore += 8;
+    if (Array.isArray(profile?.voiceSignature) && profile.voiceSignature.length > 0) dnaScore += 7;
+    if (profile?.authorityPillars && profile.authorityPillars.length >= 3) dnaScore += 8;
+    else if (profile?.authorityPillars && profile.authorityPillars.length > 0) dnaScore += 4;
+    if (profile?.antiPersona) dnaScore += 2;
+    const dna = { 
+      score: dnaScore, 
+      status: dnaScore >= 20 ? "complete" : dnaScore >= 10 ? "partial" : "incomplete"
+    };
+    
+    return {
+      overall: linkedin.score + website.score + audience.score + dna.score,
+      linkedin,
+      website,
+      audience,
+      dna,
+    };
+  };
+
   useEffect(() => {
     if (isOpen) {
-      if (messages.length === 0 || !editingSection) {
+      if (messages.length === 0) {
         generateInitialMessage();
       }
       if (editingSection && editingSection !== lastSection) {
@@ -77,6 +169,7 @@ export function SidekickChatSidebar({
       setMessages([]);
       setLastSection(null);
       setInput("");
+      setPendingUpdate(null);
     }
   }, [isOpen, editingSection]);
 
@@ -88,32 +181,29 @@ export function SidekickChatSidebar({
 
   const generateInitialMessage = () => {
     const hasProfile = profile?.personaTitle || profile?.authorityPillars?.length;
-    const hasWebsite = profile?.websiteUrl;
+    const scoreData = calculateProfileScore();
     
     let greeting = "";
     let chips: ChipButton[] = [];
 
-    if (hasProfile) {
-      greeting = `I see you already have your Authority DNA set up. Your persona is "${profile?.personaTitle || 'not yet defined'}". What would you like to refine today?`;
+    if (hasProfile && scoreData.overall >= 50) {
+      greeting = `${randomPick(PERSONALITY.greetings)}\n\nYour profile strength is looking solid at ${scoreData.overall}%. ${randomPick(PERSONALITY.encouragements)}`;
       chips = [
-        { label: "Refine my Persona", action: "edit_persona", variant: "primary" },
-        { label: "Update Voice Style", action: "edit_voice" },
-        { label: "Add Authority Pillars", action: "edit_pillars" },
-        { label: "Define Anti-Persona", action: "edit_antiPersona" },
+        { label: "📊 See My Score", action: "show_score", variant: "primary" },
+        { label: "✨ Refine DNA", action: "edit_persona" },
+        { label: "🎯 Add Target Examples", action: "add_segment_examples" },
       ];
-    } else if (hasWebsite) {
-      greeting = `I found ${profile?.websiteUrl} in your profile. Want me to analyze it to build your Authority DNA, or would you prefer to define it manually?`;
+    } else if (hasProfile) {
+      greeting = `Hey! Your Authority DNA is taking shape, but there's room to grow. You're at ${scoreData.overall}% profile strength.\n\nLet's make you impossible to ignore.`;
       chips = [
-        { label: "Analyze my Website", action: "analyze_website", variant: "primary" },
-        { label: "Define Manually", action: "start_manual" },
-        { label: "Skip to Research", action: "skip_to_research" },
+        { label: "📊 See What's Missing", action: "show_score", variant: "primary" },
+        { label: "✨ Strengthen DNA", action: "edit_persona" },
       ];
     } else {
-      greeting = "Let's build your Authority DNA! This is your professional identity blueprint. Where would you like to start?";
+      greeting = `Welcome! I'm your Sidekick — here to help you build an authority brand that attracts the right clients.\n\nLet's start by checking your profile strength and finding gaps.`;
       chips = [
-        { label: "Define Target Audience", action: "edit_segments", variant: "primary" },
-        { label: "Set My Persona Title", action: "edit_persona" },
-        { label: "Add Topics I Own", action: "edit_pillars" },
+        { label: "📊 Check My Profile", action: "show_score", variant: "primary" },
+        { label: "🚀 Start Building DNA", action: "start_dna" },
       ];
     }
 
@@ -126,38 +216,54 @@ export function SidekickChatSidebar({
   };
 
   const generateSectionEditMessage = (section: string) => {
+    const name = profile?.businessName || "you";
+    
     const sectionMessages: Record<string, { content: string; chips?: ChipButton[] }> = {
       persona: {
-        content: `Let's refine your Persona Title. Currently it's "${profile?.personaTitle || 'not set'}". A great persona title is memorable, specific, and instantly communicates your unique value. What would you like it to be?`,
+        content: `Alright, let's nail your Persona Title! 🎯\n\nCurrently: "${profile?.personaTitle || 'not set yet'}"\n\nA great persona title is memorable, specific, and instantly tells people what you do. Think "The Revenue Architect" or "The SaaS Growth Whisperer".\n\nWhat title captures what ${name} does best?`,
         chips: [
-          { label: "Generate Options", action: "generate_persona", variant: "primary" },
-          { label: "Keep Current", action: "keep_persona" },
+          { label: "💡 Generate Ideas", action: "generate_persona", variant: "primary" },
+          { label: "Keep Current", action: "keep_current" },
         ],
       },
       voice: {
-        content: `Your Voice Signature defines how you communicate. Current rules: ${Array.isArray(profile?.voiceSignature) && profile.voiceSignature.length > 0 ? (profile.voiceSignature as string[]).join(", ") : "none set"}. What style best represents you?`,
+        content: `Let's define your Voice Signature — how you naturally communicate. 🎙️\n\nCurrent style: ${Array.isArray(profile?.voiceSignature) && profile.voiceSignature.length > 0 ? (profile.voiceSignature as string[]).slice(0, 2).join(", ") : "not defined yet"}\n\nPick the style that feels most like the real you:`,
         chips: [
-          { label: "Direct & Bold", action: "voice_direct" },
-          { label: "Educational & Helpful", action: "voice_educational" },
-          { label: "Storytelling", action: "voice_storytelling" },
-          { label: "Data-Driven", action: "voice_data" },
+          { label: "🔥 Direct & Bold", action: "voice_direct", variant: "primary" },
+          { label: "📚 Educational", action: "voice_educational" },
+          { label: "📖 Storytelling", action: "voice_storytelling" },
+          { label: "📊 Data-Driven", action: "voice_data" },
         ],
       },
       pillars: {
-        content: `Authority Pillars are the 3-5 topics you want to own. Current pillars: ${profile?.authorityPillars?.length ? profile.authorityPillars.join(", ") : "none set"}. What topics do you want to be known for?`,
+        content: `Authority Pillars are the 3-5 topics you want to OWN. 🏛️\n\nCurrent pillars: ${profile?.authorityPillars?.length ? profile.authorityPillars.join(", ") : "none yet"}\n\nThese should be topics where you have deep expertise and strong opinions. What do you want to be known for?`,
         chips: profile?.signatureTopics?.slice(0, 4).map(topic => ({
           label: topic,
           action: `add_pillar_${topic}`,
-        })) || [],
+        })) || [{ label: "Type my own topics", action: "custom_pillars" }],
       },
       antiPersona: {
-        content: `Your Anti-Persona defines who you're NOT for. This sharpens your positioning. Current: "${profile?.antiPersona || 'not set'}". Who should NOT work with you?`,
+        content: `Your Anti-Persona is who you're NOT for — and that's powerful! 🚫\n\nCurrent: "${profile?.antiPersona || 'not defined'}"\n\nBeing clear about who doesn't fit attracts the right people even faster. Who should NOT work with ${name}?`,
         chips: [
-          { label: "Generate Suggestions", action: "generate_anti", variant: "primary" },
+          { label: "💡 Generate Ideas", action: "generate_anti", variant: "primary" },
+          { label: "Type my own", action: "custom_anti" },
         ],
       },
       segments: {
-        content: `Target Segments define your ideal clients. Current: "${profile?.targetAudience || 'not set'}". Describe your ideal client - their role, company type, and industry.`,
+        content: `Target Segments define your dream clients! 🎯\n\nCurrent: "${profile?.targetAudience || 'not defined'}"\n\nDescribe your ideal client — their role, company stage, industry. The more specific, the better your content will resonate.\n\nYou can also add LinkedIn URLs of 2-3 ideal clients and I'll analyze their profiles to build a data-driven picture of your audience.`,
+        chips: [
+          { label: "📝 Describe My ICP", action: "describe_icp", variant: "primary" },
+          { label: "🔗 Add LinkedIn Examples", action: "add_segment_examples" },
+        ],
+      },
+      chat: {
+        content: `I'm here to help you refine any part of your Authority DNA. What would you like to work on?\n\n${randomPick(PERSONALITY.encouragements)}`,
+        chips: [
+          { label: "✨ Persona Title", action: "edit_persona" },
+          { label: "🎙️ Voice Style", action: "edit_voice" },
+          { label: "🏛️ Authority Pillars", action: "edit_pillars" },
+          { label: "🎯 Target Segments", action: "edit_segments" },
+        ],
       },
     };
 
@@ -176,80 +282,135 @@ export function SidekickChatSidebar({
     setMessages(prev => [...prev, {
       id: `user_${Date.now()}`,
       role: "user",
-      content: action.replace(/_/g, " ").replace(/^edit /, ""),
+      content: action.replace(/_/g, " ").replace(/^edit /, "").replace(/^show /, ""),
     }]);
 
     setIsThinking(true);
+    setThinkingText(randomPick(PERSONALITY.thinking));
     
     setTimeout(() => {
       let response = "";
       let chips: ChipButton[] = [];
+      let component: "profile_score" | "linkedin_input" | undefined;
+      let scoreData: ProfileScoreData | undefined;
 
-      if (action.startsWith("edit_")) {
+      if (action === "show_score") {
+        scoreData = calculateProfileScore();
+        response = getScoreAnalysis(scoreData);
+        component = "profile_score";
+        chips = getScoreActionChips(scoreData);
+      } else if (action.startsWith("edit_")) {
         const section = action.replace("edit_", "");
         generateSectionEditMessage(section);
         setIsThinking(false);
         return;
-      }
-
-      if (action === "generate_persona") {
-        response = "Here are some persona title ideas based on your profile:\n\n• **The GTM Architect** - For building go-to-market strategies\n• **The Revenue Systems Builder** - For optimizing sales processes\n• **The Startup Scaling Strategist** - For growth-stage expertise\n\nWhich resonates most, or type your own?";
+      } else if (action === "add_segment_examples") {
+        response = "Great choice! 🔍 Paste LinkedIn profile URLs of 1-3 ideal clients below.\n\nI'll analyze their profiles to understand patterns — job titles, industries, company sizes, and topics they engage with.\n\nThis creates a data-driven picture of your target audience.";
+        component = "linkedin_input";
+      } else if (action === "start_dna" || action === "describe_icp") {
+        response = "Perfect! Let's start with your target audience — they're the foundation of everything.\n\nDescribe your ideal client: their job title, company type, industry, and the problems they face. Be specific!";
         chips = [
-          { label: "The GTM Architect", action: "set_persona_The GTM Architect" },
-          { label: "The Revenue Systems Builder", action: "set_persona_The Revenue Systems Builder" },
-          { label: "Type my own", action: "custom_persona" },
+          { label: "SaaS Founders", action: "icp_saas" },
+          { label: "Sales Leaders", action: "icp_sales" },
+          { label: "Agency Owners", action: "icp_agency" },
+          { label: "Type my own", action: "custom_icp" },
+        ];
+      } else if (action === "generate_persona") {
+        const pillars = profile?.authorityPillars?.join(" & ") || "your expertise";
+        response = `Here are some persona ideas based on ${pillars}:\n\n• **The ${pillars.split(" ")[0] || "Growth"} Architect** — For strategic builders\n• **The Revenue Systems Engineer** — For process-oriented leaders\n• **The ${profile?.businessName || "B2B"} Growth Catalyst** — For transformation specialists\n\nWhich resonates? Or tell me your own idea!`;
+        chips = [
+          { label: "The Growth Architect", action: "set_persona_The Growth Architect" },
+          { label: "Revenue Systems Engineer", action: "set_persona_The Revenue Systems Engineer" },
+          { label: "✏️ Type my own", action: "custom_persona" },
         ];
       } else if (action.startsWith("set_persona_")) {
         const title = action.replace("set_persona_", "");
         onUpdateDNA("personaTitle", title);
-        response = `Perfect! I've updated your persona title to "${title}". Your identity is shaping up nicely!`;
+        response = `${randomPick(PERSONALITY.celebrations)}\n\nYour persona title is now: "${title}"\n\n${randomPick(PERSONALITY.encouragements)}`;
+        chips = [
+          { label: "✨ Work on Voice Style", action: "edit_voice" },
+          { label: "📊 Check Score", action: "show_score" },
+        ];
+      } else if (action === "custom_persona") {
+        response = "I love a custom approach! 🎨\n\nType your persona title below. Think about:\n• What transformation you create\n• What makes your method unique\n• What clients call you after working together";
+        setPendingUpdate({ field: "personaTitle", value: "" });
       } else if (action.startsWith("voice_")) {
         const styles: Record<string, string[]> = {
-          voice_direct: ["Direct and no-nonsense", "Opens with a bold statement", "Uses short punchy sentences", "Ends with a call to action"],
-          voice_educational: ["Explains concepts clearly", "Uses examples and analogies", "Provides actionable takeaways", "Structured with headers/bullets"],
-          voice_storytelling: ["Opens with a hook or story", "Uses narrative structure", "Shares personal experiences", "Ends with a lesson learned"],
-          voice_data: ["Leads with stats and data", "Uses charts and visuals", "Cites sources and research", "Focuses on proof points"],
+          voice_direct: ["Direct and no-nonsense", "Opens with bold statements", "Short punchy sentences", "Clear calls to action"],
+          voice_educational: ["Explains concepts clearly", "Uses examples and analogies", "Provides actionable takeaways", "Structured and organized"],
+          voice_storytelling: ["Opens with hooks or stories", "Uses narrative structure", "Shares personal experiences", "Ends with lessons learned"],
+          voice_data: ["Leads with stats and data", "Uses proof points", "Cites sources and research", "Focuses on evidence"],
         };
         const selected = styles[action] || [];
         onUpdateDNA("voiceSignature", selected);
-        response = `Perfect! I've updated your voice signature to: ${selected.join(", ")}. This will guide all your content creation.`;
+        response = `${randomPick(PERSONALITY.celebrations)}\n\nYour voice signature is now:\n${selected.map(s => `• ${s}`).join("\n")}\n\nThis will guide how I suggest content for you.`;
+        chips = [
+          { label: "🏛️ Set Authority Pillars", action: "edit_pillars" },
+          { label: "📊 Check Score", action: "show_score" },
+        ];
       } else if (action.startsWith("add_pillar_")) {
         const pillar = action.replace("add_pillar_", "");
         const currentPillars = Array.isArray(profile?.authorityPillars) ? [...profile.authorityPillars] : [];
         if (!currentPillars.includes(pillar)) {
           currentPillars.push(pillar);
           onUpdateDNA("authorityPillars", currentPillars);
-          response = `Added "${pillar}" to your Authority Pillars! You now have ${currentPillars.length} pillars. Want to add more?`;
-          chips = profile?.signatureTopics?.filter(t => !currentPillars.includes(t)).slice(0, 3).map(topic => ({
-            label: topic,
-            action: `add_pillar_${topic}`,
-          })) || [];
-          if (chips.length > 0) {
-            chips.push({ label: "That's enough", action: "done_pillars" });
+          response = `${randomPick(PERSONALITY.celebrations)}\n\nAdded "${pillar}" to your pillars! You now have ${currentPillars.length}.\n\n${currentPillars.length >= 3 ? "Looking solid! You can add more or move on." : "Try to get 3-5 pillars for a complete picture."}`;
+          const remaining = profile?.signatureTopics?.filter(t => !currentPillars.includes(t)).slice(0, 3) || [];
+          chips = remaining.map(topic => ({ label: topic, action: `add_pillar_${topic}` }));
+          if (currentPillars.length >= 3) {
+            chips.push({ label: "✅ That's enough", action: "done_pillars", variant: "primary" });
           }
         } else {
-          response = `"${pillar}" is already in your Authority Pillars.`;
+          response = `"${pillar}" is already in your pillars! Pick another:`;
         }
       } else if (action === "done_pillars") {
-        response = "Great! Your Authority Pillars are set. These will guide your content discovery and engagement strategy.";
-      } else if (action === "generate_anti") {
-        response = "Based on your profile, here are some anti-persona suggestions:\n\n• Not for solopreneurs without budget for professional services\n• Not for enterprises seeking agency-level handholding\n• Not for those looking for quick hacks instead of systems\n\nWhich resonates, or describe your own?";
+        response = `${randomPick(PERSONALITY.celebrations)}\n\nYour Authority Pillars are locked in! 🔒\n\nThese topics will guide your content discovery and engagement strategy.`;
         chips = [
-          { label: "Set first option", action: "set_anti_Not for solopreneurs without budget for professional services" },
-          { label: "Type my own", action: "custom_anti" },
+          { label: "🚫 Define Anti-Persona", action: "edit_antiPersona" },
+          { label: "📊 Check Score", action: "show_score" },
+        ];
+      } else if (action === "generate_anti") {
+        response = `Based on your profile, here are some anti-persona ideas:\n\n• "Not for tire-kickers looking for quick fixes"\n• "Not for those who need hand-holding on basics"\n• "Not for budget-constrained early stages"\n\nWhich resonates? Or describe your own.`;
+        chips = [
+          { label: "Tire-kickers", action: "set_anti_Not for tire-kickers looking for quick fixes" },
+          { label: "Hand-holders", action: "set_anti_Not for those who need hand-holding on basics" },
+          { label: "✏️ Type my own", action: "custom_anti" },
         ];
       } else if (action.startsWith("set_anti_")) {
         const antiPersona = action.replace("set_anti_", "");
         onUpdateDNA("antiPersona", antiPersona);
-        response = `Perfect! I've set your Anti-Persona to: "${antiPersona}". This will help you attract the right clients.`;
-      } else if (action === "skip_to_research") {
-        response = "Alright! You can always refine your DNA later. Head to the Research tab to discover content opportunities.";
-      } else {
-        response = "I'm here to help you refine your Authority DNA. What would you like to work on?";
+        response = `${randomPick(PERSONALITY.celebrations)}\n\nAnti-Persona set: "${antiPersona}"\n\nThis sharp positioning will attract your ideal clients and repel time-wasters.`;
         chips = [
-          { label: "Refine Persona", action: "edit_persona" },
-          { label: "Update Voice", action: "edit_voice" },
-          { label: "Add Pillars", action: "edit_pillars" },
+          { label: "📊 Check My Score", action: "show_score", variant: "primary" },
+        ];
+      } else if (action.startsWith("icp_")) {
+        const icpMap: Record<string, string> = {
+          icp_saas: "B2B SaaS founders at Series A-B looking to scale revenue",
+          icp_sales: "VP/Director of Sales at growth-stage tech companies",
+          icp_agency: "Digital agency owners doing $1-10M ARR seeking operational excellence",
+        };
+        const audience = icpMap[action];
+        if (audience) {
+          onUpdateDNA("targetAudience", audience);
+          response = `${randomPick(PERSONALITY.celebrations)}\n\nTarget audience set: "${audience}"\n\nNow I know exactly who we're trying to reach. Want to add some real examples?`;
+          chips = [
+            { label: "🔗 Add LinkedIn Examples", action: "add_segment_examples" },
+            { label: "✨ Build Persona Title", action: "edit_persona" },
+          ];
+        }
+      } else if (action === "keep_current") {
+        response = `No changes made. ${randomPick(PERSONALITY.encouragements)}\n\nWhat else would you like to work on?`;
+        chips = [
+          { label: "🎙️ Voice Style", action: "edit_voice" },
+          { label: "🏛️ Authority Pillars", action: "edit_pillars" },
+          { label: "📊 Check Score", action: "show_score" },
+        ];
+      } else {
+        response = `I'm here to help you build an irresistible authority brand. ${randomPick(PERSONALITY.encouragements)}\n\nWhat would you like to work on?`;
+        chips = [
+          { label: "📊 Check My Score", action: "show_score", variant: "primary" },
+          { label: "✨ Refine DNA", action: "edit_persona" },
+          { label: "🎯 Target Segments", action: "edit_segments" },
         ];
       }
 
@@ -258,9 +419,61 @@ export function SidekickChatSidebar({
         role: "assistant",
         content: response,
         chips,
+        component,
+        scoreData,
       }]);
       setIsThinking(false);
-    }, 1000);
+    }, 800 + Math.random() * 400);
+  };
+
+  const getScoreAnalysis = (score: ProfileScoreData): string => {
+    let analysis = `📊 **Profile Strength: ${score.overall}%**\n\n`;
+    
+    if (score.overall >= 75) {
+      analysis += "🔥 You're in great shape! Your authority foundation is solid.\n\n";
+    } else if (score.overall >= 50) {
+      analysis += "📈 Good progress! A few more pieces will make you unstoppable.\n\n";
+    } else {
+      analysis += "🚀 Let's build this up! Each piece strengthens your positioning.\n\n";
+    }
+
+    const items = [
+      { name: "LinkedIn", ...score.linkedin, icon: "🔗", max: 25 },
+      { name: "Website", ...score.website, icon: "🌐", max: 25 },
+      { name: "Target Audience", ...score.audience, icon: "🎯", max: 25 },
+      { name: "Authority DNA", ...score.dna, icon: "✨", max: 25 },
+    ];
+
+    items.forEach(item => {
+      const pct = Math.round((item.score / item.max) * 100);
+      const bar = pct >= 80 ? "██████" : pct >= 50 ? "████░░" : pct > 0 ? "██░░░░" : "░░░░░░";
+      analysis += `${item.icon} ${item.name}: ${bar} ${item.score}/${item.max}\n`;
+    });
+
+    return analysis;
+  };
+
+  const getScoreActionChips = (score: ProfileScoreData): ChipButton[] => {
+    const chips: ChipButton[] = [];
+    
+    if (score.linkedin.score === 0) {
+      chips.push({ label: "🔗 Connect LinkedIn", action: "connect_linkedin", variant: "primary" });
+    }
+    if (score.website.score === 0) {
+      chips.push({ label: "🌐 Add Website", action: "add_website" });
+    }
+    if (score.audience.score < 20) {
+      chips.push({ label: "🎯 Define Audience", action: "edit_segments" });
+    }
+    if (score.dna.score < 20) {
+      chips.push({ label: "✨ Build DNA", action: "edit_persona" });
+    }
+    
+    if (chips.length === 0) {
+      chips.push({ label: "🎉 Looking great!", action: "celebrate" });
+    }
+    
+    return chips;
   };
 
   const handleSend = () => {
@@ -274,33 +487,93 @@ export function SidekickChatSidebar({
     }]);
     setInput("");
     setIsThinking(true);
+    setThinkingText(randomPick(PERSONALITY.thinking));
 
+    setTimeout(() => {
+      let response = "";
+      let chips: ChipButton[] = [];
+
+      if (pendingUpdate) {
+        onUpdateDNA(pendingUpdate.field, userMessage);
+        response = `${randomPick(PERSONALITY.celebrations)}\n\nUpdated your ${pendingUpdate.field.replace(/([A-Z])/g, ' $1').toLowerCase()} to:\n"${userMessage}"\n\n${randomPick(PERSONALITY.encouragements)}`;
+        setPendingUpdate(null);
+        chips = [
+          { label: "📊 Check Score", action: "show_score", variant: "primary" },
+          { label: "✨ Keep Refining", action: "edit_persona" },
+        ];
+      } else if (userMessage.toLowerCase().includes("linkedin.com")) {
+        response = `Got it! I'll analyze that LinkedIn profile to understand your target audience better. 🔍\n\nThis helps me find patterns in your ideal clients — job titles, industries, topics they care about.`;
+        if (onEnrichSegment) {
+          onEnrichSegment(userMessage);
+        }
+        chips = [
+          { label: "🔗 Add Another", action: "add_segment_examples" },
+          { label: "📊 Check Score", action: "show_score" },
+        ];
+      } else {
+        response = `Interesting! "${userMessage}"\n\nWould you like me to use this to update your Authority DNA?`;
+        chips = [
+          { label: "✅ Update DNA", action: "confirm_update", variant: "primary" },
+          { label: "💬 Just noting it", action: "just_noting" },
+        ];
+      }
+
+      setMessages(prev => [...prev, {
+        id: `assistant_${Date.now()}`,
+        role: "assistant",
+        content: response,
+        chips,
+      }]);
+      setIsThinking(false);
+    }, 800 + Math.random() * 400);
+  };
+
+  const handleLinkedinSubmit = () => {
+    if (!linkedinUrlInput.trim()) return;
+    
+    setMessages(prev => [...prev, {
+      id: `user_${Date.now()}`,
+      role: "user",
+      content: linkedinUrlInput,
+    }]);
+    
+    if (onEnrichSegment) {
+      onEnrichSegment(linkedinUrlInput);
+    }
+    
+    setLinkedinUrlInput("");
+    setIsThinking(true);
+    setThinkingText("Analyzing profile...");
+    
     setTimeout(() => {
       setMessages(prev => [...prev, {
         id: `assistant_${Date.now()}`,
         role: "assistant",
-        content: `I've noted: "${userMessage}". Would you like me to update your DNA with this, or refine it further?`,
+        content: `🔍 Analyzing that profile now!\n\nI'll extract:\n• Job title & seniority\n• Company & industry\n• Topics they engage with\n• Who they interact with\n\nThis enriches your target segment data.`,
         chips: [
-          { label: "Update DNA", action: "confirm_update", variant: "primary" },
-          { label: "Refine More", action: "refine_more" },
+          { label: "🔗 Add Another Profile", action: "add_segment_examples" },
+          { label: "📊 Check My Score", action: "show_score" },
         ],
       }]);
       setIsThinking(false);
-    }, 800);
+    }, 1200);
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed right-0 top-0 h-full w-96 bg-white border-l border-slate-200 shadow-xl z-50 flex flex-col" data-testid="sidekick-chat-sidebar">
+    <div className="fixed right-0 top-0 h-full w-[420px] bg-white border-l border-slate-200 shadow-xl z-50 flex flex-col" data-testid="sidekick-chat-sidebar">
       <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-gradient-to-r from-rose-500 to-rose-600">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-            <Robot className="h-4 w-4 text-white" weight="fill" />
+          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+            <Robot className="h-5 w-5 text-white" weight="fill" />
           </div>
           <div>
-            <h3 className="font-semibold text-white">The Sidekick</h3>
-            <p className="text-xs text-rose-100">Refine your Authority DNA</p>
+            <h3 className="font-semibold text-white flex items-center gap-2">
+              The Sidekick
+              <Sparkle className="h-4 w-4" weight="fill" />
+            </h3>
+            <p className="text-xs text-rose-100">Your authority-building partner</p>
           </div>
         </div>
         <Button 
@@ -321,23 +594,55 @@ export function SidekickChatSidebar({
               className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`max-w-[85%] rounded-lg p-3 ${
+                className={`max-w-[90%] rounded-2xl p-4 ${
                   message.role === "user"
-                    ? "bg-rose-500 text-white"
-                    : "bg-slate-100 text-slate-800"
+                    ? "bg-rose-500 text-white rounded-br-md"
+                    : "bg-slate-100 text-slate-800 rounded-bl-md"
                 }`}
               >
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                
+                {message.component === "profile_score" && message.scoreData && (
+                  <div className="mt-4 p-3 bg-white rounded-lg border border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-slate-600">Overall Score</span>
+                      <span className="text-lg font-bold text-rose-600">{message.scoreData.overall}%</span>
+                    </div>
+                    <Progress value={message.scoreData.overall} className="h-2" />
+                  </div>
+                )}
+
+                {message.component === "linkedin_input" && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex gap-2">
+                      <Input
+                        value={linkedinUrlInput}
+                        onChange={(e) => setLinkedinUrlInput(e.target.value)}
+                        placeholder="linkedin.com/in/username"
+                        className="flex-1 text-sm bg-white"
+                      />
+                      <Button
+                        size="sm"
+                        onClick={handleLinkedinSubmit}
+                        disabled={!linkedinUrlInput.trim()}
+                        className="bg-rose-500 hover:bg-rose-600"
+                      >
+                        <LinkedinLogo className="h-4 w-4" weight="fill" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                
                 {message.chips && message.chips.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-3">
+                  <div className="flex flex-wrap gap-2 mt-4">
                     {message.chips.map((chip, idx) => (
                       <button
                         key={idx}
                         onClick={() => handleChipClick(chip.action)}
-                        className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                        className={`px-3 py-2 text-xs rounded-full transition-all font-medium ${
                           chip.variant === "primary"
-                            ? "bg-rose-500 text-white hover:bg-rose-600"
-                            : "bg-white border border-slate-200 text-slate-700 hover:border-rose-300 hover:text-rose-600"
+                            ? "bg-rose-500 text-white hover:bg-rose-600 shadow-sm"
+                            : "bg-white border border-slate-200 text-slate-700 hover:border-rose-300 hover:text-rose-600 hover:bg-rose-50"
                         }`}
                         data-testid={`chip-${chip.action}`}
                       >
@@ -352,10 +657,10 @@ export function SidekickChatSidebar({
           
           {isThinking && (
             <div className="flex justify-start">
-              <div className="bg-slate-100 rounded-lg p-3">
+              <div className="bg-slate-100 rounded-2xl rounded-bl-md p-4">
                 <div className="flex items-center gap-2 text-slate-500">
                   <CircleNotch className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">Thinking...</span>
+                  <span className="text-sm">{thinkingText}</span>
                 </div>
               </div>
             </div>
@@ -363,14 +668,14 @@ export function SidekickChatSidebar({
         </div>
       </ScrollArea>
 
-      <div className="p-4 border-t border-slate-200">
+      <div className="p-4 border-t border-slate-200 bg-slate-50">
         <div className="flex gap-2">
           <Input
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Type to refine your DNA..."
-            className="flex-1"
+            placeholder="Type your message..."
+            className="flex-1 bg-white"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -387,6 +692,7 @@ export function SidekickChatSidebar({
             <PaperPlaneTilt className="h-4 w-4" weight="fill" />
           </Button>
         </div>
+        <p className="text-xs text-slate-400 text-center mt-2">Press Enter to send</p>
       </div>
     </div>
   );
