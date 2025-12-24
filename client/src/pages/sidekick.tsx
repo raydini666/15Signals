@@ -50,6 +50,14 @@ const ONBOARDING_QUESTIONS = [
     chips: ["SaaS Founders", "Sales Leaders", "Marketing Heads", "Agency Owners", "Startup CEOs", "Enterprise Execs"],
   },
   {
+    id: "website_url",
+    question: "Share your website URL and I'll learn about your business automatically. (Optional)",
+    placeholder: "e.g., https://yourcompany.com",
+    helperText: "I'll extract your services, positioning, and value proposition to speed things up",
+    chips: [],
+    isOptional: true,
+  },
+  {
     id: "problems_solved",
     question: "What's the #1 problem you solve? What pain point keeps your clients up at night?",
     placeholder: "e.g., They struggle to hire quality salespeople and build consistent sales processes...",
@@ -69,6 +77,20 @@ const ONBOARDING_QUESTIONS = [
     placeholder: "e.g., Sales hiring strategies, outbound playbooks, startup GTM, leadership...",
     helperText: "These become your authority pillars - topics you'll own on LinkedIn",
     chips: ["Sales strategy", "Leadership", "GTM playbooks", "Hiring & teams", "Growth tactics", "Industry insights"],
+  },
+  {
+    id: "goals",
+    question: "What are your main goals on LinkedIn? Select one or more, or add your own.",
+    placeholder: "e.g., Get speaking opportunities, attract investors, build community...",
+    helperText: "Pick from suggestions or type your own custom goals",
+    chips: ["Build Authority", "Generate Leads", "Grow Network", "Thought Leadership"],
+  },
+  {
+    id: "success_story",
+    question: "Share a quick win - how did you help a client achieve real results?",
+    placeholder: "e.g., Helped a Series A startup go from 2 to 15 SDRs in 6 months, tripling pipeline...",
+    helperText: "Specific numbers and outcomes make your expertise tangible",
+    chips: [],
   },
   {
     id: "content_style",
