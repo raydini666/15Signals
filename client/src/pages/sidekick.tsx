@@ -58,7 +58,7 @@ import {
 } from "@phosphor-icons/react";
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const ONBOARDING_QUESTIONS = [
   {
@@ -293,6 +293,7 @@ const DEMO_USER_ID = 1;
 
 export default function SidekickPage() {
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   const [topics, setTopics] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [activeTab, setActiveTab] = useState("research");
@@ -475,7 +476,7 @@ export default function SidekickPage() {
       setIsCompleting(false);
       queryClient.invalidateQueries({ queryKey: ['business-profile', DEMO_USER_ID] });
       queryClient.invalidateQueries({ queryKey: ['onboarding-session', DEMO_USER_ID] });
-      toast.success("Your profile is ready! The Sidekick now knows your ICP.");
+      setLocation("/knowledge-briefing");
     },
     onError: (error) => {
       setIsCompleting(false);
