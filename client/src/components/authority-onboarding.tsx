@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 import {
   Robot,
   ArrowRight,
@@ -18,8 +19,119 @@ import {
   Crown,
   Brain,
   Globe,
+  Star,
+  Trophy,
+  TrendUp,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
+
+interface APISuggestion {
+  field: string;
+  value: string;
+  source: string;
+  confidence: number;
+}
+
+interface APIResponse {
+  success: boolean;
+  profileScore?: number;
+  suggestions: APISuggestion[];
+  message?: string;
+  error?: string;
+}
+
+interface ProfileData {
+  personaTitle?: string;
+  targetAudience?: string;
+  valueProposition?: string;
+  authorityPillars?: string[];
+  signatureTopics?: string[];
+  voiceSignature?: string[];
+  antiPersona?: string;
+  profileScore?: number;
+}
+
+function transformAPIResponse(response: APIResponse): ProfileData {
+  const profile: ProfileData = {
+    profileScore: response.profileScore,
+  };
+  
+  for (const suggestion of response.suggestions) {
+    switch (suggestion.field) {
+      case "personaTitle":
+        profile.personaTitle = suggestion.value;
+        break;
+      case "targetAudience":
+        profile.targetAudience = suggestion.value;
+        break;
+      case "valueProposition":
+        profile.valueProposition = suggestion.value;
+        break;
+      case "antiPersona":
+        profile.antiPersona = suggestion.value;
+        break;
+      case "authorityPillars":
+        if (!profile.authorityPillars) profile.authorityPillars = [];
+        profile.authorityPillars.push(suggestion.value);
+        break;
+      case "signatureTopics":
+        if (!profile.signatureTopics) profile.signatureTopics = [];
+        profile.signatureTopics.push(suggestion.value);
+        break;
+      case "voiceSignature":
+        if (!profile.voiceSignature) profile.voiceSignature = [];
+        profile.voiceSignature.push(suggestion.value);
+        break;
+    }
+  }
+  
+  return profile;
+}
+
+function calculateAuthorityScore(result: ProfileData): { score: number; tier: string; tierColor: string } {
+  if (result.profileScore !== undefined) {
+    const score = Math.min(100, Math.max(0, result.profileScore));
+    let tier = "Nascent";
+    let tierColor = "text-slate-400";
+    if (score >= 80) {
+      tier = "Established";
+      tierColor = "text-emerald-400";
+    } else if (score >= 50) {
+      tier = "Emerging";
+      tierColor = "text-amber-400";
+    }
+    return { score, tier, tierColor };
+  }
+  
+  let score = 0;
+  if (result.personaTitle) score += 20;
+  if (result.targetAudience) score += 15;
+  if (result.valueProposition) score += 15;
+  if (result.authorityPillars && result.authorityPillars.length > 0) {
+    score += Math.min(20, result.authorityPillars.length * 5);
+  }
+  if (result.signatureTopics && result.signatureTopics.length > 0) {
+    score += Math.min(15, result.signatureTopics.length * 3);
+  }
+  if (result.voiceSignature && result.voiceSignature.length > 0) {
+    score += Math.min(10, result.voiceSignature.length * 3);
+  }
+  if (result.antiPersona) score += 5;
+  
+  const normalized = Math.min(100, score);
+  
+  let tier = "Nascent";
+  let tierColor = "text-slate-400";
+  if (normalized >= 80) {
+    tier = "Established";
+    tierColor = "text-emerald-400";
+  } else if (normalized >= 50) {
+    tier = "Emerging";
+    tierColor = "text-amber-400";
+  }
+  
+  return { score: normalized, tier, tierColor };
+}
 
 interface AuthorityOnboardingProps {
   isOpen: boolean;
@@ -87,6 +199,7 @@ export function AuthorityOnboarding({
   const [currentInput, setCurrentInput] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisComplete, setAnalysisComplete] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<ProfileData | null>(null);
 
   const currentQuestion = QUESTIONS[currentStep];
   const isLastQuestion = currentStep === QUESTIONS.length - 1;
@@ -99,6 +212,7 @@ export function AuthorityOnboarding({
       setCurrentInput("");
       setIsAnalyzing(false);
       setAnalysisComplete(false);
+      setAnalysisResult(null);
     }
   }, [isOpen]);
 
@@ -154,9 +268,11 @@ export function AuthorityOnboarding({
       if (!res.ok) throw new Error("Analysis failed");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data: APIResponse) => {
       setIsAnalyzing(false);
       setAnalysisComplete(true);
+      const profileData = transformAPIResponse(data);
+      setAnalysisResult(profileData);
       queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
       queryClient.invalidateQueries({ queryKey: ["/api/sidekick/dna-suggestions"] });
     },
@@ -411,35 +527,169 @@ export function AuthorityOnboarding({
           </motion.div>
         )}
 
-        {analysisComplete && (
+        {analysisComplete && analysisResult && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center space-y-8"
+            className="space-y-6"
           >
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", bounce: 0.5 }}
-              className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/30"
-            >
-              <CheckCircle className="h-10 w-10 text-white" weight="fill" />
-            </motion.div>
-            <div className="space-y-3">
-              <h2 className="text-2xl font-bold text-white">Your Authority DNA is Ready!</h2>
-              <p className="text-white/60">
-                We've analyzed your profile and generated suggestions for your positioning.
-              </p>
-            </div>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleComplete}
-              className="px-8 py-3 rounded-xl font-medium bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 transition-all"
-              data-testid="button-view-dna"
-            >
-              View My Authority DNA
-            </motion.button>
+            {(() => {
+              const { score, tier, tierColor } = calculateAuthorityScore(analysisResult);
+              return (
+                <>
+                  <div className="text-center space-y-4">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: "spring", bounce: 0.5, delay: 0.1 }}
+                      className="relative w-32 h-32 mx-auto"
+                    >
+                      <svg className="w-full h-full transform -rotate-90">
+                        <circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="rgba(255,255,255,0.1)"
+                          strokeWidth="8"
+                          fill="none"
+                        />
+                        <motion.circle
+                          cx="64"
+                          cy="64"
+                          r="56"
+                          stroke="url(#scoreGradient)"
+                          strokeWidth="8"
+                          fill="none"
+                          strokeLinecap="round"
+                          initial={{ strokeDasharray: "0 352" }}
+                          animate={{ strokeDasharray: `${(score / 100) * 352} 352` }}
+                          transition={{ duration: 1.5, delay: 0.3, ease: "easeOut" }}
+                        />
+                        <defs>
+                          <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="#f43f5e" />
+                            <stop offset="100%" stopColor="#ec4899" />
+                          </linearGradient>
+                        </defs>
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <motion.span
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ delay: 0.5 }}
+                          className="text-4xl font-bold text-white"
+                        >
+                          {score}
+                        </motion.span>
+                        <span className="text-white/60 text-sm">Authority Score</span>
+                      </div>
+                    </motion.div>
+
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.6 }}
+                      className="flex items-center justify-center gap-2"
+                    >
+                      <Trophy className={`h-5 w-5 ${tierColor}`} weight="fill" />
+                      <span className={`font-semibold ${tierColor}`}>{tier} Authority</span>
+                    </motion.div>
+                  </div>
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.7 }}
+                    className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 space-y-4 border border-white/10"
+                  >
+                    {analysisResult.personaTitle && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0">
+                          <Crown className="h-4 w-4 text-rose-400" weight="fill" />
+                        </div>
+                        <div>
+                          <p className="text-white/50 text-xs uppercase tracking-wide">Persona</p>
+                          <p className="text-white font-medium">{analysisResult.personaTitle}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysisResult.authorityPillars && analysisResult.authorityPillars.length > 0 && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center shrink-0">
+                          <Target className="h-4 w-4 text-blue-400" weight="fill" />
+                        </div>
+                        <div>
+                          <p className="text-white/50 text-xs uppercase tracking-wide mb-1.5">Authority Pillars</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {analysisResult.authorityPillars.slice(0, 4).map((pillar, i) => (
+                              <Badge key={i} className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs">
+                                {pillar}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysisResult.signatureTopics && analysisResult.signatureTopics.length > 0 && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center shrink-0">
+                          <Star className="h-4 w-4 text-emerald-400" weight="fill" />
+                        </div>
+                        <div>
+                          <p className="text-white/50 text-xs uppercase tracking-wide mb-1.5">Key Topics</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {analysisResult.signatureTopics.slice(0, 4).map((topic, i) => (
+                              <Badge key={i} className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs">
+                                {topic}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysisResult.targetAudience && (
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center shrink-0">
+                          <UsersThree className="h-4 w-4 text-purple-400" weight="fill" />
+                        </div>
+                        <div>
+                          <p className="text-white/50 text-xs uppercase tracking-wide">Target Audience</p>
+                          <p className="text-white/80 text-sm line-clamp-2">{analysisResult.targetAudience}</p>
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+
+                  {score < 80 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.9 }}
+                      className="flex items-center gap-2 justify-center text-white/50 text-sm"
+                    >
+                      <TrendUp className="h-4 w-4" />
+                      <span>Refine your DNA to reach {tier === "Nascent" ? "Emerging" : "Established"} status</span>
+                    </motion.div>
+                  )}
+
+                  <motion.button
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 1 }}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleComplete}
+                    className="w-full px-8 py-3 rounded-xl font-medium bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 transition-all"
+                    data-testid="button-view-dna"
+                  >
+                    View Full Authority DNA
+                  </motion.button>
+                </>
+              );
+            })()}
           </motion.div>
         )}
       </div>
