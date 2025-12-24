@@ -722,6 +722,21 @@ export default function SidekickPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Floating Action Button to open Sidekick Chat */}
+      {!showChatSidebar && hasProfile && (
+        <button
+          onClick={() => setShowChatSidebar(true)}
+          className="fixed bottom-6 right-6 w-14 h-14 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-40 group"
+          data-testid="fab-open-sidekick"
+          title="Open Sidekick"
+        >
+          <Robot className="h-6 w-6" weight="fill" />
+          <span className="absolute -top-2 -right-2 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-[10px] font-bold animate-pulse">
+            <Sparkle className="h-3 w-3" weight="fill" />
+          </span>
+        </button>
+      )}
     </Layout>
   );
 }

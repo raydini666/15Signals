@@ -5,6 +5,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
+  Sheet,
+  SheetContent,
+} from "@/components/ui/sheet";
+import {
   Robot,
   PaperPlaneTilt,
   CircleNotch,
@@ -23,6 +27,8 @@ import {
   ChartLineUp,
   Fire,
   Confetti,
+  ArrowsOutSimple,
+  ArrowsInSimple,
 } from "@phosphor-icons/react";
 
 interface ChatMessage {
@@ -100,6 +106,66 @@ const PERSONALITY = {
 
 const randomPick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
+function TypingText({ text, onComplete }: { text: string; onComplete?: () => void }) {
+  const [displayedText, setDisplayedText] = useState("");
+  const [isComplete, setIsComplete] = useState(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isMountedRef = useRef(true);
+  
+  useEffect(() => {
+    isMountedRef.current = true;
+    if (isComplete) return;
+    
+    let index = 0;
+    const chars = text.split("");
+    
+    const typeNextChar = () => {
+      if (!isMountedRef.current) return;
+      
+      if (index < chars.length) {
+        setDisplayedText(text.slice(0, index + 1));
+        index++;
+        
+        const char = chars[index - 1];
+        let delay = 15 + Math.random() * 25;
+        
+        if (char === "." || char === "!" || char === "?") {
+          delay = 200 + Math.random() * 150;
+        } else if (char === "," || char === ";") {
+          delay = 80 + Math.random() * 60;
+        } else if (char === "\n") {
+          delay = 100 + Math.random() * 100;
+        } else if (char === " " && Math.random() > 0.85) {
+          delay = 50 + Math.random() * 100;
+        }
+        
+        timeoutRef.current = setTimeout(typeNextChar, delay);
+      } else {
+        if (isMountedRef.current) {
+          setIsComplete(true);
+          onComplete?.();
+        }
+      }
+    };
+    
+    timeoutRef.current = setTimeout(typeNextChar, 300);
+    
+    return () => {
+      isMountedRef.current = false;
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [text]);
+  
+  return (
+    <span>
+      {displayedText}
+      {!isComplete && <span className="inline-block w-0.5 h-4 bg-slate-400 ml-0.5 animate-pulse" />}
+    </span>
+  );
+}
+
 export function SidekickChatSidebar({
   isOpen,
   onClose,
@@ -117,8 +183,14 @@ export function SidekickChatSidebar({
   const [lastSection, setLastSection] = useState<string | null>(null);
   const [linkedinUrlInput, setLinkedinUrlInput] = useState("");
   const [pendingUpdate, setPendingUpdate] = useState<{ field: string; value: string } | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [typedMessages, setTypedMessages] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const markMessageTyped = (messageId: string) => {
+    setTypedMessages(prev => new Set(prev).add(messageId));
+  };
 
   const calculateProfileScore = (): ProfileScoreData => {
     const linkedin = linkedinConnected 
@@ -170,6 +242,7 @@ export function SidekickChatSidebar({
       setLastSection(null);
       setInput("");
       setPendingUpdate(null);
+      setTypedMessages(new Set());
     }
   }, [isOpen, editingSection]);
 
@@ -543,48 +616,92 @@ export function SidekickChatSidebar({
     
     setLinkedinUrlInput("");
     setIsThinking(true);
-    setThinkingText("Analyzing profile...");
+    
+    const thinkingSteps = [
+      "Hold on, checking that profile...",
+      "Fetching their recent activity...",
+      "Analyzing engagement patterns...",
+      "Extracting key insights...",
+    ];
+    
+    let stepIndex = 0;
+    setThinkingText(thinkingSteps[0]);
+    
+    const stepInterval = setInterval(() => {
+      stepIndex++;
+      if (stepIndex < thinkingSteps.length) {
+        setThinkingText(thinkingSteps[stepIndex]);
+      }
+    }, 800);
     
     setTimeout(() => {
+      clearInterval(stepInterval);
       setMessages(prev => [...prev, {
         id: `assistant_${Date.now()}`,
         role: "assistant",
-        content: `🔍 Analyzing that profile now!\n\nI'll extract:\n• Job title & seniority\n• Company & industry\n• Topics they engage with\n• Who they interact with\n\nThis enriches your target segment data.`,
+        content: `Done! Here's what I found:\n\n📊 Extracted their profile data\n📝 Analyzed recent posts & topics\n🎯 Identified engagement patterns\n👥 Found who they interact with\n\nThis enriches your target segment. The more examples you add, the better I understand your ideal audience.`,
         chips: [
           { label: "🔗 Add Another Profile", action: "add_segment_examples" },
           { label: "📊 Check My Score", action: "show_score" },
         ],
       }]);
       setIsThinking(false);
-    }, 1200);
+    }, 3500);
   };
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    setIsExpanded(false);
+    onClose();
+  };
 
   return (
-    <div className="fixed right-0 top-0 h-full w-[420px] bg-white border-l border-slate-200 shadow-xl z-50 flex flex-col" data-testid="sidekick-chat-sidebar">
-      <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-gradient-to-r from-rose-500 to-rose-600">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-            <Robot className="h-5 w-5 text-white" weight="fill" />
+    <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <SheetContent 
+        side="right" 
+        className={`p-0 flex flex-col transition-all duration-300 ${
+          isExpanded ? 'w-full sm:max-w-full' : 'w-[420px] sm:max-w-[420px]'
+        }`}
+        data-testid="sidekick-chat-sidebar"
+      >
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-gradient-to-r from-rose-500 to-rose-600">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+              <Robot className="h-5 w-5 text-white" weight="fill" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-white flex items-center gap-2">
+                {isExpanded ? "Strategy Lab" : "The Sidekick"}
+                <Sparkle className="h-4 w-4" weight="fill" />
+              </h3>
+              <p className="text-xs text-rose-100">
+                {isExpanded ? "Deep-dive mode for focused work" : "Your authority-building partner"}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-white flex items-center gap-2">
-              The Sidekick
-              <Sparkle className="h-4 w-4" weight="fill" />
-            </h3>
-            <p className="text-xs text-rose-100">Your authority-building partner</p>
+          <div className="flex items-center gap-1">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="text-white hover:bg-white/20"
+              title={isExpanded ? "Minimize" : "Expand to Strategy Lab"}
+            >
+              {isExpanded ? (
+                <ArrowsInSimple className="h-4 w-4" />
+              ) : (
+                <ArrowsOutSimple className="h-4 w-4" />
+              )}
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={handleClose}
+              className="text-white hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </Button>
           </div>
         </div>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={onClose}
-          className="text-white hover:bg-white/20"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
 
       <ScrollArea className="flex-1 p-4" ref={scrollRef}>
         <div className="space-y-4">
@@ -600,7 +717,16 @@ export function SidekickChatSidebar({
                     : "bg-slate-100 text-slate-800 rounded-bl-md"
                 }`}
               >
-                <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                <p className="text-sm whitespace-pre-wrap leading-relaxed">
+                  {message.role === "assistant" && !typedMessages.has(message.id) ? (
+                    <TypingText 
+                      text={message.content} 
+                      onComplete={() => markMessageTyped(message.id)} 
+                    />
+                  ) : (
+                    message.content
+                  )}
+                </p>
                 
                 {message.component === "profile_score" && message.scoreData && (
                   <div className="mt-4 p-3 bg-white rounded-lg border border-slate-200">
@@ -657,10 +783,17 @@ export function SidekickChatSidebar({
           
           {isThinking && (
             <div className="flex justify-start">
-              <div className="bg-slate-100 rounded-2xl rounded-bl-md p-4">
-                <div className="flex items-center gap-2 text-slate-500">
-                  <CircleNotch className="h-4 w-4 animate-spin" />
-                  <span className="text-sm">{thinkingText}</span>
+              <div className="bg-slate-100 rounded-2xl rounded-bl-md p-4 min-w-[200px]">
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2 text-slate-600">
+                    <CircleNotch className="h-4 w-4 animate-spin text-rose-500" />
+                    <span className="text-sm font-medium">{thinkingText}</span>
+                  </div>
+                  <div className="flex gap-1">
+                    <span className="w-2 h-2 bg-rose-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-2 h-2 bg-rose-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-2 h-2 bg-rose-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </div>
                 </div>
               </div>
             </div>
@@ -668,32 +801,33 @@ export function SidekickChatSidebar({
         </div>
       </ScrollArea>
 
-      <div className="p-4 border-t border-slate-200 bg-slate-50">
-        <div className="flex gap-2">
-          <Input
-            ref={inputRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Type your message..."
-            className="flex-1 bg-white"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            disabled={isThinking}
-          />
-          <Button
-            onClick={handleSend}
-            disabled={!input.trim() || isThinking}
-            className="bg-rose-500 hover:bg-rose-600"
-          >
-            <PaperPlaneTilt className="h-4 w-4" weight="fill" />
-          </Button>
+        <div className="p-4 border-t border-slate-200 bg-slate-50">
+          <div className="flex gap-2">
+            <Input
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Type your message..."
+              className="flex-1 bg-white"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              disabled={isThinking}
+            />
+            <Button
+              onClick={handleSend}
+              disabled={!input.trim() || isThinking}
+              className="bg-rose-500 hover:bg-rose-600"
+            >
+              <PaperPlaneTilt className="h-4 w-4" weight="fill" />
+            </Button>
+          </div>
+          <p className="text-xs text-slate-400 text-center mt-2">Press Enter to send</p>
         </div>
-        <p className="text-xs text-slate-400 text-center mt-2">Press Enter to send</p>
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
