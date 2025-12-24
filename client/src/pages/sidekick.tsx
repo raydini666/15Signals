@@ -1546,12 +1546,15 @@ export default function SidekickPage() {
                                               
                                               if (extractedTopics.length > 0) {
                                                 setTopics(extractedTopics);
-                                                // Auto-expand discover content and start research
+                                                // Collapse getting started and start research
                                                 setTimeout(() => {
-                                                  setExpandedStep("discover_content");
+                                                  setExpandedStep(null);
                                                   runResearchMutation.mutate(extractedTopics);
                                                   setActiveTab("briefings");
-                                                }, 500);
+                                                }, 1000);
+                                              } else {
+                                                // Just collapse the section
+                                                setTimeout(() => setExpandedStep(null), 1000);
                                               }
                                             }
                                             setInlineOnboardingStep(inlineOnboardingStep + 1);
@@ -1568,10 +1571,33 @@ export default function SidekickPage() {
                                 )}
                                 
                                 {inlineOnboardingStep >= ONBOARDING_QUESTIONS.length && (
-                                  <div className="text-center py-3">
-                                    <CheckCircle className="h-8 w-8 text-emerald-500 mx-auto mb-2" weight="fill" />
-                                    <p className="text-sm font-medium text-slate-700">All questions answered!</p>
-                                    <p className="text-xs text-slate-500">Continue to Discover Content, then complete your setup</p>
+                                  <div className="space-y-3 py-2">
+                                    <div className="flex items-center gap-2 p-3 bg-emerald-50 rounded-lg border border-emerald-200">
+                                      <CheckCircle className="h-5 w-5 text-emerald-600" weight="fill" />
+                                      <div>
+                                        <p className="text-sm font-medium text-emerald-700">Profile Setup Complete!</p>
+                                        <p className="text-xs text-emerald-600">{inlineAnswers.length} questions answered</p>
+                                      </div>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 gap-2 text-xs">
+                                      <div className="p-2 bg-slate-50 rounded-lg">
+                                        <p className="text-slate-500">Target Audience</p>
+                                        <p className="font-medium text-slate-700 truncate">
+                                          {inlineAnswers.find(a => a.questionId === "target_audience")?.answer?.split(",")[0] || "Defined"}
+                                        </p>
+                                      </div>
+                                      <div className="p-2 bg-slate-50 rounded-lg">
+                                        <p className="text-slate-500">Focus Areas</p>
+                                        <p className="font-medium text-slate-700 truncate">
+                                          {inlineAnswers.find(a => a.questionId === "content_direction")?.answer?.split(",")[0] || "Set"}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    
+                                    <p className="text-xs text-slate-500 text-center">
+                                      Researching content based on your profile...
+                                    </p>
                                   </div>
                                 )}
                               </div>
