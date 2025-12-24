@@ -1,0 +1,56 @@
+This evolution turns the Sidekick from a "setup wizard" into your "Professional Source of Truth." The main page becomes a living document—your Authority DNA—that you can pivot, refine, and command in real-time.
+
+1. The "Authority DNA" Dashboard
+The main page is no longer a dashboard of charts; it’s a dynamic brief that acts as the "Brain" for your personal brand. It synthesizes everything the Sidekick knows into a single, editable page.
+
+Key DNA Sections:
+
+The Persona Card: Your "Professional Title" (e.g., The Strategic Architect of B2B SaaS Growth).
+
+Voice Signature: The rules of how you write (e.g., "Direct, no jargon, uses rhetorical questions").
+
+Authority Pillars: The 3-5 topics you own.
+
+The Anti-Persona: Who you are not for (e.g., "Not for low-budget freelancers").
+
+Target Segments: A list of the specific roles and industries you are currently hunting.
+
+2. Live DNA Synchronization
+The "Brief" is never static. It uses Contextual Syncing to stay current with your real-world activity.
+
+Real-Time Extraction: Every time you post on LinkedIn or add a competitor, a small toast notification appears: "I've noticed a shift toward [Topic X]. Should I add this to your Authority Pillars?"
+
+Inline Editing: You don't go to "Settings" to change your tone. You click the "Voice Signature" text directly on the main page, type your change, and the AI says: "Got it. I'll adjust the next comment draft to be more aggressive/empathetic."
+
+"Check the Lab": If you define a new audience in the sidebar chat, it instantly "flows" onto the main page with a subtle highlight, showing it's a new addition.
+
+3. Feature Breakdown: The "DNA Lab"
+Feature	Function	User Control
+Tonality Slider	A visual slider ranging from "Academic" to "Punchy/Viral."	Instantly shifts all AI-generated drafts.
+Competitor Mirror	Displays how your DNA overlaps with the competitors you've scraped.	Helps you find "The Gap" where you can be unique.
+Topic Confidence	A percentage bar showing how much data the Sidekick has on each pillar.	Tells you if you need to feed the AI more URLs/links.
+History Snapshot	A "Version History" for your brand.	Let's you revert to a previous "Voice" if a pivot didn't work.
+
+Export to Sheets
+
+4. Interactive "Agentic" Onboarding
+To make the chat non-repetitive, use Conditional Chip Buttons.
+
+Instead of asking: "Do you have a website?", the Sidekick checks your profiles table:
+
+"I see we already have yourcompany.com in our records. I've extracted your core mission from there. Want to review the DNA summary, or skip to analyzing your LinkedIn competitors?"
+
+[Button: Review DNA] [Button: Analyze Competitors] [Button: Skip to Engagement]
+
+5. Benchmark: Who does "Authentic DNA" well?
+To see how a consistent "DNA" translates to LinkedIn success, study these creators. They never "break character" and their tone is their competitive advantage:
+
+Chris Walker: The master of Challenger DNA. His brand is built on telling the industry that their current "Best Practices" are wrong.
+
+Amanda Natividad: The blueprint for Educational DNA. Her voice is always helpful, structured, and "show-your-work" transparent.
+
+Dave Gerhardt: Built a Community DNA. His authority comes from being the "curator" of the best marketing minds.
+
+Would you like me to generate the Supabase SQL logic that enables the "Hold on, checking..." feature so your Sidekick always knows what data is already in your "DNA Lab"?
+
+Creating a professional dashboard with AI can give you visual inspiration on how to build a real-time updating brief that looks premium.
