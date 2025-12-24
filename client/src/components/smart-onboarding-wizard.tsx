@@ -107,12 +107,10 @@ export function SmartOnboardingWizard({
   const startAnalysisMutation = useMutation({
     mutationFn: async () => {
       setIsAnalyzing(true);
-      const res = await fetch("/api/sidekick/smart-onboarding", {
+      const res = await fetch(`/api/sidekick/smart-onboarding/${userId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
-          linkedinAccountId,
           websiteUrl: websiteUrl || undefined,
         }),
       });
