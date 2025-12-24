@@ -338,6 +338,15 @@ export function SidekickChatSidebar({
           { label: "🎯 Target Segments", action: "edit_segments" },
         ],
       },
+      onboarding: {
+        content: `Hey there! I'm your Sidekick — here to help you build an authority brand that attracts the right clients.\n\nLet's create your Authority DNA together. First question:\n\n**Who do you help?** Describe your ideal client — their role, company type, and industry.`,
+        chips: [
+          { label: "SaaS Founders", action: "onboarding_chip_saas_founders" },
+          { label: "Sales Leaders", action: "onboarding_chip_sales_leaders" },
+          { label: "Marketing Heads", action: "onboarding_chip_marketing_heads" },
+          { label: "Agency Owners", action: "onboarding_chip_agency_owners" },
+        ],
+      },
     };
 
     const sectionData = sectionMessages[section];
@@ -456,19 +465,59 @@ export function SidekickChatSidebar({
         chips = [
           { label: "📊 Check My Score", action: "show_score", variant: "primary" },
         ];
-      } else if (action.startsWith("icp_")) {
+      } else if (action.startsWith("icp_") || action.startsWith("onboarding_chip_")) {
         const icpMap: Record<string, string> = {
           icp_saas: "B2B SaaS founders at Series A-B looking to scale revenue",
           icp_sales: "VP/Director of Sales at growth-stage tech companies",
           icp_agency: "Digital agency owners doing $1-10M ARR seeking operational excellence",
+          onboarding_chip_saas_founders: "B2B SaaS founders at Series A-B looking to scale revenue",
+          onboarding_chip_sales_leaders: "VP/Director of Sales at growth-stage tech companies",
+          onboarding_chip_marketing_heads: "CMO/VP Marketing at tech companies seeking growth",
+          onboarding_chip_agency_owners: "Digital agency owners doing $1-10M ARR seeking operational excellence",
         };
         const audience = icpMap[action];
         if (audience) {
           onUpdateDNA("targetAudience", audience);
-          response = `${randomPick(PERSONALITY.celebrations)}\n\nTarget audience set: "${audience}"\n\nNow I know exactly who we're trying to reach. Want to add some real examples?`;
+          response = `Great choice! 🎯 I've set your target audience to:\n\n"${audience}"\n\nNow, **what's the #1 problem you solve for them?** What pain point keeps them up at night?`;
           chips = [
-            { label: "🔗 Add LinkedIn Examples", action: "add_segment_examples" },
-            { label: "✨ Build Persona Title", action: "edit_persona" },
+            { label: "Scaling challenges", action: "problem_scaling" },
+            { label: "Revenue growth", action: "problem_revenue" },
+            { label: "Hiring struggles", action: "problem_hiring" },
+            { label: "Type my own", action: "custom_problem" },
+          ];
+        }
+      } else if (action.startsWith("problem_")) {
+        const problemMap: Record<string, string> = {
+          problem_scaling: "Scaling operations and processes while maintaining quality",
+          problem_revenue: "Achieving predictable revenue growth and pipeline",
+          problem_hiring: "Building and retaining high-performing teams",
+        };
+        const problem = problemMap[action];
+        if (problem) {
+          onUpdateDNA("valueProposition", problem);
+          response = `Perfect! Now I understand the pain you solve. 💪\n\nNext: **What makes your approach different?** Why do clients choose you over alternatives?`;
+          chips = [
+            { label: "Data-driven", action: "approach_data" },
+            { label: "Hands-on coaching", action: "approach_coaching" },
+            { label: "Proven frameworks", action: "approach_frameworks" },
+            { label: "Type my own", action: "custom_approach" },
+          ];
+        }
+      } else if (action.startsWith("approach_")) {
+        const approachMap: Record<string, string[]> = {
+          approach_data: ["Data-driven methodology", "Uses metrics and analytics", "Evidence-based decisions"],
+          approach_coaching: ["Hands-on coaching", "Works alongside clients", "Personalized guidance"],
+          approach_frameworks: ["Proven frameworks", "Repeatable systems", "Step-by-step processes"],
+        };
+        const approach = approachMap[action];
+        if (approach) {
+          onUpdateDNA("voiceSignature", approach);
+          response = `Love it! Your unique angle is set. ✨\n\nNow let's define your **Authority Pillars** — the 3-5 topics you want to OWN. What do you want to be known for?`;
+          chips = [
+            { label: "Sales strategy", action: "add_pillar_Sales strategy" },
+            { label: "Leadership", action: "add_pillar_Leadership" },
+            { label: "GTM playbooks", action: "add_pillar_GTM playbooks" },
+            { label: "Growth tactics", action: "add_pillar_Growth tactics" },
           ];
         }
       } else if (action === "keep_current") {

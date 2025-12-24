@@ -485,19 +485,15 @@ export default function SidekickPage() {
                 I'll create your personalized thought leadership profile.
               </p>
               <Button 
-                onClick={() => startOnboardingMutation.mutate()}
+                onClick={() => {
+                  setEditingSection("onboarding");
+                  setShowChatSidebar(true);
+                }}
                 className="bg-rose-500 hover:bg-rose-600 gap-2"
-                disabled={startOnboardingMutation.isPending}
                 data-testid="button-start-onboarding"
               >
-                {startOnboardingMutation.isPending ? (
-                  <CircleNotch className="h-5 w-5 animate-spin" />
-                ) : (
-                  <>
-                    <Sparkle className="h-5 w-5" weight="fill" />
-                    Start Building My DNA
-                  </>
-                )}
+                <Sparkle className="h-5 w-5" weight="fill" />
+                Start Building My DNA
               </Button>
             </CardContent>
           </Card>
