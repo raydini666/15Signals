@@ -391,6 +391,7 @@ export default function SidekickPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const [expandedStep, setExpandedStep] = useState<string | null>(null);
   const [inlineOnboardingStep, setInlineOnboardingStep] = useState(0);
+  const [hideGettingStarted, setHideGettingStarted] = useState(false);
   const [inlineAnswers, setInlineAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
   const [inlineCurrentAnswer, setInlineCurrentAnswer] = useState("");
   const [prefillSuggestions, setPrefillSuggestions] = useState<Record<string, string>>({});
@@ -1193,8 +1194,8 @@ export default function SidekickPage() {
           </Card>
         )}
 
-        {/* Sidekick Launchpad - shows until all steps are complete */}
-        {!allStepsComplete && !loadingProfile && (
+        {/* Sidekick Launchpad - shows until all steps are complete or dismissed */}
+        {!allStepsComplete && !loadingProfile && !hideGettingStarted && (
           <Card className="border-rose-100 bg-gradient-to-br from-rose-50/30 to-white shadow-sm" data-testid="sidekick-launchpad">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -1546,15 +1547,15 @@ export default function SidekickPage() {
                                               
                                               if (extractedTopics.length > 0) {
                                                 setTopics(extractedTopics);
-                                                // Collapse getting started and start research
+                                                // Hide getting started card and start research
                                                 setTimeout(() => {
-                                                  setExpandedStep(null);
+                                                  setHideGettingStarted(true);
                                                   runResearchMutation.mutate(extractedTopics);
                                                   setActiveTab("briefings");
                                                 }, 1000);
                                               } else {
-                                                // Just collapse the section
-                                                setTimeout(() => setExpandedStep(null), 1000);
+                                                // Just hide the section
+                                                setTimeout(() => setHideGettingStarted(true), 1000);
                                               }
                                             }
                                             setInlineOnboardingStep(inlineOnboardingStep + 1);
