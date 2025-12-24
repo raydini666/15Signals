@@ -3,7 +3,8 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { 
   connectLinkedinAccount, 
-  getLinkedinProfile, 
+  getLinkedinProfile,
+  getLinkedinPosts,
   listLinkedinAccounts, 
   disconnectLinkedinAccount,
   calculateStrategicFit,
@@ -3840,7 +3841,6 @@ Create a content kit that helps the user write their own post inspired by or res
           const profileId = targetProfile.provider_id || targetProfile.id;
           if (profileId) {
             try {
-              const { getLinkedinPosts } = await import("./unipile");
               const postsResponse = await getLinkedinPosts(accountId, profileId, 30);
               const posts = postsResponse?.items || postsResponse || [];
               
