@@ -17,10 +17,17 @@ interface OnboardingAnswer {
   answer: string;
 }
 
+interface ContentSuggestion {
+  pillar: string;
+  headline: string;
+  angle: string;
+}
+
 interface BakedIdentity {
   personaTitle: string;
   authorityPillars: string[];
   voiceSignature: string[];
+  suggestedContentTopics: ContentSuggestion[];
 }
 
 interface BakingStatus {
@@ -53,6 +60,7 @@ export async function getBakingStatus(userId: number): Promise<BakingStatus> {
           personaTitle: p.personaTitle || "",
           authorityPillars: (p.authorityPillars as string[]) || [],
           voiceSignature: (p.voiceSignature as string[]) || [],
+          suggestedContentTopics: (p.suggestedContentTopics as ContentSuggestion[]) || [],
         },
       };
     case "baking":
@@ -104,6 +112,7 @@ export async function startIdentityBaking(userId: number): Promise<{ success: bo
         personaTitle: identity.personaTitle,
         authorityPillars: identity.authorityPillars,
         voiceSignature: identity.voiceSignature,
+        suggestedContentTopics: identity.suggestedContentTopics,
         bakingStatus: "completed",
         bakedAt: new Date(),
         updatedAt: new Date(),
@@ -205,13 +214,22 @@ Your task is to analyze a professional's background and create:
    - "Direct and no-nonsense, avoids corporate jargon"
    - "Balances data with storytelling"
 
+4. SUGGESTED CONTENT TOPICS (5-8) - Specific post ideas the user should create. For each, provide:
+   - pillar: Which authority pillar this topic falls under
+   - headline: A compelling headline for a LinkedIn post
+   - angle: Brief description of the unique angle or hook
+
 The user's current goal is: ${goalDescriptions[currentGoal] || "building authority"}
 
 Return a JSON object:
 {
   "personaTitle": "The [Title]",
   "authorityPillars": ["pillar1", "pillar2", "pillar3", "pillar4", "pillar5"],
-  "voiceSignature": ["rule1", "rule2", "rule3", "rule4", "rule5", "rule6"]
+  "voiceSignature": ["rule1", "rule2", "rule3", "rule4", "rule5", "rule6"],
+  "suggestedContentTopics": [
+    {"pillar": "pillar1", "headline": "The one thing most founders get wrong about X", "angle": "Contrarian take based on experience"},
+    {"pillar": "pillar2", "headline": "How I helped [client type] achieve [result]", "angle": "Case study with specific numbers"}
+  ]
 }
 
 Be creative and specific. The persona should feel unique and memorable, not generic.`,
@@ -238,6 +256,9 @@ Be creative and specific. The persona should feel unique and memorable, not gene
         : [],
       voiceSignature: Array.isArray(parsed.voiceSignature)
         ? parsed.voiceSignature.slice(0, 6)
+        : [],
+      suggestedContentTopics: Array.isArray(parsed.suggestedContentTopics)
+        ? parsed.suggestedContentTopics.slice(0, 8)
         : [],
     };
   } catch (error) {

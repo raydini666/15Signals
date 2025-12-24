@@ -21,15 +21,24 @@ import {
   Waveform,
   MagicWand,
   ArrowCounterClockwise,
+  Lightbulb,
+  Article,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 const DEMO_USER_ID = 1;
 
+interface ContentSuggestion {
+  pillar: string;
+  headline: string;
+  angle: string;
+}
+
 interface BakedIdentity {
   personaTitle: string;
   authorityPillars: string[];
   voiceSignature: string[];
+  suggestedContentTopics: ContentSuggestion[];
 }
 
 interface BakingStatus {
@@ -350,6 +359,40 @@ export default function KnowledgeBriefingPage() {
             </div>
           </CardContent>
         </Card>
+
+        {identity?.suggestedContentTopics && identity.suggestedContentTopics.length > 0 && (
+          <Card className="border-emerald-100 shadow-lg" data-testid="content-suggestions-card">
+            <CardContent className="pt-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <Lightbulb className="h-5 w-5 text-emerald-500" weight="fill" />
+                <h3 className="font-semibold text-slate-900">Your Content Roadmap</h3>
+              </div>
+              <p className="text-sm text-slate-500">
+                The Sidekick suggests these topics to establish your authority. Click through to Discovery to find relevant conversations.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {identity.suggestedContentTopics.map((topic, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-lg bg-emerald-50 border border-emerald-100 space-y-2"
+                    data-testid={`content-topic-${idx}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <Article className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" weight="fill" />
+                      <span className="text-sm font-medium text-emerald-900">{topic.headline}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <Badge variant="outline" className="bg-white text-emerald-700 border-emerald-200">
+                        {topic.pillar}
+                      </Badge>
+                      <span className="text-slate-500">{topic.angle}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="flex items-center justify-center gap-4 pt-4 pb-8">
           <Button
