@@ -909,11 +909,9 @@ export default function SidekickPage() {
           }}
           isUpdating={updateDNAMutation.isPending}
         />
+      </div>
 
-        {/* Sidekick Launchpad - shows only before onboarding is complete */}
-        {!hasProfile && !loadingProfile && !hideGettingStarted && (
-          <Card className="border-rose-100 bg-gradient-to-br from-rose-50/30 to-white shadow-sm" data-testid="sidekick-launchpad">
-            <CardHeader className="pb-2">
+      {/* Onboarding Chat Dialog */}
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-lg flex items-center gap-2">
