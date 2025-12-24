@@ -372,6 +372,7 @@ const LAUNCHPAD_STEPS = [
   { id: "analyze_profile", label: "Check Profile Strength", description: "See how your LinkedIn profile measures up", icon: UserCircle, href: "/profile-insights" },
   { id: "complete_icp", label: "Define Your Audience", description: "Tell The Sidekick about your ideal clients", icon: Robot, action: "onboarding" },
   { id: "discover_content", label: "Discover Content", description: "Find trending posts relevant to your expertise", icon: Compass, href: "/discovery" },
+  { id: "complete_setup", label: "Complete Setup", description: "Generate your personalized thought leadership profile", icon: CheckCircle, action: "complete" },
 ] as const;
 
 const DEMO_USER_ID = 1;
@@ -808,7 +809,7 @@ export default function SidekickPage() {
       case "analyze_profile": return !!onboardingProgress.profileAnalyzedAt;
       case "complete_icp": return !!onboardingProgress.icpCompletedAt;
       case "discover_content": return !!onboardingProgress.contentDiscoveredAt;
-      case "first_engagement": return !!onboardingProgress.firstEngagementAt;
+      case "complete_setup": return hasProfile;
       default: return false;
     }
   };
@@ -1226,7 +1227,7 @@ export default function SidekickPage() {
                   const isCurrentStep = !isComplete && isPreviousComplete;
                   const isLocked = !isPreviousComplete && !isComplete;
                   const isExpanded = expandedStep === step.id;
-                  const hasExpandableContent = ["analyze_profile", "complete_icp", "discover_content"].includes(step.id);
+                  const hasExpandableContent = ["analyze_profile", "complete_icp", "discover_content", "complete_setup"].includes(step.id);
                   
                   const toggleExpand = () => {
                     if (isLocked) return;
@@ -1548,26 +1549,10 @@ export default function SidekickPage() {
                                 )}
                                 
                                 {inlineOnboardingStep >= ONBOARDING_QUESTIONS.length && (
-                                  <div className="text-center py-2">
+                                  <div className="text-center py-3">
                                     <CheckCircle className="h-8 w-8 text-emerald-500 mx-auto mb-2" weight="fill" />
                                     <p className="text-sm font-medium text-slate-700">All questions answered!</p>
-                                    <p className="text-xs text-slate-500">Click "Complete" to generate your profile</p>
-                                    <Button
-                                      size="sm"
-                                      className="mt-2 bg-rose-500 hover:bg-rose-600"
-                                      onClick={() => {
-                                        inlineAnswers.forEach(a => {
-                                          submitAnswerMutation.mutate({ questionId: a.questionId, answer: a.answer });
-                                        });
-                                      }}
-                                      disabled={submitAnswerMutation.isPending}
-                                    >
-                                      {submitAnswerMutation.isPending ? (
-                                        <CircleNotch className="h-4 w-4 animate-spin" />
-                                      ) : (
-                                        'Complete Setup'
-                                      )}
-                                    </Button>
+                                    <p className="text-xs text-slate-500">Continue to Discover Content, then complete your setup</p>
                                   </div>
                                 )}
                               </div>
@@ -1659,6 +1644,44 @@ export default function SidekickPage() {
                                   )}
                                   Start Research
                                 </Button>
+                              </div>
+                            )}
+                            
+                            {step.id === "complete_setup" && (
+                              <div className="mt-2 p-4 bg-white rounded-lg border border-slate-200 space-y-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <CheckCircle className="h-5 w-5 text-rose-500" />
+                                  <span className="text-sm font-medium text-slate-700">Finalize Your Profile</span>
+                                </div>
+                                
+                                {inlineAnswers.length > 0 ? (
+                                  <div className="space-y-3">
+                                    <p className="text-xs text-slate-500">
+                                      You've answered {inlineAnswers.length} questions. Click below to generate your personalized thought leadership profile.
+                                    </p>
+                                    <Button
+                                      size="sm"
+                                      className="w-full bg-rose-500 hover:bg-rose-600"
+                                      onClick={() => {
+                                        inlineAnswers.forEach(a => {
+                                          submitAnswerMutation.mutate({ questionId: a.questionId, answer: a.answer });
+                                        });
+                                      }}
+                                      disabled={submitAnswerMutation.isPending}
+                                    >
+                                      {submitAnswerMutation.isPending ? (
+                                        <CircleNotch className="h-4 w-4 animate-spin mr-2" />
+                                      ) : (
+                                        <Sparkle className="h-4 w-4 mr-2" weight="fill" />
+                                      )}
+                                      Generate My Profile
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <p className="text-xs text-slate-500 text-center py-2">
+                                    Complete the previous steps first to generate your profile.
+                                  </p>
+                                )}
                               </div>
                             )}
                           </div>
