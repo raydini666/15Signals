@@ -3846,6 +3846,47 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Identity Baking - Get baking status
+  app.get("/api/sidekick/baking/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { getBakingStatus } = await import("./identity-baking");
+      const status = await getBakingStatus(userId);
+      res.json(status);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Identity Baking - Start baking process
+  app.post("/api/sidekick/baking/:userId/start", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { startIdentityBaking } = await import("./identity-baking");
+      const result = await startIdentityBaking(userId);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Identity Baking - Reset baking to start fresh
+  app.post("/api/sidekick/baking/:userId/reset", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { resetBaking } = await import("./identity-baking");
+      await resetBaking(userId);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Edit an answer (removes subsequent answers)
   app.patch("/api/sidekick/onboarding/:userId/answer", async (req, res) => {
     try {
