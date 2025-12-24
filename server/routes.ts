@@ -41,10 +41,12 @@ import {
   insertPodEngagementSchema,
   linkedinConnections,
   linkedinFollowers,
-  userBusinessProfiles
+  userBusinessProfiles,
+  authorityDnaSuggestions,
+  profileCompletenessScores
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, desc } from "drizzle-orm";
 import bcrypt from "bcrypt";
 
 export async function registerRoutes(
@@ -4170,6 +4172,92 @@ Create a content kit that helps the user write their own post inspired by or res
       const result = await editOnboardingAnswer(userId, questionId, answer);
       res.json(result);
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Smart Onboarding - Run AI-powered profile analysis with tool calling
+  app.post("/api/sidekick/smart-onboarding/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { websiteUrl } = req.body;
+      
+      const linkedinAccounts = await storage.getLinkedinAccountsByUserId(userId);
+      if (!linkedinAccounts.length) {
+        return res.status(400).json({ error: "Please connect your LinkedIn account first" });
+      }
+      
+      const { runSmartOnboarding } = await import("./sidekick-agent");
+      const result = await runSmartOnboarding(userId, linkedinAccounts[0].unipileAccountId, websiteUrl);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Smart onboarding error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get DNA suggestions for a user
+  app.get("/api/sidekick/dna-suggestions/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const suggestions = await db.select().from(authorityDnaSuggestions)
+        .where(eq(authorityDnaSuggestions.userId, userId))
+        .orderBy(desc(authorityDnaSuggestions.createdAt));
+      res.json(suggestions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update DNA suggestion status (accept/dismiss)
+  app.patch("/api/sidekick/dna-suggestions/:id", async (req, res) => {
+    try {
+      const suggestionId = Number(req.params.id);
+      const { status } = req.body;
+      
+      if (!["accepted", "dismissed", "proposed"].includes(status)) {
+        return res.status(400).json({ error: "Invalid status" });
+      }
+      
+      const [updated] = await db.update(authorityDnaSuggestions)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(authorityDnaSuggestions.id, suggestionId))
+        .returning();
+      
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get profile completeness score
+  app.get("/api/sidekick/profile-score/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const [score] = await db.select().from(profileCompletenessScores)
+        .where(eq(profileCompletenessScores.userId, userId))
+        .limit(1);
+      res.json(score || null);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Deep Research - Run AI-powered company/person research
+  app.post("/api/sidekick/deep-research/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { query } = req.body;
+      
+      if (!query) {
+        return res.status(400).json({ error: "Research query is required" });
+      }
+      
+      const { runDeepResearch } = await import("./sidekick-agent");
+      const result = await runDeepResearch(userId, query);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Deep research error:", error);
       res.status(500).json({ error: error.message });
     }
   });

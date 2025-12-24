@@ -1148,3 +1148,65 @@ export const sidekickInbox = pgTable("sidekick_inbox", {
 export const insertSidekickInboxSchema = createInsertSchema(sidekickInbox).omit({ id: true, createdAt: true });
 export type InsertSidekickInbox = z.infer<typeof insertSidekickInboxSchema>;
 export type SidekickInbox = typeof sidekickInbox.$inferSelect;
+
+// Authority DNA Suggestions - AI-generated suggestions with source tracking and accept/dismiss
+export const authorityDnaSuggestions = pgTable("authority_dna_suggestions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  field: text("field").notNull(), // 'personaTitle', 'voiceSignature', 'authorityPillars', 'antiPersona', 'targetAudience', 'businessName', 'valueProposition'
+  value: text("value").notNull(), // The suggested value
+  source: text("source").notNull(), // 'linkedin', 'website', 'web_research', 'manual', 'deep_research'
+  confidence: integer("confidence").default(80), // 0-100 confidence score
+  status: text("status").notNull().default("proposed"), // 'proposed', 'accepted', 'dismissed'
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`), // Additional context (source URL, excerpt, etc.)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertAuthorityDnaSuggestionSchema = createInsertSchema(authorityDnaSuggestions).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertAuthorityDnaSuggestion = z.infer<typeof insertAuthorityDnaSuggestionSchema>;
+export type AuthorityDnaSuggestion = typeof authorityDnaSuggestions.$inferSelect;
+
+// Target Profile Examples - LinkedIn profiles analyzed as audience examples
+export const targetProfileExamples = pgTable("target_profile_examples", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  linkedinUrl: text("linkedin_url").notNull(),
+  name: text("name"),
+  headline: text("headline"),
+  profilePictureUrl: text("profile_picture_url"),
+  summary: text("summary"),
+  company: text("company"),
+  role: text("role"),
+  industry: text("industry"),
+  analysisStatus: text("analysis_status").notNull().default("pending"), // 'pending', 'analyzing', 'completed', 'failed'
+  relevanceScore: integer("relevance_score"), // 0-100 how well they match ICP
+  insights: jsonb("insights").default(sql`'{}'::jsonb`), // AI-extracted insights about this target
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  analyzedAt: timestamp("analyzed_at"),
+});
+
+export const insertTargetProfileExampleSchema = createInsertSchema(targetProfileExamples).omit({ id: true, createdAt: true });
+export type InsertTargetProfileExample = z.infer<typeof insertTargetProfileExampleSchema>;
+export type TargetProfileExample = typeof targetProfileExamples.$inferSelect;
+
+// Profile Completeness Score - Track LinkedIn profile strength
+export const profileCompletenessScores = pgTable("profile_completeness_scores", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  overallScore: integer("overall_score").notNull().default(0), // 0-100
+  hasPicture: boolean("has_picture").notNull().default(false),
+  hasHeadline: boolean("has_headline").notNull().default(false),
+  hasBio: boolean("has_bio").notNull().default(false),
+  hasExperience: boolean("has_experience").notNull().default(false),
+  hasEducation: boolean("has_education").notNull().default(false),
+  hasSkills: boolean("has_skills").notNull().default(false),
+  postCount: integer("post_count").default(0),
+  connectionCount: integer("connection_count").default(0),
+  recommendations: jsonb("recommendations").default(sql`'[]'::jsonb`), // Array of improvement suggestions
+  lastCheckedAt: timestamp("last_checked_at").defaultNow().notNull(),
+});
+
+export const insertProfileCompletenessScoreSchema = createInsertSchema(profileCompletenessScores).omit({ id: true, lastCheckedAt: true });
+export type InsertProfileCompletenessScore = z.infer<typeof insertProfileCompletenessScoreSchema>;
+export type ProfileCompletenessScore = typeof profileCompletenessScores.$inferSelect;
