@@ -809,7 +809,7 @@ export default function SidekickPage() {
       case "analyze_profile": return !!onboardingProgress.profileAnalyzedAt;
       case "complete_icp": return !!onboardingProgress.icpCompletedAt;
       case "discover_content": return !!onboardingProgress.contentDiscoveredAt;
-      case "complete_setup": return hasProfile;
+      case "complete_setup": return !!hasProfile;
       default: return false;
     }
   };
@@ -1268,8 +1268,6 @@ export default function SidekickPage() {
                             onClick={() => {
                               if (step.id === "connect_linkedin" && !isComplete) {
                                 window.location.href = "/settings";
-                              } else if (step.id === "first_engagement" && !isComplete) {
-                                window.location.href = "/discovery";
                               }
                             }}
                           >
