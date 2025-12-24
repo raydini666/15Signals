@@ -101,7 +101,17 @@ const ONBOARDING_QUESTIONS = [
     placeholder: "e.g., Sales hiring strategies, outbound playbooks, startup GTM, leadership...",
     helperText: "These become your authority pillars - topics you'll own on LinkedIn",
     chips: ["Sales strategy", "Leadership", "GTM playbooks", "Hiring & teams", "Growth tactics", "Industry insights"],
-    transition: "Last question - let's capture proof of your expertise.",
+    transition: "Now let's define your goals on LinkedIn.",
+  },
+  {
+    id: "goals",
+    question: "What are your main goals on LinkedIn? Select one or more, or add your own.",
+    placeholder: "e.g., Get speaking opportunities, attract investors, build community...",
+    helperText: "Pick from suggestions or type your own custom goals",
+    chips: [],
+    isGoalsField: true,
+    goalOptions: ["build_authority", "generate_leads", "grow_network", "thought_leadership"],
+    transition: "Great! Let's capture proof of your expertise.",
   },
   {
     id: "success_story",
@@ -144,6 +154,8 @@ interface BusinessProfile {
   signatureTopics: string[] | null;
   suggestedSegments: SuggestedSegment[] | null;
   currentGoal: string | null;
+  selectedGoals: string[] | null;
+  customGoals: string[] | null;
   crawlStatus: string | null;
   lastCrawledAt: string | null;
 }
@@ -163,6 +175,116 @@ const GOALS = {
   grow_network: { label: "Grow Network", icon: UsersThree, description: "Expand connections", color: "blue" },
   thought_leadership: { label: "Thought Leadership", icon: ChartLineUp, description: "Shape industry trends", color: "purple" },
 } as const;
+
+function GoalsSelection({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+  const [customGoal, setCustomGoal] = useState("");
+  const [customGoals, setCustomGoals] = useState<string[]>([]);
+
+  useEffect(() => {
+    const parts: string[] = [];
+    if (selectedGoals.length > 0) {
+      parts.push(...selectedGoals.map(g => GOALS[g as keyof typeof GOALS]?.label || g));
+    }
+    if (customGoals.length > 0) {
+      parts.push(...customGoals);
+    }
+    onChange(parts.join("; "));
+  }, [selectedGoals, customGoals]);
+
+  const toggleGoal = (goalId: string) => {
+    setSelectedGoals(prev => 
+      prev.includes(goalId) 
+        ? prev.filter(g => g !== goalId)
+        : [...prev, goalId]
+    );
+  };
+
+  const addCustomGoal = () => {
+    const trimmed = customGoal.trim();
+    if (trimmed && !customGoals.includes(trimmed)) {
+      setCustomGoals([...customGoals, trimmed]);
+      setCustomGoal("");
+    }
+  };
+
+  const removeCustomGoal = (goal: string) => {
+    setCustomGoals(prev => prev.filter(g => g !== goal));
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        {Object.entries(GOALS).map(([id, goal]) => {
+          const Icon = goal.icon;
+          const isSelected = selectedGoals.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => toggleGoal(id)}
+              className={`p-3 rounded-lg border text-left transition-all ${
+                isSelected 
+                  ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-500' 
+                  : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+              data-testid={`goal-${id}`}
+            >
+              <div className="flex items-center gap-2">
+                <Icon className={`h-5 w-5 ${isSelected ? 'text-rose-500' : 'text-slate-400'}`} weight={isSelected ? "fill" : "regular"} />
+                <span className={`text-sm font-medium ${isSelected ? 'text-rose-600' : 'text-slate-700'}`}>
+                  {goal.label}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">{goal.description}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-xs font-medium text-slate-600">Add your own goals</label>
+        <div className="flex gap-2">
+          <Input
+            value={customGoal}
+            onChange={(e) => setCustomGoal(e.target.value)}
+            placeholder={placeholder}
+            className="flex-1 text-sm"
+            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addCustomGoal())}
+            data-testid="input-custom-goal"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={addCustomGoal}
+            disabled={!customGoal.trim()}
+            data-testid="button-add-custom-goal"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+        {customGoals.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {customGoals.map((goal, i) => (
+              <Badge key={i} variant="secondary" className="gap-1 pr-1">
+                {goal}
+                <button
+                  type="button"
+                  onClick={() => removeCustomGoal(goal)}
+                  className="ml-1 hover:text-red-500"
+                  data-testid={`remove-custom-goal-${i}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface ResearchBriefing {
   id: number;
@@ -1339,6 +1461,12 @@ export default function SidekickPage() {
                                           </div>
                                         )}
                                       </div>
+                                    ) : (ONBOARDING_QUESTIONS[inlineOnboardingStep] as any).isGoalsField ? (
+                                      <GoalsSelection
+                                        value={inlineCurrentAnswer}
+                                        onChange={setInlineCurrentAnswer}
+                                        placeholder={ONBOARDING_QUESTIONS[inlineOnboardingStep].placeholder}
+                                      />
                                     ) : (
                                       <Textarea
                                         value={inlineCurrentAnswer}

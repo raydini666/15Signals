@@ -788,6 +788,8 @@ export const userBusinessProfiles = pgTable("user_business_profiles", {
   keyProducts: text("key_products").array().default(sql`'{}'::text[]`),
   suggestedSegments: jsonb("suggested_segments").default(sql`'[]'::jsonb`), // AI-suggested audience segments
   currentGoal: text("current_goal").default("build_authority"), // build_authority, generate_leads, grow_network, thought_leadership
+  selectedGoals: text("selected_goals").array().default(sql`'{}'::text[]`), // Multiple predefined goals
+  customGoals: text("custom_goals").array().default(sql`'{}'::text[]`), // User-defined custom goals
   crawlStatus: text("crawl_status").default("pending"), // pending, crawling, completed, failed
   lastCrawledAt: timestamp("last_crawled_at"),
   // ICP source tracking
