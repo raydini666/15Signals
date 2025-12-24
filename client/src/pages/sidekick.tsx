@@ -318,10 +318,9 @@ export default function SidekickPage() {
 
   return (
     <Layout>
-      <div className="flex flex-col h-[calc(100vh-4rem)]">
-        {/* Top Content Area - scrollable */}
-        <div className={`overflow-auto transition-all duration-300 ${showChatSidebar ? 'flex-1' : 'flex-1 pb-4'}`}>
-          <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="min-h-screen pb-20">
+        {/* Main Content Area */}
+        <div className="p-6 max-w-5xl mx-auto space-y-6">
             {/* Header with Profile Picture */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
@@ -496,7 +495,18 @@ export default function SidekickPage() {
           </div>
         </div>
 
-        {/* Sidekick Chat - Bottom Panel */}
+        {/* Floating Action Button to open Sidekick */}
+        {!showChatSidebar && (
+          <button
+            onClick={() => setShowChatSidebar(true)}
+            className="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-rose-500 to-rose-600 rounded-full shadow-lg flex items-center justify-center text-white hover:shadow-xl transition-all hover:scale-105 z-40"
+            data-testid="open-sidekick-fab"
+          >
+            <Robot className="h-6 w-6" weight="fill" />
+          </button>
+        )}
+
+        {/* Sidekick Chat - Slide from Right */}
         <SidekickChatSidebar
           isOpen={showChatSidebar}
           onClose={() => {
@@ -526,7 +536,6 @@ export default function SidekickPage() {
               .catch(() => toast.error("Failed to analyze profile"));
           }}
         />
-      </div>
 
       {/* Onboarding Chat Dialog */}
       <Dialog open={showOnboarding} onOpenChange={setShowOnboarding}>

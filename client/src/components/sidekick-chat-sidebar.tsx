@@ -5,6 +5,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Robot,
   PaperPlaneTilt,
   CircleNotch,
@@ -697,62 +703,29 @@ export function SidekickChatSidebar({
     onClose();
   };
 
-  if (!isOpen) {
-    return (
-      <div 
-        className="shrink-0 border-t border-slate-200 bg-white p-4 cursor-pointer hover:bg-slate-50 transition-colors"
-        onClick={() => onOpen?.()}
-        data-testid="sidekick-chat-collapsed"
-      >
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 flex items-center justify-center shrink-0">
-            <Robot className="h-5 w-5 text-white" weight="fill" />
-          </div>
-          <div className="flex-1">
-            <Input
-              placeholder="Ask the Sidekick anything..."
-              className="bg-slate-100 border-0 cursor-pointer pointer-events-none"
-              readOnly
-            />
-          </div>
-          <Badge className="bg-rose-100 text-rose-600 border-rose-200">
-            <Sparkle className="h-3 w-3 mr-1" weight="fill" />
-            AI Ready
-          </Badge>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div 
-      className="shrink-0 border-t border-slate-200 bg-white flex flex-col h-[50vh]"
-      data-testid="sidekick-chat-sidebar"
-    >
-      <div className="flex items-center justify-between px-4 py-2 border-b border-slate-100 bg-white shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 flex items-center justify-center">
-            <Robot className="h-4 w-4 text-white" weight="fill" />
+    <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <SheetContent 
+        side="right" 
+        className="w-[420px] sm:max-w-[420px] p-0 flex flex-col"
+        data-testid="sidekick-chat-sidebar"
+      >
+        <SheetHeader className="px-4 py-3 border-b border-slate-100 bg-gradient-to-r from-rose-500 to-rose-600 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+              <Robot className="h-5 w-5 text-white" weight="fill" />
+            </div>
+            <div>
+              <SheetTitle className="text-white text-lg flex items-center gap-2">
+                The Sidekick
+                <Sparkle className="h-4 w-4" weight="fill" />
+              </SheetTitle>
+              <p className="text-xs text-rose-100">Your authority-building partner</p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold text-slate-900 text-sm flex items-center gap-2">
-              The Sidekick
-              <Sparkle className="h-3 w-3 text-rose-500" weight="fill" />
-            </h3>
-            <p className="text-xs text-slate-500">Building your authority DNA</p>
-          </div>
-        </div>
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          onClick={handleClose}
-          className="text-slate-500 hover:bg-slate-100 h-8 w-8 p-0"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
+        </SheetHeader>
 
-      <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+        <ScrollArea className="flex-1 p-4" ref={scrollRef}>
         <div className="space-y-4">
           {messages.map((message) => (
             <div
@@ -876,6 +849,7 @@ export function SidekickChatSidebar({
           </div>
           <p className="text-xs text-slate-400 text-center mt-2">Press Enter to send</p>
         </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }
