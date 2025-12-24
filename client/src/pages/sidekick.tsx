@@ -33,11 +33,13 @@ import {
   PencilSimple,
   Tag,
   X,
+  Lightning,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 import { AuthorityDNADashboard } from "@/components/authority-dna-dashboard";
 import { SidekickChatSidebar } from "@/components/sidekick-chat-sidebar";
+import { SmartOnboardingWizard } from "@/components/smart-onboarding-wizard";
 
 const DEMO_USER_ID = 1;
 
@@ -159,6 +161,7 @@ export default function SidekickPage() {
   const [, setLocation] = useLocation();
   
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showSmartOnboarding, setShowSmartOnboarding] = useState(false);
   const [showChatSidebar, setShowChatSidebar] = useState(false);
   const [editingSection, setEditingSection] = useState<string | null>(null);
   const [localStep, setLocalStep] = useState(0);
@@ -350,12 +353,24 @@ export default function SidekickPage() {
                 </div>
               </div>
               
-              <Link href="/settings">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Gear className="h-4 w-4" />
-                  Configure Profile
+              <div className="flex items-center gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="gap-2 border-amber-200 text-amber-700 hover:bg-amber-50"
+                  onClick={() => setShowSmartOnboarding(true)}
+                  data-testid="button-smart-onboarding"
+                >
+                  <Lightning className="h-4 w-4" weight="fill" />
+                  Smart Setup
                 </Button>
-              </Link>
+                <Link href="/settings">
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <Gear className="h-4 w-4" />
+                    Configure Profile
+                  </Button>
+                </Link>
+              </div>
             </div>
 
             {/* Target Segments */}
@@ -534,6 +549,19 @@ export default function SidekickPage() {
                 queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
               })
               .catch(() => toast.error("Failed to analyze profile"));
+          }}
+        />
+
+        {/* Smart Onboarding Wizard */}
+        <SmartOnboardingWizard
+          isOpen={showSmartOnboarding}
+          onClose={() => setShowSmartOnboarding(false)}
+          userId={DEMO_USER_ID}
+          linkedinAccountId={linkedinAccount?.id}
+          hasLinkedIn={!!linkedinAccount}
+          onComplete={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
+            toast.success("Authority DNA setup complete!");
           }}
         />
 
