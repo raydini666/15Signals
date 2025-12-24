@@ -372,7 +372,6 @@ const LAUNCHPAD_STEPS = [
   { id: "analyze_profile", label: "Check Profile Strength", description: "See how your LinkedIn profile measures up", icon: UserCircle, href: "/profile-insights" },
   { id: "complete_icp", label: "Define Your Audience", description: "Tell The Sidekick about your ideal clients", icon: Robot, action: "onboarding" },
   { id: "discover_content", label: "Discover Content", description: "Find trending posts relevant to your expertise", icon: Compass, href: "/discovery" },
-  { id: "first_engagement", label: "Make First Engagement", description: "Comment on a post to start building authority", icon: ChatCircle, href: "/discovery" },
 ] as const;
 
 const DEMO_USER_ID = 1;
