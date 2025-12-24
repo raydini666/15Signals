@@ -180,11 +180,12 @@ export default function SidekickPage() {
   });
 
   const { data: linkedinAccount } = useQuery<LinkedInAccount | null>({
-    queryKey: ["/api/linkedin/account"],
+    queryKey: ["/api/linkedin/accounts", DEMO_USER_ID],
     queryFn: async () => {
-      const res = await fetch("/api/linkedin/account");
+      const res = await fetch(`/api/linkedin/accounts/${DEMO_USER_ID}`);
       if (!res.ok) return null;
-      return res.json();
+      const accounts = await res.json();
+      return accounts.length > 0 ? accounts[0] : null;
     },
   });
 
