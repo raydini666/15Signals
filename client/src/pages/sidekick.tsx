@@ -59,6 +59,8 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
+import { AuthorityDNADashboard } from "@/components/authority-dna-dashboard";
+import { SidekickChatSidebar } from "@/components/sidekick-chat-sidebar";
 
 const ONBOARDING_QUESTIONS = [
   {
@@ -392,6 +394,8 @@ export default function SidekickPage() {
   const [expandedStep, setExpandedStep] = useState<string | null>(null);
   const [inlineOnboardingStep, setInlineOnboardingStep] = useState(0);
   const [hideGettingStarted, setHideGettingStarted] = useState(false);
+  const [showChatSidebar, setShowChatSidebar] = useState(false);
+  const [editingSection, setEditingSection] = useState<string | null>(null);
   const [inlineAnswers, setInlineAnswers] = useState<Array<{ questionId: string; answer: string }>>([]);
   const [inlineCurrentAnswer, setInlineCurrentAnswer] = useState("");
   const [prefillSuggestions, setPrefillSuggestions] = useState<Record<string, string>>({});
@@ -609,6 +613,25 @@ export default function SidekickPage() {
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to analyze website");
+    },
+  });
+
+  const updateDNAMutation = useMutation({
+    mutationFn: async (updates: Record<string, unknown>) => {
+      const res = await fetch(`/api/sidekick/dna/${DEMO_USER_ID}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) throw new Error('Failed to update DNA');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
+      toast.success("Authority DNA updated!");
+    },
+    onError: () => {
+      toast.error("Failed to update DNA. Please try again.");
     },
   });
 
@@ -860,339 +883,32 @@ export default function SidekickPage() {
           </Link>
         </div>
 
-        {/* Profile Summary Card - only show after Getting Started is complete */}
+        {/* Authority DNA Dashboard - shows after Getting Started is complete */}
         {hasProfile && allStepsComplete && (
-          <Card className="border-rose-100 bg-gradient-to-r from-rose-50/50 to-white">
-            <CardContent className="pt-4 pb-4 space-y-4">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-lg bg-rose-100 flex items-center justify-center shrink-0">
-                  <Buildings className="h-5 w-5 text-rose-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-slate-900">{businessProfile?.businessName}</h3>
-                  <p className="text-sm text-slate-600 truncate">{businessProfile?.businessDescription}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge variant="outline" className="text-rose-600 border-rose-200 bg-rose-50">
-                    {businessProfile?.industry}
-                  </Badge>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => startOnboardingMutation.mutate()}
-                    disabled={startOnboardingMutation.isPending}
-                    className="text-slate-500 hover:text-rose-600"
-                    data-testid="button-refine-icp"
-                  >
-                    <ChatCircle className="h-4 w-4 mr-1" />
-                    Refine ICP
-                  </Button>
-                </div>
-              </div>
-              
-              <Separator className="bg-rose-100" />
-              
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <Link 
-                  href="/settings"
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:shadow-sm ${
-                    businessProfile?.websiteUrl 
-                      ? 'bg-emerald-50/50 border-emerald-200' 
-                      : 'bg-slate-50 border-slate-200 hover:border-rose-200'
-                  }`}
-                  data-testid="config-domain"
-                >
-                  {businessProfile?.websiteUrl ? (
-                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-700">Domain</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {businessProfile?.websiteUrl || 'Add your website'}
-                    </p>
-                  </div>
-                  <LinkIcon className={`h-4 w-4 ${businessProfile?.websiteUrl ? 'text-emerald-500' : 'text-slate-400'}`} />
-                </Link>
-
-                <button 
-                  onClick={() => startOnboardingMutation.mutate()}
-                  disabled={startOnboardingMutation.isPending}
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer hover:shadow-sm text-left ${
-                    businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0
-                      ? 'bg-emerald-50/50 border-emerald-200' 
-                      : 'bg-slate-50 border-slate-200 hover:border-rose-200'
-                  }`}
-                  data-testid="config-topics"
-                >
-                  {businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0 ? (
-                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-700">Root Topics</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0
-                        ? businessProfile.signatureTopics.slice(0, 2).join(', ')
-                        : 'Define your expertise areas'}
-                    </p>
-                  </div>
-                  <Lightbulb className={`h-4 w-4 ${businessProfile?.signatureTopics?.length ? 'text-emerald-500' : 'text-slate-400'}`} />
-                </button>
-
-                <div 
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${
-                    businessProfile?.currentGoal 
-                      ? 'bg-emerald-50/50 border-emerald-200' 
-                      : 'bg-slate-50 border-slate-200'
-                  }`}
-                  data-testid="config-goals"
-                >
-                  {businessProfile?.currentGoal ? (
-                    <CheckCircle className="h-5 w-5 text-emerald-500 shrink-0" weight="fill" />
-                  ) : (
-                    <Circle className="h-5 w-5 text-slate-300 shrink-0" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-700">Goals</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {businessProfile?.currentGoal 
-                        ? GOALS[businessProfile.currentGoal as keyof typeof GOALS]?.label 
-                        : 'Set your primary goal'}
-                    </p>
-                  </div>
-                  <Target className={`h-4 w-4 ${businessProfile?.currentGoal ? 'text-emerald-500' : 'text-slate-400'}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <AuthorityDNADashboard
+            profile={businessProfile}
+            onEditSection={(section) => {
+              setEditingSection(section);
+              setShowChatSidebar(true);
+            }}
+            isLoading={loadingProfile}
+          />
         )}
-
-        {/* Sidekick Insights - AI-powered suggestions (shows after Getting Started is complete) */}
-        {hasProfile && allStepsComplete && (
-          <Card className="border-blue-100 bg-gradient-to-r from-blue-50/30 to-white" data-testid="sidekick-insights">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
-                    <Brain className="h-4 w-4 text-blue-600" weight="fill" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">Sidekick Brain</CardTitle>
-                    <CardDescription className="text-xs">
-                      AI-powered insights based on your profile and activity
-                    </CardDescription>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setShowInsights(true);
-                    refetchInsights();
-                  }}
-                  disabled={loadingInsights}
-                  className="gap-2 text-blue-600 border-blue-200 hover:bg-blue-50"
-                  data-testid="button-refresh-insights"
-                >
-                  {loadingInsights ? (
-                    <CircleNotch className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Lightning className="h-4 w-4" weight="fill" />
-                  )}
-                  {loadingInsights ? 'Analyzing...' : 'Get Insights'}
-                </Button>
-              </div>
-            </CardHeader>
-            
-            <CardContent className="pt-0">
-              {loadingInsights && (
-                <div className="flex items-center justify-center py-8">
-                  <div className="flex flex-col items-center gap-3 text-slate-500">
-                    <CircleNotch className="h-8 w-8 animate-spin text-blue-500" />
-                    <p className="text-sm">Analyzing your profile and activity...</p>
-                  </div>
-                </div>
-              )}
-              
-              {!loadingInsights && !sidekickInsights && showInsights && (
-                <div className="flex items-center justify-center py-8">
-                  <div className="flex flex-col items-center gap-3 text-slate-500">
-                    <Brain className="h-8 w-8 text-slate-300" />
-                    <p className="text-sm text-center">Click "Get Insights" to analyze your profile and get AI-powered recommendations.</p>
-                  </div>
-                </div>
-              )}
-
-              {!loadingInsights && sidekickInsights && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-                  {/* Topic Suggestions */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Lightbulb className="h-4 w-4 text-amber-500" weight="fill" />
-                      <h4 className="text-sm font-semibold text-slate-700">Suggested Topics</h4>
-                    </div>
-                    <div className="space-y-2">
-                      {(sidekickInsights.topicSuggestions || []).slice(0, 3).map((suggestion, idx) => (
-                        <div 
-                          key={idx}
-                          className="p-3 rounded-lg bg-amber-50/50 border border-amber-100 hover:border-amber-200 transition-colors cursor-pointer"
-                          data-testid={`topic-suggestion-${idx}`}
-                          onClick={() => {
-                            setInputValue(suggestion.topic);
-                            setActiveTab("research");
-                          }}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-medium text-slate-800">{suggestion.topic}</p>
-                            <Badge 
-                              variant="outline" 
-                              className={`text-xs shrink-0 ${
-                                suggestion.urgency === 'high' 
-                                  ? 'border-red-200 text-red-600 bg-red-50' 
-                                  : suggestion.urgency === 'medium' 
-                                    ? 'border-amber-200 text-amber-600 bg-amber-50' 
-                                    : 'border-slate-200 text-slate-600'
-                              }`}
-                            >
-                              {suggestion.urgency}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1 line-clamp-2">{suggestion.reasoning}</p>
-                          <div className="flex items-center gap-2 mt-2">
-                            <div className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden">
-                              <div 
-                                className="h-full bg-amber-400 rounded-full" 
-                                style={{ width: `${suggestion.confidence * 100}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-slate-400">{Math.round(suggestion.confidence * 100)}%</span>
-                          </div>
-                        </div>
-                      ))}
-                      {(sidekickInsights.topicSuggestions || []).length === 0 && (
-                        <p className="text-xs text-slate-400 italic">No topic suggestions yet. Complete more engagement activities.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Content Gaps */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <TrendUp className="h-4 w-4 text-purple-500" weight="fill" />
-                      <h4 className="text-sm font-semibold text-slate-700">Content Gaps</h4>
-                    </div>
-                    <div className="space-y-2">
-                      {(sidekickInsights.contentGaps || []).slice(0, 3).map((gap, idx) => (
-                        <div 
-                          key={idx}
-                          className="p-3 rounded-lg bg-purple-50/50 border border-purple-100 hover:border-purple-200 transition-colors"
-                          data-testid={`content-gap-${idx}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-medium text-slate-800">{gap.area}</p>
-                            <Badge 
-                              variant="outline" 
-                              className={`text-xs shrink-0 ${
-                                gap.priority === 'high' 
-                                  ? 'border-purple-300 text-purple-700 bg-purple-100' 
-                                  : 'border-purple-200 text-purple-600'
-                              }`}
-                            >
-                              {gap.priority}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1 line-clamp-2">{gap.description}</p>
-                          {(gap.suggestedTopics || []).length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-2">
-                              {gap.suggestedTopics.slice(0, 2).map((topic, tidx) => (
-                                <Badge 
-                                  key={tidx} 
-                                  variant="secondary" 
-                                  className="text-xs cursor-pointer hover:bg-purple-100"
-                                  onClick={() => {
-                                    setInputValue(topic);
-                                    setActiveTab("research");
-                                  }}
-                                >
-                                  {topic}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {(sidekickInsights.contentGaps || []).length === 0 && (
-                        <p className="text-xs text-slate-400 italic">No content gaps identified yet.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Research Recommendations */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <MagnifyingGlass className="h-4 w-4 text-emerald-500" weight="fill" />
-                      <h4 className="text-sm font-semibold text-slate-700">Research Ideas</h4>
-                    </div>
-                    <div className="space-y-2">
-                      {(sidekickInsights.researchRecommendations || []).slice(0, 3).map((rec, idx) => (
-                        <div 
-                          key={idx}
-                          className="p-3 rounded-lg bg-emerald-50/50 border border-emerald-100 hover:border-emerald-200 transition-colors cursor-pointer"
-                          data-testid={`research-rec-${idx}`}
-                          onClick={() => {
-                            setInputValue(rec.topic);
-                            setActiveTab("research");
-                          }}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-medium text-slate-800">{rec.topic}</p>
-                            <Badge 
-                              variant="outline" 
-                              className={`text-xs shrink-0 ${
-                                rec.type === 'deep_dive' 
-                                  ? 'border-emerald-300 text-emerald-700 bg-emerald-100' 
-                                  : rec.type === 'quick_scan'
-                                    ? 'border-blue-200 text-blue-600 bg-blue-50'
-                                    : 'border-slate-200 text-slate-600'
-                              }`}
-                            >
-                              {rec.type.replace('_', ' ')}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1 line-clamp-2">{rec.reasoning}</p>
-                          <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
-                              <span>{rec.estimatedTime}</span>
-                            </div>
-                            <Badge 
-                              variant="secondary" 
-                              className={`text-xs ${
-                                rec.timing === 'urgent' 
-                                  ? 'bg-red-100 text-red-600' 
-                                  : rec.timing === 'this_week'
-                                    ? 'bg-amber-100 text-amber-600'
-                                    : 'bg-slate-100 text-slate-500'
-                              }`}
-                            >
-                              {rec.timing.replace('_', ' ')}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
-                      {(sidekickInsights.researchRecommendations || []).length === 0 && (
-                        <p className="text-xs text-slate-400 italic">No research recommendations yet.</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+        
+        {/* Sidekick Chat Sidebar for DNA refinement */}
+        <SidekickChatSidebar
+          isOpen={showChatSidebar}
+          onClose={() => {
+            setShowChatSidebar(false);
+            setEditingSection(null);
+          }}
+          profile={businessProfile || null}
+          editingSection={editingSection}
+          onUpdateDNA={(field, value) => {
+            updateDNAMutation.mutate({ [field]: value });
+          }}
+          isUpdating={updateDNAMutation.isPending}
+        />
 
         {/* Sidekick Launchpad - shows until all steps are complete or dismissed */}
         {!allStepsComplete && !loadingProfile && !hideGettingStarted && (

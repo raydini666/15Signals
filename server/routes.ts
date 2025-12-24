@@ -3746,6 +3746,35 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Update Authority DNA fields
+  app.patch("/api/sidekick/dna/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+      const { personaTitle, voiceSignature, authorityPillars, antiPersona, targetAudience } = req.body;
+      
+      const updateData: Record<string, unknown> = { updatedAt: new Date() };
+      if (personaTitle !== undefined) updateData.personaTitle = personaTitle;
+      if (voiceSignature !== undefined) updateData.voiceSignature = voiceSignature;
+      if (authorityPillars !== undefined) updateData.authorityPillars = authorityPillars;
+      if (antiPersona !== undefined) updateData.antiPersona = antiPersona;
+      if (targetAudience !== undefined) updateData.targetAudience = targetAudience;
+      
+      const profile = await db
+        .update(userBusinessProfiles)
+        .set(updateData)
+        .where(eq(userBusinessProfiles.userId, userId))
+        .returning();
+      
+      if (!profile.length) {
+        return res.status(404).json({ error: "Business profile not found" });
+      }
+      
+      res.json(profile[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Toggle segment selection
   app.patch("/api/business-profile/:userId/segment/:segmentId", async (req, res) => {
     try {

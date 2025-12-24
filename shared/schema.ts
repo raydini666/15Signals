@@ -801,6 +801,7 @@ export const userBusinessProfiles = pgTable("user_business_profiles", {
   personaTitle: text("persona_title"), // e.g., "The GTM Architect" or "The Fractional CMO for Climate-Tech"
   authorityPillars: text("authority_pillars").array().default(sql`'{}'::text[]`), // 3-5 core topics for discovery prioritization
   voiceSignature: jsonb("voice_signature").default(sql`'[]'::jsonb`), // Stylistic rules array e.g., ["Direct, no jargon", "Uses bullet points", "Ends with provocative question"]
+  antiPersona: text("anti_persona"), // Who they're NOT for - helps sharpen positioning
   suggestedContentTopics: jsonb("suggested_content_topics").default(sql`'[]'::jsonb`), // AI-suggested content topics with headlines
   bakingStatus: text("baking_status").default("pending"), // pending, baking, completed, failed
   bakedAt: timestamp("baked_at"),
