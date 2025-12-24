@@ -318,194 +318,200 @@ export default function SidekickPage() {
 
   return (
     <Layout>
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
-        {/* Header with Profile Picture */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-4">
-            {linkedinAccount?.profilePictureUrl ? (
-              <img 
-                src={linkedinAccount.profilePictureUrl} 
-                alt="Profile" 
-                className="w-14 h-14 rounded-full object-cover border-2 border-rose-200"
-                data-testid="profile-picture"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-full bg-rose-50 flex items-center justify-center border-2 border-rose-200">
-                <Robot className="h-7 w-7 text-rose-500" weight="fill" />
+      <div className="flex flex-col h-[calc(100vh-4rem)]">
+        {/* Top Content Area - scrollable */}
+        <div className={`overflow-auto transition-all duration-300 ${showChatSidebar ? 'flex-1' : 'flex-1 pb-4'}`}>
+          <div className="p-6 max-w-5xl mx-auto space-y-6">
+            {/* Header with Profile Picture */}
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-4">
+                {linkedinAccount?.profilePictureUrl ? (
+                  <img 
+                    src={linkedinAccount.profilePictureUrl} 
+                    alt="Profile" 
+                    className="w-14 h-14 rounded-full object-cover border-2 border-rose-200"
+                    data-testid="profile-picture"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-rose-50 flex items-center justify-center border-2 border-rose-200">
+                    <Robot className="h-7 w-7 text-rose-500" weight="fill" />
+                  </div>
+                )}
+                <div>
+                  <h1 className="text-2xl font-bold text-slate-900" data-testid="page-title">
+                    The Sidekick
+                  </h1>
+                  {hasProfile ? (
+                    <p className="text-slate-500 text-sm">
+                      Helping <span className="font-medium text-slate-700">{businessProfile?.businessName || 'you'}</span> with {GOALS[currentGoal as keyof typeof GOALS]?.label.toLowerCase()}
+                    </p>
+                  ) : (
+                    <p className="text-slate-500 text-sm">AI-powered deep research for thought leadership</p>
+                  )}
+                </div>
               </div>
-            )}
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900" data-testid="page-title">
-                The Sidekick
-              </h1>
-              {hasProfile ? (
-                <p className="text-slate-500 text-sm">
-                  Helping <span className="font-medium text-slate-700">{businessProfile?.businessName || 'you'}</span> with {GOALS[currentGoal as keyof typeof GOALS]?.label.toLowerCase()}
-                </p>
-              ) : (
-                <p className="text-slate-500 text-sm">AI-powered deep research for thought leadership</p>
-              )}
+              
+              <Link href="/settings">
+                <Button variant="outline" size="sm" className="gap-2">
+                  <Gear className="h-4 w-4" />
+                  Configure Profile
+                </Button>
+              </Link>
             </div>
-          </div>
-          
-          <Link href="/settings">
-            <Button variant="outline" size="sm" className="gap-2">
-              <Gear className="h-4 w-4" />
-              Configure Profile
-            </Button>
-          </Link>
-        </div>
 
-        {/* Authority DNA Dashboard */}
-        {hasProfile && (
-          <AuthorityDNADashboard
-            profile={businessProfile}
-            onEditSection={(section) => {
-              setEditingSection(section);
-              setShowChatSidebar(true);
-            }}
-            isLoading={loadingProfile}
-          />
-        )}
-
-        {/* Target Segments */}
-        {hasProfile && businessProfile?.suggestedSegments && businessProfile.suggestedSegments.length > 0 && (
-          <Card className="border-slate-200 shadow-sm" data-testid="target-segments-card">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
-                    <UsersThree className="h-5 w-5 text-blue-600" weight="fill" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg">Target Segments</CardTitle>
-                    <CardDescription>AI-suggested audience personas based on your profile</CardDescription>
-                  </div>
-                </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  onClick={() => {
-                    setEditingSection("segments");
-                    setShowChatSidebar(true);
-                  }}
-                >
-                  <PencilSimple className="h-4 w-4 mr-1" />
-                  Edit
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {businessProfile.suggestedSegments.slice(0, 6).map((segment) => (
-                  <div 
-                    key={segment.id}
-                    className={`p-4 rounded-lg border transition-all ${
-                      segment.isSelected 
-                        ? 'bg-blue-50 border-blue-200' 
-                        : 'bg-slate-50 border-slate-200'
-                    }`}
-                    data-testid={`segment-${segment.id}`}
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <h4 className="font-medium text-slate-900 text-sm">{segment.name}</h4>
-                      <Badge variant="outline" className="text-xs">
-                        {segment.relevanceScore}%
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-slate-600 line-clamp-2">{segment.description}</p>
-                    {segment.keywords && segment.keywords.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-2">
-                        {segment.keywords.slice(0, 3).map((keyword, i) => (
-                          <Badge key={i} variant="secondary" className="text-xs py-0">
-                            {keyword}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Key Topics */}
-        {hasProfile && businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0 && (
-          <Card className="border-slate-200 shadow-sm" data-testid="key-topics-card">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
-                    <Tag className="h-5 w-5 text-emerald-600" weight="fill" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg">Key Topics</CardTitle>
-                    <CardDescription>Your signature themes for thought leadership</CardDescription>
-                  </div>
-                </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  onClick={() => {
-                    setEditingSection("pillars");
-                    setShowChatSidebar(true);
-                  }}
-                >
-                  <PencilSimple className="h-4 w-4 mr-1" />
-                  Edit
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {businessProfile.signatureTopics.map((topic, i) => (
-                  <Badge 
-                    key={i} 
-                    className="bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 text-sm"
-                  >
-                    {topic}
-                  </Badge>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* No Profile - Start Onboarding Prompt */}
-        {!hasProfile && !loadingProfile && (
-          <Card className="border-rose-100 bg-gradient-to-br from-rose-50/50 to-white" data-testid="start-onboarding-card">
-            <CardContent className="p-8 text-center">
-              <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center mx-auto mb-4">
-                <Brain className="h-8 w-8 text-rose-500" weight="fill" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">Build Your Authority DNA</h3>
-              <p className="text-slate-600 mb-6 max-w-md mx-auto">
-                Answer a few questions about your expertise and ideal clients. 
-                I'll create your personalized thought leadership profile.
-              </p>
-              <Button 
-                onClick={() => {
-                  setEditingSection("onboarding");
+            {/* Authority DNA Dashboard */}
+            {hasProfile && (
+              <AuthorityDNADashboard
+                profile={businessProfile}
+                onEditSection={(section) => {
+                  setEditingSection(section);
                   setShowChatSidebar(true);
                 }}
-                className="bg-rose-500 hover:bg-rose-600 gap-2"
-                data-testid="button-start-onboarding"
-              >
-                <Sparkle className="h-5 w-5" weight="fill" />
-                Start Building My DNA
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+                isLoading={loadingProfile}
+              />
+            )}
 
-        {/* Sidekick Chat Sidebar for DNA refinement */}
+            {/* Target Segments */}
+            {hasProfile && businessProfile?.suggestedSegments && businessProfile.suggestedSegments.length > 0 && (
+              <Card className="border-slate-200 shadow-sm" data-testid="target-segments-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+                        <UsersThree className="h-5 w-5 text-blue-600" weight="fill" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Target Segments</CardTitle>
+                        <CardDescription>AI-suggested audience personas based on your profile</CardDescription>
+                      </div>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => {
+                        setEditingSection("segments");
+                        setShowChatSidebar(true);
+                      }}
+                    >
+                      <PencilSimple className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {businessProfile.suggestedSegments.slice(0, 6).map((segment) => (
+                      <div 
+                        key={segment.id}
+                        className={`p-4 rounded-lg border transition-all ${
+                          segment.isSelected 
+                            ? 'bg-blue-50 border-blue-200' 
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                        data-testid={`segment-${segment.id}`}
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <h4 className="font-medium text-slate-900 text-sm">{segment.name}</h4>
+                          <Badge variant="outline" className="text-xs">
+                            {segment.relevanceScore}%
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-slate-600 line-clamp-2">{segment.description}</p>
+                        {segment.keywords && segment.keywords.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {segment.keywords.slice(0, 3).map((keyword, i) => (
+                              <Badge key={i} variant="secondary" className="text-xs py-0">
+                                {keyword}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Key Topics */}
+            {hasProfile && businessProfile?.signatureTopics && businessProfile.signatureTopics.length > 0 && (
+              <Card className="border-slate-200 shadow-sm" data-testid="key-topics-card">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center">
+                        <Tag className="h-5 w-5 text-emerald-600" weight="fill" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Key Topics</CardTitle>
+                        <CardDescription>Your signature themes for thought leadership</CardDescription>
+                      </div>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => {
+                        setEditingSection("pillars");
+                        setShowChatSidebar(true);
+                      }}
+                    >
+                      <PencilSimple className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {businessProfile.signatureTopics.map((topic, i) => (
+                      <Badge 
+                        key={i} 
+                        className="bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 text-sm"
+                      >
+                        {topic}
+                      </Badge>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* No Profile - Start Onboarding Prompt */}
+            {!hasProfile && !loadingProfile && (
+              <Card className="border-rose-100 bg-gradient-to-br from-rose-50/50 to-white" data-testid="start-onboarding-card">
+                <CardContent className="p-8 text-center">
+                  <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center mx-auto mb-4">
+                    <Brain className="h-8 w-8 text-rose-500" weight="fill" />
+                  </div>
+                  <h3 className="text-xl font-bold text-slate-900 mb-2">Build Your Authority DNA</h3>
+                  <p className="text-slate-600 mb-6 max-w-md mx-auto">
+                    Answer a few questions about your expertise and ideal clients. 
+                    I'll create your personalized thought leadership profile.
+                  </p>
+                  <Button 
+                    onClick={() => {
+                      setEditingSection("onboarding");
+                      setShowChatSidebar(true);
+                    }}
+                    className="bg-rose-500 hover:bg-rose-600 gap-2"
+                    data-testid="button-start-onboarding"
+                  >
+                    <Sparkle className="h-5 w-5" weight="fill" />
+                    Start Building My DNA
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+
+        {/* Sidekick Chat - Bottom Panel */}
         <SidekickChatSidebar
           isOpen={showChatSidebar}
           onClose={() => {
             setShowChatSidebar(false);
             setEditingSection(null);
           }}
+          onOpen={() => setShowChatSidebar(true)}
           profile={businessProfile || null}
           editingSection={editingSection}
           onUpdateDNA={(field, value) => {
@@ -719,20 +725,6 @@ export default function SidekickPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Floating Action Button to open Sidekick Chat */}
-      {!showChatSidebar && hasProfile && (
-        <button
-          onClick={() => setShowChatSidebar(true)}
-          className="fixed bottom-6 right-6 w-14 h-14 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-40 group"
-          data-testid="fab-open-sidekick"
-          title="Open Sidekick"
-        >
-          <Robot className="h-6 w-6" weight="fill" />
-          <span className="absolute -top-2 -right-2 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-[10px] font-bold animate-pulse">
-            <Sparkle className="h-3 w-3" weight="fill" />
-          </span>
-        </button>
-      )}
     </Layout>
   );
 }

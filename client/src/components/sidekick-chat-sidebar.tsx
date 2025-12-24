@@ -5,10 +5,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
-  Sheet,
-  SheetContent,
-} from "@/components/ui/sheet";
-import {
   Robot,
   PaperPlaneTilt,
   CircleNotch,
@@ -27,8 +23,6 @@ import {
   ChartLineUp,
   Fire,
   Confetti,
-  ArrowsOutSimple,
-  ArrowsInSimple,
 } from "@phosphor-icons/react";
 
 interface ChatMessage {
@@ -68,6 +62,7 @@ interface BusinessProfileData {
 interface SidekickChatSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpen?: () => void;
   profile: BusinessProfileData | null;
   editingSection?: string | null;
   onUpdateDNA: (field: string, value: string | string[]) => void;
@@ -169,6 +164,7 @@ function TypingText({ text, onComplete }: { text: string; onComplete?: () => voi
 export function SidekickChatSidebar({
   isOpen,
   onClose,
+  onOpen,
   profile,
   editingSection,
   onUpdateDNA,
@@ -183,7 +179,6 @@ export function SidekickChatSidebar({
   const [lastSection, setLastSection] = useState<string | null>(null);
   const [linkedinUrlInput, setLinkedinUrlInput] = useState("");
   const [pendingUpdate, setPendingUpdate] = useState<{ field: string; value: string } | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
   const [typedMessages, setTypedMessages] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -699,58 +694,63 @@ export function SidekickChatSidebar({
   };
 
   const handleClose = () => {
-    setIsExpanded(false);
     onClose();
   };
 
-  return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <SheetContent 
-        side="right" 
-        className={`p-0 flex flex-col transition-all duration-300 ${
-          isExpanded ? 'w-full sm:max-w-full' : 'w-[420px] sm:max-w-[420px]'
-        }`}
-        data-testid="sidekick-chat-sidebar"
+  if (!isOpen) {
+    return (
+      <div 
+        className="shrink-0 border-t border-slate-200 bg-white p-4 cursor-pointer hover:bg-slate-50 transition-colors"
+        onClick={() => onOpen?.()}
+        data-testid="sidekick-chat-collapsed"
       >
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 bg-gradient-to-r from-rose-500 to-rose-600">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-              <Robot className="h-5 w-5 text-white" weight="fill" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-white flex items-center gap-2">
-                {isExpanded ? "Strategy Lab" : "The Sidekick"}
-                <Sparkle className="h-4 w-4" weight="fill" />
-              </h3>
-              <p className="text-xs text-rose-100">
-                {isExpanded ? "Deep-dive mode for focused work" : "Your authority-building partner"}
-              </p>
-            </div>
+        <div className="max-w-3xl mx-auto flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 flex items-center justify-center shrink-0">
+            <Robot className="h-5 w-5 text-white" weight="fill" />
           </div>
-          <div className="flex items-center gap-1">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="text-white hover:bg-white/20"
-              title={isExpanded ? "Minimize" : "Expand to Strategy Lab"}
-            >
-              {isExpanded ? (
-                <ArrowsInSimple className="h-4 w-4" />
-              ) : (
-                <ArrowsOutSimple className="h-4 w-4" />
-              )}
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={handleClose}
-              className="text-white hover:bg-white/20"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+          <div className="flex-1">
+            <Input
+              placeholder="Ask the Sidekick anything..."
+              className="bg-slate-100 border-0 cursor-pointer pointer-events-none"
+              readOnly
+            />
+          </div>
+          <Badge className="bg-rose-100 text-rose-600 border-rose-200">
+            <Sparkle className="h-3 w-3 mr-1" weight="fill" />
+            AI Ready
+          </Badge>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div 
+      className="shrink-0 border-t border-slate-200 bg-white flex flex-col h-[50vh]"
+      data-testid="sidekick-chat-sidebar"
+    >
+      <div className="flex items-center justify-between px-4 py-2 border-b border-slate-100 bg-white shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-r from-rose-500 to-rose-600 flex items-center justify-center">
+            <Robot className="h-4 w-4 text-white" weight="fill" />
+          </div>
+          <div>
+            <h3 className="font-semibold text-slate-900 text-sm flex items-center gap-2">
+              The Sidekick
+              <Sparkle className="h-3 w-3 text-rose-500" weight="fill" />
+            </h3>
+            <p className="text-xs text-slate-500">Building your authority DNA</p>
           </div>
         </div>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={handleClose}
+          className="text-slate-500 hover:bg-slate-100 h-8 w-8 p-0"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
 
       <ScrollArea className="flex-1 p-4" ref={scrollRef}>
         <div className="space-y-4">
@@ -876,7 +876,6 @@ export function SidekickChatSidebar({
           </div>
           <p className="text-xs text-slate-400 text-center mt-2">Press Enter to send</p>
         </div>
-      </SheetContent>
-    </Sheet>
+    </div>
   );
 }
