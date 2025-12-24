@@ -205,6 +205,12 @@ function getDateGroup(dateStr?: string): 'today' | 'yesterday' | 'earlier' {
   return 'earlier';
 }
 
+interface ContentSuggestion {
+  pillar: string;
+  headline: string;
+  angle: string;
+}
+
 interface SidebarProps {
   topics: Array<{ id: number; name: string; keywords?: string[]; isActive: boolean }>;
   topicCounts: Record<number, number>;
@@ -216,6 +222,8 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   filterText: string;
   onFilterChange: (text: string) => void;
+  suggestedContentTopics?: ContentSuggestion[];
+  personaTitle?: string;
 }
 
 function DiscoverySidebar({
@@ -229,6 +237,8 @@ function DiscoverySidebar({
   onToggleCollapse,
   filterText,
   onFilterChange,
+  suggestedContentTopics,
+  personaTitle,
 }: SidebarProps) {
   const smartFeeds = [
     { id: 'highEngagement' as const, label: 'High Engagement', icon: TrendingUp },
@@ -348,6 +358,49 @@ function DiscoverySidebar({
             ))}
           </div>
         </div>
+
+        {!isCollapsed && suggestedContentTopics && suggestedContentTopics.length > 0 && (
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-2">
+              Sidekick Suggestions
+            </h4>
+            {personaTitle && (
+              <p className="text-xs text-muted-foreground px-2 italic">
+                As "{personaTitle}"
+              </p>
+            )}
+            <div className="space-y-1.5">
+              {suggestedContentTopics.slice(0, 4).map((topic, idx) => (
+                <div
+                  key={idx}
+                  className="px-2 py-2 rounded-md bg-emerald-50 border border-emerald-100 space-y-1"
+                  data-testid={`sidebar-suggestion-${idx}`}
+                >
+                  <p className="text-xs font-medium text-emerald-900 line-clamp-2">
+                    {topic.headline}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                      {topic.pillar}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {suggestedContentTopics.length > 4 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-muted-foreground hover:text-foreground text-xs"
+                asChild
+              >
+                <Link href="/knowledge-briefing">
+                  +{suggestedContentTopics.length - 4} more suggestions
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -446,6 +499,20 @@ export default function DiscoveryPage() {
   const { data: topics = [] } = useQuery({
     queryKey: ['sidekick-topics', DEMO_USER_ID],
     queryFn: () => sidekickApi.topics.list(DEMO_USER_ID),
+  });
+
+  const { data: businessProfile } = useQuery({
+    queryKey: ['business-profile', DEMO_USER_ID],
+    queryFn: async () => {
+      try {
+        const res = await fetch(`/api/business-profile/${DEMO_USER_ID}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data?.profile || data;
+      } catch {
+        return null;
+      }
+    },
   });
 
   // All social media fetching is MANUAL - users must click refresh to load content
@@ -687,6 +754,8 @@ export default function DiscoveryPage() {
           onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
           filterText={filterText}
           onFilterChange={setFilterText}
+          suggestedContentTopics={Array.isArray(businessProfile?.suggestedContentTopics) ? businessProfile.suggestedContentTopics as ContentSuggestion[] : undefined}
+          personaTitle={businessProfile?.personaTitle || undefined}
         />
 
         <div className="flex-1 overflow-hidden">
