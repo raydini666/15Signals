@@ -504,3 +504,127 @@ export async function editOnboardingAnswer(userId: number, questionId: string, a
     nextQuestion: nextStep < ONBOARDING_QUESTIONS.length ? ONBOARDING_QUESTIONS[nextStep] : null,
   };
 }
+
+interface AuthorityDNAFromLinkedIn {
+  personaTitle: string;
+  authorityPillars: string[];
+  voiceSignature: string[];
+  antiPersona: string | null;
+  targetAudience: string | null;
+  businessName: string | null;
+  businessDescription: string | null;
+}
+
+export async function analyzeLinkedInForAuthorityDNA(
+  profileData: any,
+  posts: any[]
+): Promise<AuthorityDNAFromLinkedIn> {
+  const openai = getOpenAI();
+  
+  if (!openai) {
+    throw new Error("OpenAI API is not configured");
+  }
+
+  const profileSummary = {
+    name: profileData?.first_name && profileData?.last_name 
+      ? `${profileData.first_name} ${profileData.last_name}` 
+      : profileData?.name || "Unknown",
+    headline: profileData?.headline || profileData?.occupation || "",
+    summary: profileData?.about || profileData?.summary || "",
+    industry: profileData?.industry || "",
+    location: profileData?.location?.name || profileData?.location || "",
+    company: profileData?.current_company?.name || profileData?.company || "",
+    experience: profileData?.experience?.slice(0, 3).map((exp: any) => ({
+      title: exp.title,
+      company: exp.company,
+      description: exp.description?.slice(0, 200),
+    })) || [],
+  };
+
+  const postsSummary = posts.slice(0, 10).map((post: any) => ({
+    text: (post.text || post.content || "").slice(0, 500),
+    reactions: post.reactions_count || post.likes || 0,
+    comments: post.comments_count || post.comments || 0,
+  }));
+
+  const prompt = `Analyze this LinkedIn profile and their recent posts to extract their Authority DNA - the core elements of their professional identity for thought leadership.
+
+Profile:
+${JSON.stringify(profileSummary, null, 2)}
+
+Recent Posts (${postsSummary.length} total):
+${JSON.stringify(postsSummary, null, 2)}
+
+Extract the following:
+
+1. **Persona Title**: A memorable 2-5 word professional identity title that captures who they are (e.g., "The GTM Architect", "Fractional CMO for Climate-Tech", "Enterprise Sales Strategist"). Look at their headline, experience, and content themes.
+
+2. **Authority Pillars**: 3-5 core topics they write about or should be known for based on their expertise and content.
+
+3. **Voice Signature**: 3-4 stylistic rules that describe how they communicate (based on their posts). Examples: "Direct, no jargon", "Uses personal stories", "Data-driven arguments", "Asks provocative questions".
+
+4. **Anti-Persona**: Who they're NOT for - helps sharpen positioning. Based on their content, who would be a bad fit for their advice? Keep it brief.
+
+5. **Target Audience**: Who would benefit most from their content and expertise? Be specific about role, company stage, or industry.
+
+6. **Business Name**: Their company or personal brand name.
+
+7. **Business Description**: A 1-2 sentence description of what they do.
+
+Return a JSON object with these exact fields:
+{
+  "personaTitle": "string",
+  "authorityPillars": ["topic1", "topic2", "topic3"],
+  "voiceSignature": ["style1", "style2", "style3"],
+  "antiPersona": "string or null",
+  "targetAudience": "string or null",
+  "businessName": "string or null",
+  "businessDescription": "string or null"
+}`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    messages: [
+      {
+        role: "system",
+        content: "You are an expert at analyzing professional profiles to extract their unique positioning and thought leadership identity. Return only valid JSON."
+      },
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    temperature: 0.4,
+    max_tokens: 1000,
+  });
+
+  const responseText = response.choices[0]?.message?.content || "";
+  
+  try {
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      throw new Error("No JSON found in response");
+    }
+    const parsed = JSON.parse(jsonMatch[0]) as AuthorityDNAFromLinkedIn;
+    return {
+      personaTitle: parsed.personaTitle || "Professional",
+      authorityPillars: parsed.authorityPillars || [],
+      voiceSignature: parsed.voiceSignature || [],
+      antiPersona: parsed.antiPersona || null,
+      targetAudience: parsed.targetAudience || null,
+      businessName: parsed.businessName || null,
+      businessDescription: parsed.businessDescription || null,
+    };
+  } catch (e) {
+    console.error("Failed to parse LinkedIn analysis:", e, responseText);
+    return {
+      personaTitle: profileSummary.headline || "Professional",
+      authorityPillars: [],
+      voiceSignature: [],
+      antiPersona: null,
+      targetAudience: null,
+      businessName: profileSummary.company || null,
+      businessDescription: null,
+    };
+  }
+}

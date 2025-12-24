@@ -3777,6 +3777,80 @@ Create a content kit that helps the user write their own post inspired by or res
     }
   });
 
+  // Analyze own LinkedIn profile for Authority DNA auto-fill
+  app.post("/api/sidekick/analyze-linkedin/:userId", async (req, res) => {
+    try {
+      const userId = Number(req.params.userId);
+
+      // Get user's connected LinkedIn account
+      const accounts = await listLinkedinAccounts(userId);
+      if (!accounts || accounts.length === 0) {
+        return res.status(400).json({ error: "Please connect your LinkedIn account first" });
+      }
+      const accountId = accounts[0].id;
+
+      // Fetch own profile and posts
+      const { getOwnLinkedInProfile, getMyLinkedInPosts } = await import("./unipile");
+      const [profileData, postsData] = await Promise.all([
+        getOwnLinkedInProfile(accountId),
+        getMyLinkedInPosts(accountId, 20),
+      ]);
+
+      const posts = postsData?.items || postsData || [];
+
+      // Analyze with AI
+      const { analyzeLinkedInForAuthorityDNA } = await import("./sidekick-onboarding");
+      const dnaData = await analyzeLinkedInForAuthorityDNA(profileData, posts);
+
+      // Upsert business profile with extracted data
+      const existingProfile = await db
+        .select()
+        .from(userBusinessProfiles)
+        .where(eq(userBusinessProfiles.userId, userId));
+
+      let profile;
+      if (existingProfile.length > 0) {
+        [profile] = await db
+          .update(userBusinessProfiles)
+          .set({
+            personaTitle: dnaData.personaTitle,
+            authorityPillars: dnaData.authorityPillars,
+            voiceSignature: dnaData.voiceSignature,
+            antiPersona: dnaData.antiPersona,
+            targetAudience: dnaData.targetAudience,
+            businessName: dnaData.businessName || existingProfile[0].businessName,
+            businessDescription: dnaData.businessDescription || existingProfile[0].businessDescription,
+            updatedAt: new Date(),
+          })
+          .where(eq(userBusinessProfiles.userId, userId))
+          .returning();
+      } else {
+        [profile] = await db
+          .insert(userBusinessProfiles)
+          .values({
+            userId,
+            personaTitle: dnaData.personaTitle,
+            authorityPillars: dnaData.authorityPillars,
+            voiceSignature: dnaData.voiceSignature,
+            antiPersona: dnaData.antiPersona,
+            targetAudience: dnaData.targetAudience,
+            businessName: dnaData.businessName,
+            businessDescription: dnaData.businessDescription,
+          })
+          .returning();
+      }
+
+      res.json({ 
+        success: true, 
+        dna: dnaData,
+        profile,
+      });
+    } catch (error: any) {
+      console.error("LinkedIn analysis error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Enrich target segment with LinkedIn profile data via Unipile
   app.post("/api/sidekick/enrich-segment/:userId", async (req, res) => {
     try {

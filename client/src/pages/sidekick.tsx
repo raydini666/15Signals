@@ -359,18 +359,6 @@ export default function SidekickPage() {
               </Link>
             </div>
 
-            {/* Authority DNA Dashboard */}
-            {hasProfile && (
-              <AuthorityDNADashboard
-                profile={businessProfile}
-                onEditSection={(section) => {
-                  setEditingSection(section);
-                  setShowChatSidebar(true);
-                }}
-                isLoading={loadingProfile}
-              />
-            )}
-
             {/* Target Segments */}
             {hasProfile && businessProfile?.suggestedSegments && businessProfile.suggestedSegments.length > 0 && (
               <Card className="border-slate-200 shadow-sm" data-testid="target-segments-card">
@@ -475,32 +463,36 @@ export default function SidekickPage() {
               </Card>
             )}
 
-            {/* No Profile - Start Onboarding Prompt */}
-            {!hasProfile && !loadingProfile && (
-              <Card className="border-rose-100 bg-gradient-to-br from-rose-50/50 to-white" data-testid="start-onboarding-card">
-                <CardContent className="p-8 text-center">
-                  <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center mx-auto mb-4">
-                    <Brain className="h-8 w-8 text-rose-500" weight="fill" />
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2">Build Your Authority DNA</h3>
-                  <p className="text-slate-600 mb-6 max-w-md mx-auto">
-                    Answer a few questions about your expertise and ideal clients. 
-                    I'll create your personalized thought leadership profile.
-                  </p>
-                  <Button 
-                    onClick={() => {
-                      setEditingSection("onboarding");
-                      setShowChatSidebar(true);
-                    }}
-                    className="bg-rose-500 hover:bg-rose-600 gap-2"
-                    data-testid="button-start-onboarding"
-                  >
-                    <Sparkle className="h-5 w-5" weight="fill" />
-                    Start Building My DNA
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
+            {/* Authority DNA Dashboard - Always visible, shows empty fields when no profile */}
+            <AuthorityDNADashboard
+              profile={businessProfile || null}
+              onEditSection={(section) => {
+                setEditingSection(section);
+                setShowChatSidebar(true);
+              }}
+              isLoading={loadingProfile}
+              linkedinConnected={!!linkedinAccount}
+              onAnalyzeLinkedIn={async () => {
+                if (linkedinAccount) {
+                  toast.info("Analyzing your LinkedIn profile and posts...");
+                  try {
+                    const response = await fetch(`/api/sidekick/analyze-linkedin/${DEMO_USER_ID}`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                      toast.success("Authority DNA updated from your LinkedIn!");
+                      queryClient.invalidateQueries({ queryKey: ["/api/sidekick/business-profile"] });
+                    } else {
+                      toast.error(data.error || "Failed to analyze LinkedIn");
+                    }
+                  } catch (error) {
+                    toast.error("Failed to analyze LinkedIn profile");
+                  }
+                }
+              }}
+            />
           </div>
         </div>
 

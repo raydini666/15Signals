@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import {
   Crown,
   PencilSimple,
@@ -11,9 +12,11 @@ import {
   UsersThree,
   XCircle,
   Sparkle,
-  Brain,
   ChatCircle,
+  LinkedinLogo,
+  Brain,
 } from "@phosphor-icons/react";
+
 interface BusinessProfileData {
   personaTitle?: string | null;
   voiceSignature?: unknown;
@@ -27,12 +30,16 @@ interface AuthorityDNADashboardProps {
   profile: BusinessProfileData | null;
   onEditSection: (section: string) => void;
   isLoading?: boolean;
+  linkedinConnected?: boolean;
+  onAnalyzeLinkedIn?: () => void;
 }
 
 export function AuthorityDNADashboard({ 
   profile, 
   onEditSection,
-  isLoading 
+  isLoading,
+  linkedinConnected,
+  onAnalyzeLinkedIn,
 }: AuthorityDNADashboardProps) {
   const [hoveredSection, setHoveredSection] = useState<string | null>(null);
 
@@ -49,46 +56,34 @@ export function AuthorityDNADashboard({
     );
   }
 
-  if (!profile) {
-    return (
-      <Card className="border-slate-200 bg-gradient-to-br from-slate-50 to-white">
-        <CardContent className="p-8 text-center">
-          <Brain className="h-12 w-12 text-slate-300 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-slate-700 mb-2">No Authority DNA Yet</h3>
-          <p className="text-sm text-slate-500 mb-4">
-            Complete the onboarding to build your professional identity
-          </p>
-          <Button onClick={() => onEditSection("onboarding")} className="bg-rose-500 hover:bg-rose-600">
-            <Sparkle className="h-4 w-4 mr-2" />
-            Start Building Your DNA
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const voiceSignature = Array.isArray(profile.voiceSignature) 
+  const voiceSignature = profile && Array.isArray(profile.voiceSignature) 
     ? profile.voiceSignature as string[] 
     : [];
+
+  const completeness = profile ? calculateCompleteness(profile) : 0;
 
   const DNASection = ({ 
     id, 
     icon: Icon, 
     title, 
     children,
-    isEmpty 
+    isEmpty,
+    emptyPrompt,
   }: { 
     id: string; 
     icon: typeof Crown; 
     title: string; 
     children: React.ReactNode;
     isEmpty?: boolean;
+    emptyPrompt?: string;
   }) => (
     <div 
       className={`relative p-4 rounded-lg transition-all cursor-pointer ${
-        hoveredSection === id 
-          ? 'bg-rose-50 ring-2 ring-rose-200' 
-          : 'bg-slate-50 hover:bg-slate-100'
+        isEmpty 
+          ? 'bg-slate-50/50 border border-dashed border-slate-200 hover:border-rose-300 hover:bg-rose-50/30' 
+          : hoveredSection === id 
+            ? 'bg-rose-50 ring-2 ring-rose-200' 
+            : 'bg-slate-50 hover:bg-slate-100'
       }`}
       onMouseEnter={() => setHoveredSection(id)}
       onMouseLeave={() => setHoveredSection(null)}
@@ -104,7 +99,9 @@ export function AuthorityDNADashboard({
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">{title}</p>
-            {children}
+            {isEmpty ? (
+              <p className="text-sm text-slate-400 italic">{emptyPrompt || "Click to fill in..."}</p>
+            ) : children}
           </div>
         </div>
         <button 
@@ -128,37 +125,64 @@ export function AuthorityDNADashboard({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-              <Crown className="h-5 w-5 text-white" weight="fill" />
+              <Brain className="h-5 w-5 text-white" weight="fill" />
             </div>
             <div>
               <CardTitle className="text-lg text-white">Authority DNA</CardTitle>
-              <p className="text-rose-100 text-sm">Your professional identity blueprint</p>
+              <p className="text-rose-100 text-sm">What the Sidekick knows about you</p>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="text-white hover:bg-white/20"
-            onClick={() => onEditSection("chat")}
-          >
-            <ChatCircle className="h-4 w-4 mr-2" />
-            Refine with AI
-          </Button>
+          <div className="flex items-center gap-2">
+            {linkedinConnected && onAnalyzeLinkedIn && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="text-white hover:bg-white/20"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAnalyzeLinkedIn();
+                }}
+              >
+                <LinkedinLogo className="h-4 w-4 mr-2" weight="fill" />
+                Auto-fill from LinkedIn
+              </Button>
+            )}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="text-white hover:bg-white/20"
+              onClick={() => onEditSection("chat")}
+            >
+              <ChatCircle className="h-4 w-4 mr-2" />
+              Refine with AI
+            </Button>
+          </div>
         </div>
       </CardHeader>
       
       <CardContent className="p-4 space-y-3">
+        {/* Completeness Progress */}
+        <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+          <div className="flex-1">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-medium text-slate-600">DNA Completeness</span>
+              <span className="text-xs font-bold text-rose-600">{completeness}%</span>
+            </div>
+            <Progress value={completeness} className="h-2" />
+          </div>
+          {completeness < 100 && (
+            <Sparkle className="h-5 w-5 text-amber-500 shrink-0" weight="fill" />
+          )}
+        </div>
+
         <DNASection 
           id="persona" 
           icon={Crown} 
           title="Persona Title"
-          isEmpty={!profile.personaTitle}
+          isEmpty={!profile?.personaTitle}
+          emptyPrompt="What's your professional identity? e.g., 'The GTM Architect'"
         >
-          {profile.personaTitle ? (
-            <p className="text-base font-semibold text-slate-900">{profile.personaTitle}</p>
-          ) : (
-            <p className="text-sm text-slate-400 italic">Click to define your professional title...</p>
-          )}
+          <p className="text-base font-semibold text-slate-900">{profile?.personaTitle}</p>
         </DNASection>
 
         <DNASection 
@@ -166,80 +190,73 @@ export function AuthorityDNADashboard({
           icon={Lightning} 
           title="Voice Signature"
           isEmpty={voiceSignature.length === 0}
+          emptyPrompt="How do you communicate? Direct, storytelling, data-driven..."
         >
-          {voiceSignature.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {voiceSignature.map((rule, i) => (
-                <Badge 
-                  key={i} 
-                  variant="secondary" 
-                  className="bg-white border border-slate-200 text-slate-700 text-xs"
-                >
-                  {rule}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-400 italic">Click to define your writing style...</p>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {voiceSignature.map((rule, i) => (
+              <Badge 
+                key={i} 
+                variant="secondary" 
+                className="bg-white border border-slate-200 text-slate-700 text-xs"
+              >
+                {rule}
+              </Badge>
+            ))}
+          </div>
         </DNASection>
 
         <DNASection 
           id="pillars" 
           icon={Target} 
           title="Authority Pillars"
-          isEmpty={!profile.authorityPillars || profile.authorityPillars.length === 0}
+          isEmpty={!profile?.authorityPillars || profile.authorityPillars.length === 0}
+          emptyPrompt="Your 3-5 core topics for thought leadership"
         >
-          {profile.authorityPillars && profile.authorityPillars.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {profile.authorityPillars.map((pillar, i) => (
-                <Badge 
-                  key={i} 
-                  className="bg-rose-100 text-rose-700 border border-rose-200 text-xs"
-                >
-                  {pillar}
-                </Badge>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-400 italic">Click to add your 3-5 core topics...</p>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {profile?.authorityPillars?.map((pillar, i) => (
+              <Badge 
+                key={i} 
+                className="bg-rose-100 text-rose-700 border border-rose-200 text-xs"
+              >
+                {pillar}
+              </Badge>
+            ))}
+          </div>
         </DNASection>
 
         <DNASection 
           id="antiPersona" 
           icon={XCircle} 
           title="Anti-Persona"
-          isEmpty={!profile.antiPersona}
+          isEmpty={!profile?.antiPersona}
+          emptyPrompt="Who you're NOT for - sharpens your positioning"
         >
-          {profile.antiPersona ? (
-            <p className="text-sm text-slate-700">{profile.antiPersona}</p>
-          ) : (
-            <p className="text-sm text-slate-400 italic">Click to define who you're NOT for...</p>
-          )}
+          <p className="text-sm text-slate-700">{profile?.antiPersona}</p>
         </DNASection>
 
         <DNASection 
           id="segments" 
           icon={UsersThree} 
           title="Target Segments"
-          isEmpty={!profile.targetAudience}
+          isEmpty={!profile?.targetAudience}
+          emptyPrompt="Describe your ideal clients and audience"
         >
-          {profile.targetAudience ? (
-            <p className="text-sm text-slate-700">{profile.targetAudience}</p>
-          ) : (
-            <p className="text-sm text-slate-400 italic">Click to define your ideal clients...</p>
-          )}
+          <p className="text-sm text-slate-700">{profile?.targetAudience}</p>
         </DNASection>
 
         <Separator className="my-2" />
 
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>
-            DNA Completeness: {calculateCompleteness(profile)}%
+          <span className="flex items-center gap-1">
+            {!linkedinConnected && (
+              <>
+                <LinkedinLogo className="h-3.5 w-3.5" />
+                Connect LinkedIn to auto-fill
+              </>
+            )}
           </span>
           <span>
-            Last updated: {profile.updatedAt ? new Date(profile.updatedAt).toLocaleDateString() : 'Never'}
+            {profile?.updatedAt ? `Updated: ${new Date(profile.updatedAt).toLocaleDateString()}` : 'Not started'}
           </span>
         </div>
       </CardContent>
