@@ -1532,6 +1532,27 @@ export default function SidekickPage() {
                                                   answer
                                                 });
                                               }
+                                              
+                                              // Extract topics from answers and auto-run discovery
+                                              const allAnswers = [...inlineAnswers, { questionId: ONBOARDING_QUESTIONS[inlineOnboardingStep].id, answer }];
+                                              const contentDirection = allAnswers.find(a => a.questionId === "content_direction")?.answer || "";
+                                              const problemsSolved = allAnswers.find(a => a.questionId === "problems_solved")?.answer || "";
+                                              
+                                              // Parse topics from comma-separated values
+                                              const extractedTopics = [
+                                                ...contentDirection.split(",").map(t => t.trim()).filter(Boolean),
+                                                ...problemsSolved.split(",").map(t => t.trim()).filter(Boolean).slice(0, 2)
+                                              ].slice(0, 4);
+                                              
+                                              if (extractedTopics.length > 0) {
+                                                setTopics(extractedTopics);
+                                                // Auto-expand discover content and start research
+                                                setTimeout(() => {
+                                                  setExpandedStep("discover_content");
+                                                  runResearchMutation.mutate(extractedTopics);
+                                                  setActiveTab("briefings");
+                                                }, 500);
+                                              }
                                             }
                                             setInlineOnboardingStep(inlineOnboardingStep + 1);
                                           }
