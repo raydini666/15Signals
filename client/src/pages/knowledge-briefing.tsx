@@ -23,6 +23,8 @@ import {
   ArrowCounterClockwise,
   Lightbulb,
   Article,
+  UsersThree,
+  ChartLineUp,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -64,7 +66,16 @@ interface BusinessProfile {
   bakingStatus: string | null;
   bakedAt: string | null;
   currentGoal: string | null;
+  selectedGoals: string[] | null;
+  customGoals: string[] | null;
 }
+
+const GOALS = {
+  build_authority: { label: "Build Authority", icon: Crown, description: "Establish yourself as an expert" },
+  generate_leads: { label: "Generate Leads", icon: Target, description: "Attract potential customers" },
+  grow_network: { label: "Grow Network", icon: UsersThree, description: "Expand connections" },
+  thought_leadership: { label: "Thought Leadership", icon: ChartLineUp, description: "Shape industry trends" },
+} as const;
 
 const BAKING_STEPS = [
   { id: 1, label: "Analyzing your answers", duration: 2000 },
@@ -357,6 +368,43 @@ export default function KnowledgeBriefingPage() {
                 </div>
               </div>
             </div>
+
+            {((businessProfile?.selectedGoals?.length || 0) > 0 || (businessProfile?.customGoals?.length || 0) > 0) && (
+              <div className="bg-amber-50 rounded-xl p-4 space-y-3" data-testid="goals-section">
+                <div className="flex items-center gap-2">
+                  <Lightning className="h-5 w-5 text-amber-500" weight="fill" />
+                  <h3 className="font-semibold text-slate-900">Your Goals</h3>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(businessProfile?.selectedGoals || []).map((goalId, idx) => {
+                    const goal = GOALS[goalId as keyof typeof GOALS];
+                    const Icon = goal?.icon || Target;
+                    return (
+                      <Badge
+                        key={goalId}
+                        variant="secondary"
+                        className="gap-1.5 px-3 py-1.5 bg-white border border-amber-200"
+                        data-testid={`goal-badge-${idx}`}
+                      >
+                        <Icon className="h-3.5 w-3.5 text-amber-600" weight="fill" />
+                        <span className="text-amber-800">{goal?.label || goalId}</span>
+                      </Badge>
+                    );
+                  })}
+                  {(businessProfile?.customGoals || []).map((customGoal, idx) => (
+                    <Badge
+                      key={`custom-${idx}`}
+                      variant="outline"
+                      className="gap-1.5 px-3 py-1.5 border-amber-200 text-amber-800"
+                      data-testid={`custom-goal-badge-${idx}`}
+                    >
+                      <Sparkle className="h-3.5 w-3.5 text-amber-500" weight="fill" />
+                      {customGoal}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
