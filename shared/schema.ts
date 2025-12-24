@@ -795,6 +795,12 @@ export const userBusinessProfiles = pgTable("user_business_profiles", {
   signatureTopics: text("signature_topics").array().default(sql`'{}'::text[]`), // Core topics from onboarding
   communicationStyle: text("communication_style"), // User's preferred style
   successStory: text("success_story"), // Example success story
+  // Identity Baking - Phase 2: The "Wow" moment
+  personaTitle: text("persona_title"), // e.g., "The GTM Architect" or "The Fractional CMO for Climate-Tech"
+  authorityPillars: text("authority_pillars").array().default(sql`'{}'::text[]`), // 3-5 core topics for discovery prioritization
+  voiceSignature: jsonb("voice_signature").default(sql`'[]'::jsonb`), // Stylistic rules array e.g., ["Direct, no jargon", "Uses bullet points", "Ends with provocative question"]
+  bakingStatus: text("baking_status").default("pending"), // pending, baking, completed, failed
+  bakedAt: timestamp("baked_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
